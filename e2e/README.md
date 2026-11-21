@@ -56,6 +56,15 @@ firebase emulators:start --only auth,firestore,hosting --project demo-callsaleng
 | ซาเล้ง PENDING | 0833333333 | รออนุมัติ |
 | ซาเล้ง SUSPENDED | 0844444444 | ถูกระงับ |
 
+## ถ่ายภาพหน้าจอประกอบคู่มือ
+
+```powershell
+cd e2e
+npm run screens     # seed ข้อมูลตัวอย่างลง emulator แล้วถ่ายภาพทุกหน้า → docs/06-user-manual/images/
+```
+
+สคริปต์อยู่ที่ `manual-screens/capture.spec.js` (config แยก `playwright.screens.config.js` จึงไม่ถูกรันพร้อม `npm test`) — ถ่ายใหม่ทุกครั้งที่หน้าจอในแอปเปลี่ยน
+
 ## ไฟล์เทสต์
 
 | ไฟล์ | ครอบคลุม |
