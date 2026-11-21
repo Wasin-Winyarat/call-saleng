@@ -44,6 +44,18 @@ async function shot(page, name, { fullPage = false } = {}) {
   if (fullPage) await page.setViewportSize(original);
 }
 
+// ถ่ายเฉพาะบริเวณรอบ element (เผื่อขอบ pad px) — ใช้กับหน้าจอคอมที่ส่วนสำคัญอยู่ตรงกลาง (ฟอร์ม login, modal)
+// เพื่อไม่ให้ภาพในคู่มือมีพื้นที่ว่างเยอะ แต่ยังเห็นพื้นหลังรอบๆ ว่าอยู่หน้าไหน
+async function shotAround(locator, name, pad = 48) {
+  const page = locator.page();
+  await settle(page);
+  const box = await locator.boundingBox();
+  const vp = page.viewportSize();
+  const x = Math.max(0, box.x - pad), y = Math.max(0, box.y - pad);
+  const clip = { x, y, width: Math.min(vp.width, box.x + box.width + pad) - x, height: Math.min(vp.height, box.y + box.height + pad) - y };
+  await page.screenshot({ path: path.join(OUT, `${name}.png`), clip });
+}
+
 async function shotEl(locator, name) {
   await settle(locator.page());
   await locator.page().addStyleTag({ content: '.bottom-nav{display:none!important}' }); // แถบเมนู fixed จะบังส่วนล่างของ element
@@ -265,7 +277,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.goto('/admin/index.html');
     await page.locator('#login_identifier').fill('admin1');
     await page.locator('#password').fill(PASSWORD);
-    await shot(page, 'admin-01-login');
+    await shotAround(page.locator('.page'), 'admin-01-login', 24);
 
     await loginAdmin(page, seed.admin);
     await page.locator('#filterRow .chip[data-status=""]').click();
@@ -282,7 +294,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
 
     await card.locator('[data-action="reject"]').click();
     await page.locator('#modalReasonDropdown').selectOption({ index: 6 });
-    await shot(page, 'admin-04-reject-modal');
+    await shotAround(page.locator('#confirmModal .modal-box'), 'admin-04-reject-modal', 140);
     await page.locator('#modalCancelBtn').click();
 
     card = await openAdminCard(page, { status: 'open_for_saleng', text: 'รอบเวียง' });
@@ -317,7 +329,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
 
     await page.goto('/admin/dashboard/index.html');
     await page.locator('#adminAiSettingsBtn').click();
-    await shot(page, 'admin-14-ai-settings');
+    await shotAround(page.locator('#aiSettingsModal .modal-box'), 'admin-14-ai-settings', 140);
     await page.context().close();
   }
 
