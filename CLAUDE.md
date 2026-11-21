@@ -56,6 +56,7 @@ webapp/
   saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน)
   saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, สูตรกำหนดเวลายกเลิก, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
   admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/banners/ (จัดการ banner หน้าหลัก user) — แถบหัวร่วม admin/admin-shell.js/.css
+  manual/                 คู่มือ PDF ของแต่ละ role (สร้างจาก docs/06-user-manual/ ด้วย `cd e2e; npm run manual:pdf` — อย่าแก้ PDF ตรงๆ)
   seed/                   สคริปต์ seed ข้อมูลตัวอย่างลง Firestore สำหรับ dev/demo
 ```
 

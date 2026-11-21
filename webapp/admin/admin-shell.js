@@ -21,6 +21,7 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
         ${navItem("banners", "../banners/index.html", "🖼️", "Banner")}
       </nav>
       <div class="admin-account">
+        <a class="admin-icon-btn" id="adminManualLink" href="../../manual/admin-manual.pdf" target="_blank" rel="noopener" title="คู่มือการใช้งาน (PDF)" aria-label="คู่มือการใช้งาน" style="text-decoration:none;">📘<span class="admin-icon-btn-label">คู่มือ</span></a>
         ${onAiSettings ? '<button type="button" class="admin-icon-btn" id="adminAiSettingsBtn" title="ตั้งค่า AI" aria-label="ตั้งค่า AI">⚙️<span class="admin-icon-btn-label">ตั้งค่า AI</span></button>' : ""}
         <div class="admin-user" title="${escapeHtmlAttr(name)}">
           <span class="admin-avatar" aria-hidden="true">${escapeHtmlAttr(initial)}</span>

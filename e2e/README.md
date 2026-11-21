@@ -61,6 +61,7 @@ firebase emulators:start --only auth,firestore,hosting --project demo-callsaleng
 ```powershell
 cd e2e
 npm run screens     # seed ข้อมูลตัวอย่างลง emulator แล้วถ่ายภาพทุกหน้า → docs/06-user-manual/images/
+npm run manual:pdf  # แปลงคู่มือ markdown → webapp/manual/*.pdf (ไฟล์ที่ปุ่ม "คู่มือ" ในแอปเปิด)
 ```
 
 สคริปต์อยู่ที่ `manual-screens/capture.spec.js` (config แยก `playwright.screens.config.js` จึงไม่ถูกรันพร้อม `npm test`) — ถ่ายใหม่ทุกครั้งที่หน้าจอในแอปเปลี่ยน
@@ -72,6 +73,7 @@ npm run screens     # seed ข้อมูลตัวอย่างลง emul
 | `tests/user.spec.js` | สมัคร, login, บัญชีถูกระงับ, auth guard ทุกหน้า, สร้างคำขอ (validation + แนบรูป), ติดตาม, แก้ไข/ลบ, ที่อยู่ในโปรไฟล์ |
 | `tests/admin.spec.js` | admin login, Confirm, Reject (ต้องมีเหตุผล), แก้วัน-เวลานัด, แชทกับลูกค้า |
 | `tests/saleng.spec.js` | สมัครซาเล้ง → อนุมัติ/ไม่อนุมัติ/ระงับ (real-time), งานตามตำบล, โควตา 3/รอบ และ 6 งานค้าง, รับงานเอง → ยืนยัน → ปิดงาน, Admin มอบหมาย → ตอบรับ/ปฏิเสธ, ยกเลิกการจับคู่, แชทกับซาเล้ง |
+| `tests/manual.spec.js` | ลิงก์คู่มือ PDF ของทุก role (หน้า login + เมนู) และไฟล์ PDF มีอยู่จริง |
 | `tests/rules.spec.js` | Security rules: ข้อมูลข้ามบัญชี, ปลอมเป็น admin, ข้ามสถานะ, ซาเล้งที่ไม่อนุมัติ, อนุมัติตัวเอง ฯลฯ |
 
 `legacy-production/` — ชุดเทสต์เก่าที่ยิง production (callsaleng.web.app) เก็บไว้อ้างอิง ไม่ถูกรันแล้ว

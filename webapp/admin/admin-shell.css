@@ -30,6 +30,12 @@
 }
 
 .admin-account { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.admin-nav-item, .admin-icon-btn, .admin-logout, .admin-user-name { white-space: nowrap; }
+/* จอกลาง: แถวเดียวไม่พอให้ป้ายข้อความ → ปุ่มเหลือแค่ไอคอน และซ่อนชื่อ admin (เหมือนมือถือ) */
+@media (max-width: 1000px) {
+  .admin-icon-btn-label, .admin-user-name { display: none; }
+  .admin-icon-btn { padding: 0 10px; }
+}
 .admin-icon-btn {
   display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
   border: 1px solid var(--color-neutral-300); border-radius: var(--radius-full); background: var(--color-neutral-card);
