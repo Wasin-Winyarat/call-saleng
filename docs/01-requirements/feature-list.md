@@ -73,33 +73,33 @@
 | อัปเดตราคากลางขยะต่อกิโลกรัมของแต่ละประเภท | ตั้ง/ปรับราคาอ้างอิงที่ user เห็น (Admin เท่านั้น) | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Must have (inferred) | Confirmed |
 | ระงับบัญชี user ที่ทำผิดกฎ | บัญชีที่ถูกระงับสร้างคำขอใหม่ไม่ได้จนกว่าจะปลดระงับ | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Must have (inferred) | Confirmed |
 | ดูใบเสร็จที่สาเล้งส่งเข้าระบบ (ประวัติธุรกรรม) | เก็บรายการ (ประเภทขยะ, น้ำหนัก, ราคา) ของแต่ละงานฝั่ง Admin | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Must have (inferred) | Confirmed |
-| เมนู "รายงาน" ในแถบเมนู Admin | เข้าถึงได้เฉพาะ Admin และอ่านอย่างเดียว ไม่แก้/ลบข้อมูล | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| ตัวกรองร่วมของหน้ารายงานและค้นหา | ช่วงวันที่ส่งคำขอ (วันนี้ / 7 วัน / 30 วัน), ตำบล (4 ตำบล หรือทุกตำบล), ประเภทขยะ, สถานะ — มีผลกับทุกส่วนของหน้าพร้อมกัน | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| ตัวกรองช่วงวันที่แบบกำหนดเอง | เลือกวันเริ่ม–วันสิ้นสุดเอง เพิ่มจาก preset | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | New |
-| ภาพรวม: การ์ดจำนวนคำขอ 6 สถานะ + อัตราสำเร็จ | การ์ดแยกสถานะ (ชื่อภาษาไทย) และอัตราสำเร็จ = completed ÷ ทั้งหมด (ไม่มีคำขอแสดง "-") | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| ภาพรวม: กราฟแท่งจำนวนคำขอรายวัน | แสดงแนวโน้มรายวันในช่วงวันที่ที่เลือก | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| รายการที่ต้องจัดการด่วน | รอ Admin ตรวจเกิน 24 ชม. / เปิดให้ซาเล้งแล้วยังไม่มีคนรับ / ถึงวันนัดแล้วยังไม่ยืนยันการจับคู่ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| รายงานคำขอแยกตามมิติ | แยกตามตำบล (ย่อยตามหมู่), ประเภทขยะ (มีหมายเหตุว่านับซ้ำได้), รอบเวลานัด (เช้า/บ่าย), วันในสัปดาห์ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| สรุปเหตุผลการยกเลิก | สรุป `cancel_reason` ของคำขอที่ถูกยกเลิก | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| รายงานตามตำบล (เลือกตำบลเดียว) | การ์ดสรุปจำนวนเรียก / เสร็จ / ยกเลิก / กำลังดำเนินการ, จำนวนลูกค้าไม่ซ้ำ, จำนวนซาเล้งที่รับงาน + ตารางจำนวนครั้งที่เรียกต่อลูกค้า | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| ตารางเปรียบเทียบระหว่างตำบล (ทุกตำบล) | เปรียบเทียบ 4 ตำบล เรียงจำนวนคำขอมากไปน้อย | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| ประสิทธิภาพ: เวลาเฉลี่ยของขั้นตอน | ส่งคำขอ → Admin เปิดงาน และ เปิดงาน → ซาเล้งรับงาน (คิดเฉพาะคำขอที่มีเวลาครบ) | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| ประสิทธิภาพ: สัดส่วนช่องทางการจับคู่ | `self_pick` เทียบกับ `admin_assign` | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| รายงานซาเล้ง | จำนวนงานที่ปิดได้, จำนวนยกเลิกหลังยืนยัน (`cancelled_after_confirm`) และตำบลที่ลงทะเบียน ต่อคน (ไม่แสดงเอกสารสมัคร) | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| ค้นหาคำขอช่องเดียว | ค้นจากรหัสคำขอ, ชื่อผู้ติดต่อ, เบอร์โทร (normalize ตัดขีด/ช่องว่าง), ที่อยู่/จุดสังเกต/หมายเหตุ, ชื่อหรือทะเบียนซาเล้ง — partial match ภายในตัวกรองร่วม | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | New |
-| เรียงคอลัมน์ในตารางผลค้นหา | กดหัวคอลัมน์เพื่อเรียงผลค้นหา | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | New |
-| กดแถวผลค้นหาเพื่อเปิดคำขอในหน้า Admin dashboard | ไปจัดการคำขอต่อที่หน้าจัดการคำขอเดิมได้ทันที | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| Export CSV ของผลค้นหาและตารางรายงาน | เปิดใน Excel แล้วภาษาไทยถูกต้อง (เช่น UTF-8 + BOM) ตามตัวกรอง/การเรียงที่แสดงอยู่ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | New |
-| พิมพ์ / บันทึกเป็น PDF | ผ่านฟังก์ชันพิมพ์ของ browser จัดหน้าให้อ่านได้ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | New |
+| เมนู "รายงาน" ในแถบเมนู Admin | เข้าถึงได้เฉพาะ Admin และอ่านอย่างเดียว ไม่แก้/ลบข้อมูล | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| ตัวกรองร่วมของหน้ารายงานและค้นหา | ช่วงวันที่ส่งคำขอ (วันนี้ / 7 วัน / 30 วัน), ตำบล (4 ตำบล หรือทุกตำบล), ประเภทขยะ, สถานะ — มีผลกับทุกส่วนของหน้าพร้อมกัน | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| ตัวกรองช่วงวันที่แบบกำหนดเอง | เลือกวันเริ่ม–วันสิ้นสุดเอง เพิ่มจาก preset | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | Confirmed |
+| ภาพรวม: การ์ดจำนวนคำขอ 6 สถานะ + อัตราสำเร็จ | การ์ดแยกสถานะ (ชื่อภาษาไทย) และอัตราสำเร็จ = completed ÷ ทั้งหมด (ไม่มีคำขอแสดง "-") | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| ภาพรวม: กราฟแท่งจำนวนคำขอรายวัน | แสดงแนวโน้มรายวันในช่วงวันที่ที่เลือก | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| รายการที่ต้องจัดการด่วน | รอ Admin ตรวจเกิน 24 ชม. / เปิดให้ซาเล้งแล้วยังไม่มีคนรับ / ถึงวันนัดแล้วยังไม่ยืนยันการจับคู่ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| รายงานคำขอแยกตามมิติ | แยกตามตำบล (ย่อยตามหมู่), ประเภทขยะ (มีหมายเหตุว่านับซ้ำได้), รอบเวลานัด (เช้า/บ่าย), วันในสัปดาห์ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| สรุปเหตุผลการยกเลิก | สรุป `cancel_reason` ของคำขอที่ถูกยกเลิก | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| รายงานตามตำบล (เลือกตำบลเดียว) | การ์ดสรุปจำนวนเรียก / เสร็จ / ยกเลิก / กำลังดำเนินการ, จำนวนลูกค้าไม่ซ้ำ, จำนวนซาเล้งที่รับงาน + ตารางจำนวนครั้งที่เรียกต่อลูกค้า | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| ตารางเปรียบเทียบระหว่างตำบล (ทุกตำบล) | เปรียบเทียบ 4 ตำบล เรียงจำนวนคำขอมากไปน้อย | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| ประสิทธิภาพ: เวลาเฉลี่ยของขั้นตอน | ส่งคำขอ → Admin เปิดงาน และ เปิดงาน → ซาเล้งรับงาน (คิดเฉพาะคำขอที่มีเวลาครบ) | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| ประสิทธิภาพ: สัดส่วนช่องทางการจับคู่ | `self_pick` เทียบกับ `admin_assign` | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| รายงานซาเล้ง | จำนวนงานที่ปิดได้, จำนวนยกเลิกหลังยืนยัน (`cancelled_after_confirm`) และตำบลที่ลงทะเบียน ต่อคน (ไม่แสดงเอกสารสมัคร) | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| ค้นหาคำขอช่องเดียว | ค้นจากรหัสคำขอ, ชื่อผู้ติดต่อ, เบอร์โทร (normalize ตัดขีด/ช่องว่าง), ที่อยู่/จุดสังเกต/หมายเหตุ, ชื่อหรือทะเบียนซาเล้ง — partial match ภายในตัวกรองร่วม | [[01-spec/20261129-003-admin-report-and-search\|3]] | Must have (inferred) | Confirmed |
+| เรียงคอลัมน์ในตารางผลค้นหา | กดหัวคอลัมน์เพื่อเรียงผลค้นหา | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | Confirmed |
+| กดแถวผลค้นหาเพื่อเปิดคำขอในหน้า Admin dashboard | ไปจัดการคำขอต่อที่หน้าจัดการคำขอเดิมได้ทันที | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| Export CSV ของผลค้นหาและตารางรายงาน | เปิดใน Excel แล้วภาษาไทยถูกต้อง (เช่น UTF-8 + BOM) ตามตัวกรอง/การเรียงที่แสดงอยู่ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Should have (inferred) | Confirmed |
+| พิมพ์ / บันทึกเป็น PDF | ผ่านฟังก์ชันพิมพ์ของ browser จัดหน้าให้อ่านได้ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Could have (inferred) | Confirmed |
 | ตรวจสอบธุรกรรมทางการเงิน | Out of scope ใน MVP — ไม่มีธุรกรรมผ่านระบบ (เมนูรายงานจากข้อมูลคำขอ/การจับคู่/ซาเล้งเปิด scope แล้วใน spec 003) | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
 | ตรวจอัตโนมัติว่าที่อยู่ริมกก/สันทรายอยู่ในส่วนเขตเทศบาลจริง | Out of scope — ระบบตรวจต่ำกว่าระดับหมู่ไม่ได้ ใช้ Admin ตรวจด้วยตนเอง | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
 | Auto-assign แบบบังคับ | Out of scope — ระบบไม่เลือกสาเล้งให้เอง ทุกงานต้องผ่านการรับ/ตอบรับของสาเล้งและ Admin confirm | [[01-spec/20260819-001-saleng-pickup-request\|1]], [[01-spec/20260912-002-saleng-auto-matching\|2]] | Won't have (this phase) | Confirmed |
-| รายงานน้ำหนักขยะ / รายได้ / ค่าธรรมเนียม | Out of scope — ยังไม่มีใบเสร็จและราคากลางในระบบ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
-| รายงานลูกค้าใหม่ต่อช่วงเวลา | Out of scope ของ spec 003 | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
-| ส่งรายงานอัตโนมัติ / ตั้งเวลาส่งรายงาน | Out of scope ของ spec 003 | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
-| ค้นหาข้ามช่วงวันที่แบบไม่จำกัด | Out of scope — ค้นภายในช่วงวันที่ที่เลือกเท่านั้น | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
-| แก้ไขข้อมูลจากหน้ารายงาน | Out of scope — หน้ารายงานอ่านอย่างเดียว | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
-| ให้ user หรือซาเล้งเข้าถึงรายงาน | Out of scope — เฉพาะ Admin | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | New |
+| รายงานน้ำหนักขยะ / รายได้ / ค่าธรรมเนียม | Out of scope — ยังไม่มีใบเสร็จและราคากลางในระบบ | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
+| รายงานลูกค้าใหม่ต่อช่วงเวลา | Out of scope ของ spec 003 | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
+| ส่งรายงานอัตโนมัติ / ตั้งเวลาส่งรายงาน | Out of scope ของ spec 003 | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
+| ค้นหาข้ามช่วงวันที่แบบไม่จำกัด | Out of scope — ค้นภายในช่วงวันที่ที่เลือกเท่านั้น | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
+| แก้ไขข้อมูลจากหน้ารายงาน | Out of scope — หน้ารายงานอ่านอย่างเดียว | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
+| ให้ user หรือซาเล้งเข้าถึงรายงาน | Out of scope — เฉพาะ Admin | [[01-spec/20261129-003-admin-report-and-search\|3]] | Won't have (this phase) | Confirmed |
 
 ## ⚠️ Priority ที่ inferred ไว้ ต้องให้ owner ทบทวน
 

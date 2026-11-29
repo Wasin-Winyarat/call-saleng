@@ -1,6 +1,6 @@
 # เมนู "รายงาน" + ค้นหาคำขอ สำหรับ Admin (Admin Report & Search)
 
-> **สถานะเอกสาร:** New — ขอบเขตตัดสินแล้วจากการคุยกับ user วันที่ 2026-11-29 (ผ่านผู้สั่งงาน) พร้อมแตกไปเป็น [[../02-plan/index|02-plan]] และ [[../../02-design/02-technical/index|02-technical]]
+> **สถานะเอกสาร:** Confirmed — implement แล้ว 2026-11-29 (`webapp/admin/reports/`, เทสต์ `e2e/tests/reports.spec.js`) ขอบเขตตัดสินแล้วจากการคุยกับ user วันที่ 2026-11-29 (ผ่านผู้สั่งงาน) พร้อมแตกไปเป็น [[../02-plan/index|02-plan]] และ [[../../02-design/02-technical/index|02-technical]]
 >
 > กลับไปที่ [[index|01-spec]] · [[../backlog|backlog]]
 
