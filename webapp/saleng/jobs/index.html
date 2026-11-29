@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../saleng.css">
+<link rel="stylesheet" href="../../receipt.css">
 </head>
 <!-- เปิดไฟล์นี้ตรงๆ (double-click) ได้เลย ไม่ต้องรัน server -->
 <body>
@@ -62,6 +63,21 @@
   </form>
 </div>
 
+<!-- ใบเสร็จ: บังคับกรอกตอนปิดงาน (อย่างน้อย 1 รายการ) — ส่งแล้วงานเป็น "เสร็จสิ้น" พร้อมกัน -->
+<div class="modal" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+  <form class="modal-sheet receipt-sheet" id="receiptForm" novalidate>
+    <div class="modal-title" id="receiptTitle">🧾 ใบเสร็จ + ปิดงาน</div>
+    <div class="modal-desc">กรอกขยะที่รับซื้อจริง ราคาเริ่มต้นคำนวณจากราคากลาง แก้ได้ตามที่ตกลงหน้างาน — ส่งแล้วแก้ไขไม่ได้</div>
+    <div id="receiptRows"></div>
+    <button type="button" class="btn btn-outline receipt-add" id="receiptAddBtn">+ เพิ่มรายการ</button>
+    <div class="receipt-summary" id="receiptSummary"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="receiptCancelBtn">กลับ</button>
+      <button type="submit" class="btn btn-primary" id="receiptSubmitBtn">ส่งใบเสร็จ + ปิดงาน</button>
+    </div>
+  </form>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
@@ -71,6 +87,7 @@
 <script src="../../area-helpers.js"></script>
 <script src="../../notify-helpers.js"></script>
 <script src="../../saleng-helpers.js"></script>
+<script src="../../waste-helpers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

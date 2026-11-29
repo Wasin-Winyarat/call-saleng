@@ -108,6 +108,14 @@ async function seedDemo(browser) {
     start_date: '', end_date: '', status: 'draft', placement_area: 'user_home', display_order: 2, created_at: new Date(),
   });
 
+  // ประเภทขยะ + ราคากลาง (Admin ตั้งที่ admin/prices/)
+  const WASTE = [['กระดาษ', 3], ['พลาสติก', 8.5], ['เหล็ก', 4.2], ['อลูมิเนียม', 45], ['ขวดแก้ว', 1.5], ['ทองแดง', 250]];
+  for (const [i, [name, price]] of WASTE.entries()) {
+    await emu.setDoc(`waste_types/demo_wt_${i}`, {
+      name, price_per_kg: price, is_active: name !== 'ทองแดง', display_order: i, created_at: new Date(), updated_at: new Date(now - i * HOUR),
+    });
+  }
+
   // ---- คำขอของลูกค้า A (สมหญิง) ----
   const r1 = await createRequest(A, {
     id: 'demo_r1_pending', waste_types: ['กระดาษ', 'พลาสติก'], estimated_quantity_description: 'มาก (>15 กก.)',
@@ -129,6 +137,12 @@ async function seedDemo(browser) {
     ...matchedTo(S1), completed_at: new Date(now - 72 * HOUR), created_at: new Date(now - 120 * HOUR),
   });
   await emu.setDoc('request_matches/demo_m3', { request_id: r3, saleng_id: S1.uid, match_channel: 'self_pick', match_status: 'completed', created_at: new Date(now - 100 * HOUR) });
+  await emu.setDoc(`receipts/${r3}`, {
+    request_id: r3, user_id: A.uid, saleng_id: S1.uid, saleng_name: S1.name,
+    items: [{ waste_type: 'ขวดแก้ว', weight_kg: 8, line_amount: 12 }, { waste_type: 'กระดาษ', weight_kg: 6.5, line_amount: 20 }],
+    total_weight_kg: 14.5, total_amount: 32, platform_fee_amount: 10, user_received_amount: 22, fee_tier_label: '10–30 กก.',
+    submitted_at: new Date(now - 72 * HOUR),
+  });
 
   await createRequest(A, {
     id: 'demo_r4_cancelled', waste_types: ['กระดาษ'], requested_date: futureDate(-1), status: 'cancelled',
@@ -266,8 +280,13 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.locator('#chatThread .chat-bubble').nth(3).waitFor();
     await shot(page, 'user-12-chat');
 
+    await page.goto('/request-detail/index.html?id=demo_r3_completed');
+    await page.locator('#detail .receipt').waitFor();
+    await shotEl(page.locator('#detail .receipt'), 'user-14-receipt');
+
     await page.goto('/prices/index.html');
-    await shot(page, 'user-13-prices');
+    await page.locator('#priceList .fee-tiers').waitFor();
+    await shot(page, 'user-13-prices', { fullPage: true });
     await page.context().close();
   }
 
@@ -327,6 +346,14 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.locator('#bannerList img').first().waitFor();
     await shot(page, 'admin-13-banners', { fullPage: true });
 
+    await page.goto('/admin/prices/index.html');
+    await page.locator('.type-table').waitFor();
+    await shot(page, 'admin-18-prices', { fullPage: true });
+
+    await page.goto('/admin/dashboard/index.html');
+    card = await openAdminCard(page, { status: 'completed', text: 'ขวดแก้ว' });
+    await shotEl(card.locator('.receipt'), 'admin-19-receipt');
+
     await page.goto('/admin/reports/index.html');
     await page.locator('#loadState').waitFor({ state: 'hidden' });
     await shot(page, 'admin-15-reports-overview', { fullPage: true });
@@ -382,6 +409,13 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.locator('.tab[data-tab="mine"]').click();
     await page.locator('#mineList [data-act="complete"]').first().waitFor();
     await shot(page, 'saleng-06-my-jobs', { fullPage: true });
+
+    await page.locator('#mineList [data-act="complete"]').first().click();
+    const receiptRow = page.locator('#receiptModal .receipt-row').first();
+    await receiptRow.locator('.r-weight').fill('12');
+    await page.locator('#receiptModal .receipt-row').nth(1).locator('.r-weight').fill('3'); // งานนี้ลูกค้าระบุ 2 ประเภท
+    await shotAround(page.locator('#receiptForm'), 'saleng-09-receipt', 16);
+    await page.locator('#receiptCancelBtn').click();
 
     await page.locator('#mineList [data-act="cancel"]').first().click();
     await page.locator('#reasonList .reason-item').first().waitFor();

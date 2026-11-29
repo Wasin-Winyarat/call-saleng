@@ -11,6 +11,15 @@ const USERS = [
 
 const ADMIN = { login_identifier: "admin1", full_name: "ผู้ดูแลระบบ ทดสอบ" };
 
+// ราคากลางตัวอย่าง (บาท/กก.) — Admin แก้ได้ที่ admin/prices/
+const WASTE_TYPE_SEED = [
+  { name: "กระดาษ", price_per_kg: 3 },
+  { name: "พลาสติก", price_per_kg: 8.5 },
+  { name: "เหล็ก", price_per_kg: 4.2 },
+  { name: "อลูมิเนียม", price_per_kg: 45 },
+  { name: "ขวดแก้ว", price_per_kg: 1.5 },
+];
+
 // แต่ละคำขอผูก user_id กับ user ด้านบน (ตามลำดับ index) ตั้งใจให้ status ต่างกันครบทุกค่าตาม enum ของ pickup_request.status
 const REQUEST_TEMPLATES = [
   {
@@ -144,6 +153,17 @@ btn.addEventListener("click", async () => {
       login_identifier: ADMIN.login_identifier,
     });
     log(`✔ admin_accounts/${adminUid} (${ADMIN.full_name}) ${adminCreated ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
+
+    // ประเภทขยะ + ราคากลาง (เขียนในนาม admin — rules ให้เฉพาะ admin เขียน waste_types) doc id คงที่ seed ซ้ำได้
+    for (const [i, t] of WASTE_TYPE_SEED.entries()) {
+      await db.collection("waste_types").doc(`demo-waste-${i + 1}`).set({
+        name: t.name, price_per_kg: t.price_per_kg, is_active: true, display_order: i,
+        created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+        updated_by: adminUid,
+      });
+    }
+    log(`✔ waste_types ${WASTE_TYPE_SEED.length} ประเภท พร้อมราคากลาง`, "ok");
     await auth.signOut();
 
     log(`เสร็จสิ้น — login ทดสอบด้วยเบอร์โทรของ user ด้านบน + password "${DEMO_PASSWORD}"`, "ok");

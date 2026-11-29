@@ -435,8 +435,9 @@ Business rule ที่ตารางนี้บังคับใช้:
 | request_id | reference → pickup_request | ใช่ | คำขอที่ใบเสร็จนี้สังกัด (unique) |
 | saleng_id | reference → saleng_account | ใช่ | สาเล้งผู้ส่งใบเสร็จ |
 | submitted_at | datetime | ใช่ | วันเวลาที่ส่งใบเสร็จ |
+| total_weight_kg | decimal | ใช่ | น้ำหนักรวม (ผลรวมของ `receipt_item.weight_kg`) — ใช้เลือกขั้นค่าธรรมเนียม |
 | total_amount | decimal | ใช่ | ยอดรวมของใบเสร็จ (ผลรวมของ `receipt_item.line_amount` ทั้งหมด) |
-| platform_fee_amount | decimal | ใช่ | ค่าธรรมเนียมเรียกใช้งานที่คำนวณจาก `total_amount` (MVP = 20 บาทคงที่ต่อคำขอที่สำเร็จ แต่เก็บเป็น field แยกเพื่อรองรับการเปลี่ยนอัตราในอนาคตโดยไม่กระทบใบเสร็จเก่า) |
+| platform_fee_amount | decimal | ใช่ | ค่าเรียกเก็บขยะตามขั้นน้ำหนักรวม (อัปเดต 2026-11-29): < 10 กก. = 20 บาท, 10–30 กก. = 10 บาท, > 30 กก. = 5 บาท — หักได้ไม่เกิน `total_amount`; บันทึกค่าที่คำนวณ ณ ตอนส่งไว้ในใบเสร็จ เพื่อไม่ให้ใบเสร็จเก่าเปลี่ยนเมื่ออัตราเปลี่ยน |
 | user_received_amount | decimal | ใช่ | ยอดที่ User ได้รับจริง = `total_amount` − `platform_fee_amount` |
 
 ### receipt_item

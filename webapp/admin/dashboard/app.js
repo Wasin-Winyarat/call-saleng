@@ -108,6 +108,7 @@ auth.onAuthStateChanged(async (user) => {
     subscribeRequests();
     subscribeAllChats();
     subscribeSalengs(); // matching.js
+    subscribeReceipts();
     subscribeSalengChats();
   } catch (err) {
     console.error(err);
@@ -172,6 +173,16 @@ function requestToAiContextRaw(data) {
 // ฟังคำขอทั้งหมดครั้งเดียว แล้วกรองตาม currentFilter ฝั่ง client — ได้ตัวเลขนับต่อสถานะบนแท็บด้วย
 // และสลับแท็บได้ทันทีโดยไม่ต้องสร้าง listener ใหม่
 let allRequests = []; // [{ id, data }] เรียงใหม่สุดก่อน
+
+// ใบเสร็จทั้งหมด (receipts/{requestId}) — แสดงในรายละเอียดคำขอที่เสร็จสิ้น
+const receiptsById = new Map();
+function subscribeReceipts() {
+  db.collection("receipts").onSnapshot((snap) => {
+    receiptsById.clear();
+    snap.docs.forEach((d) => receiptsById.set(d.id, d.data()));
+    if (allRequests.length) renderRequestList();
+  }, (err) => console.error("โหลดใบเสร็จไม่สำเร็จ", err));
+}
 
 // ?open=<request_id> (มาจากหน้ารายงาน) — สลับไปแท็บสถานะของคำขอนั้น เปิดการ์ด แล้วเลื่อนไปหา ทำครั้งเดียวตอนโหลดครั้งแรก
 let deepLinkId = new URLSearchParams(window.location.search).get("open");
@@ -316,6 +327,7 @@ function buildDetail(id, data) {
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
     ${data.notes ? `<div class="detail-row"><b>หมายเหตุ:</b> ${escapeHtml(data.notes)}</div>` : ""}
     ${photosHtml}
+    ${data.status === "completed" ? (receiptsById.has(id) ? receiptHtml(receiptsById.get(id), { escape: escapeHtml }) : '<div class="detail-row text-secondary">ไม่มีใบเสร็จในระบบ (งานปิดก่อนมีระบบใบเสร็จ)</div>') : ""}
   `;
   detail.appendChild(buildRequestPhotos(id, data));
 

@@ -152,6 +152,7 @@ test.describe('การจับคู่', () => {
     const s1 = seed.salengs.S1;
     const a = seed.users.A;
     const id = await createRequest(a, { status: 'open_for_saleng', notes: 'โทรก่อนมา' });
+    await emu.setDoc('waste_types/paper', { name: 'กระดาษ', is_active: true, price_per_kg: 3, display_order: 0 });
 
     const salengPage = await newPage();
     await loginSaleng(salengPage, s1);
@@ -184,11 +185,40 @@ test.describe('การจับคู่', () => {
     await expect(userPage.locator('.saleng-card')).toContainText(s1.name);
     await expect(userPage.locator('.saleng-card')).toContainText(s1.plate);
 
-    await mine.locator('[data-act="complete"]').click(); // confirm() ถูกกดตกลงอัตโนมัติ
-    await expect(salengPage.locator('#toast')).toContainText('ปิดงานแล้ว');
+    // ปิดงาน = ส่งใบเสร็จ (บังคับ) — ราคาเริ่มต้นคำนวณจากราคากลาง แก้ได้
+    await mine.locator('[data-act="complete"]').click();
+    const modal = salengPage.locator('#receiptModal');
+    await expect(modal).toBeVisible();
+    const row = modal.locator('.receipt-row').first();
+    await expect(row.locator('.r-type')).toHaveValue('กระดาษ'); // ประเภทจากคำขอ
+    await expect(row.locator('.r-hint')).toContainText('3 บาท/กก.');
+    // ยังไม่กรอกน้ำหนัก → ส่งไม่ได้
+    await modal.locator('#receiptSubmitBtn').click();
+    await expect(salengPage.locator('#toast')).toContainText('กรอกน้ำหนัก');
+    await row.locator('.r-weight').fill('12');
+    await expect(row.locator('.r-amount')).toHaveValue('36'); // 12 × 3
+    await row.locator('.r-amount').fill('40'); // ตกลงราคาหน้างาน
+    await expect(modal.locator('#receiptSummary')).toContainText('10–30 กก.');
+    await expect(modal.locator('#receiptSummary .net')).toContainText('30 บาท'); // 40 − 10
+    await modal.locator('#receiptSubmitBtn').click();
+    await expect(salengPage.locator('#toast')).toContainText('ส่งใบเสร็จและปิดงานแล้ว');
+
     doc = await emu.getDoc(`pickup_requests/${id}`);
     expect(doc.status).toBe('completed');
+    const receipt = await emu.getDoc(`receipts/${id}`);
+    expect(receipt).toMatchObject({
+      request_id: id, user_id: a.uid, saleng_id: s1.uid,
+      items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 40 }],
+      total_weight_kg: 12, total_amount: 40, platform_fee_amount: 10, user_received_amount: 30,
+    });
+
+    // ลูกค้าเห็นใบเสร็จพร้อมค่าเรียกเก็บและยอดที่ได้รับ
     await expect(userPage.locator('#detail .status-pill')).toHaveText('เสร็จสิ้น');
+    const userReceipt = userPage.locator('#detail .receipt');
+    await expect(userReceipt).toContainText('กระดาษ');
+    await expect(userReceipt.locator('.receipt-fee')).toContainText('10–30 กก.');
+    await expect(userReceipt.locator('.receipt-net')).toContainText('30 บาท');
+    await expect(userReceipt).toContainText('ไม่ต้องจ่ายล่วงหน้า');
   });
 
   test('Admin มอบหมาย → ปุ่มยืนยันกดไม่ได้จนซาเล้งตอบรับ → ซาเล้งตอบรับ → ยืนยันได้', async ({ page, newPage, seed }) => {

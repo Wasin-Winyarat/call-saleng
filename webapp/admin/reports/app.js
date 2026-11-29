@@ -39,7 +39,6 @@ function showToast(message, isError = false) {
 
 // ---------- ตัวเลือกในตัวกรอง ----------
 areaSelect.innerHTML += SERVICE_SUB_DISTRICTS.map((sd) => `<option value="${sd}">ตำบล${sd}</option>`).join("");
-wasteSelect.innerHTML += WASTE_TYPES.map((w) => `<option value="${w}">${w}</option>`).join("");
 statusSelect.innerHTML += REPORT_STATUS_ORDER.map((s) => `<option value="${s}">${REPORT_STATUS_LABEL[s]}</option>`).join("");
 
 // ---------- auth guard: admin เท่านั้น ----------
@@ -63,7 +62,10 @@ auth.onAuthStateChanged(async (user) => {
         window.location.href = "../index.html";
       },
     });
-    await Promise.all([loadRequests(), loadSupportingData()]);
+    const [, , wasteTypes] = await Promise.all([loadRequests(), loadSupportingData(), loadWasteTypes({ includeInactive: true })]);
+    // ประเภทขยะจาก waste_types (รวมที่ปิดใช้งาน) + ชื่อที่มีอยู่ในคำขอเก่า
+    const wasteNames = [...new Set([...wasteTypes.map((t) => t.name), ...state.requests.flatMap((r) => r.waste_types || [])])];
+    wasteSelect.innerHTML += wasteNames.map((w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join("");
     state.loaded = true;
     render();
   } catch (err) {

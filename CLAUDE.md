@@ -42,6 +42,7 @@ webapp/
   firebase-config.js     Firebase compat SDK init (ใช้ร่วมทุกหน้า)
   auth-helpers.js         normalizePhone / phoneToEmail / adminIdToEmail
   area-helpers.js         พื้นที่ให้บริการ (เขตเทศบาลนครเชียงราย 4 ตำบล + หมู่ที่เลือกได้ต่อตำบล) / formatArea() — แหล่งเดียวของรายชื่อตำบล อย่า hardcode ซ้ำ
+  waste-helpers.js        ประเภทขยะ/ราคากลาง (loadWasteTypes, DEFAULT_WASTE_TYPES fallback), ค่าเรียกเก็บขยะแบบขั้นตามน้ำหนัก (FEE_TIERS, receiptTotals) และ receiptHtml() — คู่กับ receipt.css
   image-helpers.js        compressImage() ย่อรูปเป็น JPEG base64 ≤ 700k ตัวอักษร (รูปขยะ + banner) + SAFE_IMAGE_DATA
   request-helpers.js      STATUS_LABEL / progressStepsHtml / detailUrl / chatUrl / deleteRequestWithPhotos (+ request-progress.css)
   banner-helpers.js       isBannerLive / SAFE_BANNER_LINK ของ ad_banners (ใช้ทั้งหน้าหลัก user และ admin/banners/)
@@ -56,7 +57,7 @@ webapp/
   chat/                   แชทกับ Admin แยกต่อคำขอ (?id=) เต็มจอ
   saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน)
   saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, สูตรกำหนดเวลายกเลิก, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
-  admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/banners/ (จัดการ banner หน้าหลัก user) + admin/reports/ (รายงาน/ค้นหา อ่านอย่างเดียว — `?open=<id>` ใน admin/dashboard เปิดการ์ดคำขอนั้น) — แถบหัวร่วม admin/admin-shell.js/.css
+  admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/prices/ (ประเภทขยะ + ราคากลาง) + admin/banners/ (จัดการ banner หน้าหลัก user) + admin/reports/ (รายงาน/ค้นหา อ่านอย่างเดียว — `?open=<id>` ใน admin/dashboard เปิดการ์ดคำขอนั้น) — แถบหัวร่วม admin/admin-shell.js/.css
   manual/                 คู่มือ PDF ของแต่ละ role (สร้างจาก docs/06-user-manual/ ด้วย `cd e2e; npm run manual:pdf` — อย่าแก้ PDF ตรงๆ)
   seed/                   สคริปต์ seed ข้อมูลตัวอย่างลง Firestore สำหรับ dev/demo
 ```
@@ -84,9 +85,11 @@ webapp/
 | `request_matches` | `request_match` (ประวัติการจับคู่แต่ละรอบ; `match_status` เพิ่ม `pending_saleng_accept` สำหรับงานที่ admin มอบหมาย; ใช้นับสถิติยกเลิกหลังยืนยัน `cancelled_after_confirm`) |
 | `saleng_chat_messages` | (ไม่มีใน schema — แชท Admin↔ซาเล้งต่อคำขอ แยกจาก `chat_messages` ของลูกค้า) |
 | `ad_banners` | `ad_banner` (เก็บรูปเป็น base64 ใน `image_data` แทน `image_reference`; `status` ใช้แค่ `active`/`draft` — `expired` คำนวณจาก `end_date` ตอนแสดงผล; `start_date`/`end_date` เป็น string `YYYY-MM-DD`; มี `link_url`, `display_order` เพิ่ม) |
+| `waste_types` | `waste_type` + `waste_reference_price` (รวมเป็น doc เดียว 1:1: `name`, `is_active`, `price_per_kg`, `display_order`, `updated_by` — คำขอ/ใบเสร็จอ้างอิงประเภทด้วย**ชื่อ** จึงแก้ชื่อไม่ได้ ปิดใช้งานแทนการลบ; อ่านได้ทุกคนแม้ไม่ login, เขียนได้เฉพาะ admin; collection ว่าง = หน้าเว็บใช้ `DEFAULT_WASTE_TYPES`) |
+| `receipts` | `receipt` + `receipt_item` (doc id = request id, รายการเก็บเป็น array `items` [{waste_type, weight_kg, line_amount}] แทน collection แยก; มี `total_weight_kg`, `platform_fee_amount` ตามขั้นน้ำหนัก, `user_received_amount`, `user_id`/`saleng_id` ไว้เช็กสิทธิ์; ซาเล้งสร้างพร้อมปิดงานใน batch เดียว — rules ใช้ `getAfter`/`existsAfter` บังคับทั้งสองฝั่ง แก้/ลบไม่ได้) |
 | `request_photos` | `request_photo` (เก็บรูปเป็น base64 JPEG data URL ใน field `image_data` แทน `file_reference` — ไม่ใช้ Firebase Storage, 1 รูป = 1 doc, บีบอัดฝั่ง client ให้ data URL ≤ 700,000 ตัวอักษรเพราะ doc จำกัด 1 MiB; มี `user_id` ซ้ำไว้เพื่อเช็กสิทธิ์ใน rules) |
 
-Collection อื่นที่มีอยู่ใน `database-schema.md` แต่**ยังไม่ implement**เป็นโค้ดจริง (ยังไม่อยู่ในขอบเขตที่ทำ — ประเภทขยะ/ราคากลาง/ใบเสร็จ/ค่าธรรมเนียมสาเล้ง/สมาชิก; ฝั่งสาเล้งและ matching ทำแล้ว ดูตารางด้านบน): `waste_type`, `waste_reference_price`, `pickup_request_waste_item`, `receipt`, `receipt_item`, `saleng_fee_ledger_entry`, `saleng_wallet_balance`, `membership_tier` — อย่าสมมติว่ามี collection เหล่านี้อยู่ใน Firestore จริงแล้ว ต้องสร้างตอน implement เท่านั้น
+Collection อื่นที่มีอยู่ใน `database-schema.md` แต่**ยังไม่ implement**เป็นโค้ดจริง (ยังไม่อยู่ในขอบเขตที่ทำ — การเก็บเงินค่าธรรมเนียมจากสาเล้ง/สมาชิก; ประเภทขยะ ราคากลาง ใบเสร็จ ฝั่งสาเล้งและ matching ทำแล้ว ดูตารางด้านบน): `pickup_request_waste_item`, `saleng_fee_ledger_entry`, `saleng_wallet_balance`, `membership_tier` — อย่าสมมติว่ามี collection เหล่านี้อยู่ใน Firestore จริงแล้ว ต้องสร้างตอน implement เท่านั้น
 
 ### สถานะ (status) ของ `pickup_requests`
 
@@ -96,7 +99,7 @@ Collection อื่นที่มีอยู่ใน `database-schema.md` �
 - `open_for_saleng` — admin กด "Confirm" (เขียน `opened_at`) หรือซาเล้ง/admin ปฏิเสธ-ยกเลิกการจับคู่ (ล้าง field `assigned_saleng_*` เป็น `null`)
 - `pending_match_confirm` — ซาเล้งกดรับเอง (`match_channel: self_pick`, `saleng_accepted: true`) หรือ admin มอบหมาย (`admin_assign`, รอซาเล้งกดตอบรับ → `saleng_accepted: true`)
 - `confirmed` — admin กด "ยืนยันการจับคู่" (ได้เฉพาะเมื่อ `saleng_accepted`) — ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง
-- `completed` — ซาเล้งกด "ปิดงาน"
+- `completed` — ซาเล้งกด "ปิดงาน" พร้อมส่งใบเสร็จ (`receipts/{id}`) ใน batch เดียว — rules ไม่ให้ปิดงานโดยไม่มีใบเสร็จ
 - `cancelled` — admin กด "Reject" พร้อม `cancel_reason`
 
 ข้อจำกัดที่รู้อยู่: กำหนดเวลายกเลิกของซาเล้งและโควตาคิว ตรวจฝั่ง client เท่านั้น (rules ตรวจแค่ว่าเปลี่ยนสถานะ/field ได้ตามสิทธิ์) และ rules ไม่ได้บังคับเรื่องตำบลตอนซาเล้งอ่านงานเปิด

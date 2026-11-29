@@ -27,14 +27,33 @@ let photos = []; // [{ id: doc id ใน request_photos (null = รูปให�
 let removedPhotoIds = []; // รูปเดิมที่ผู้ใช้กดลบในโหมดแก้ไข — ลบจริงตอนกดบันทึก
 let processingPhotos = 0;
 
-// ---------- checkbox / radio visual state ----------
-wasteTypeGrid.querySelectorAll(".checkbox-item").forEach((item) => {
+// ---------- ประเภทขยะ: โหลดจาก waste_types (เฉพาะที่ Admin เปิดใช้งาน) พร้อมราคากลาง ----------
+function addWasteTypeOption(type) {
+  const item = document.createElement("label");
+  item.className = "checkbox-item";
+  item.innerHTML = `<input type="checkbox"> <span class="wt-name"></span><span class="wt-price"></span>`;
   const input = item.querySelector("input");
+  input.value = type.name;
+  item.querySelector(".wt-name").textContent = type.name;
+  item.querySelector(".wt-price").textContent = type.price_per_kg != null ? `${priceText(type)}` : "";
   input.addEventListener("change", () => {
     item.classList.toggle("checked", input.checked);
     validate();
   });
+  wasteTypeGrid.appendChild(item);
+}
+
+const wasteTypesReady = loadWasteTypes().then((types) => {
+  wasteTypeGrid.innerHTML = "";
+  types.forEach(addWasteTypeOption);
 });
+
+document.getElementById("feeBox").innerHTML = `
+  <div class="fee-box-title">ค่าเรียกเก็บขยะ</div>
+  <div class="fee-box-desc">${FEE_NOTICE} คิดตามน้ำหนักรวมที่ซาเล้งรับซื้อจริง (ดูยอดจริงในใบเสร็จหลังงานเสร็จ)</div>
+  ${feeTiersHtml()}`;
+
+// ---------- radio visual state ----------
 
 timeSlotRow.querySelectorAll(".radio-item").forEach((item) => {
   const input = item.querySelector("input");
@@ -86,6 +105,7 @@ auth.onAuthStateChanged(async (user) => {
     console.error("โหลดที่อยู่ที่บันทึกไว้ไม่สำเร็จ", err);
   }
 
+  await wasteTypesReady;
   if (editRequestId && !(await loadRequestForEdit())) return;
 
   renderAddressCards();
@@ -109,6 +129,10 @@ async function loadRequestForEdit() {
     document.getElementById("estimated_quantity_description").value = data.estimated_quantity_description || "";
     document.getElementById("requested_date").value = data.requested_date || "";
 
+    // ประเภทที่ Admin ปิดใช้งานไปแล้วแต่คำขอเดิมเลือกไว้ ยังแสดงให้เห็น/ยกเลิกเลือกได้
+    (data.waste_types || []).forEach((name) => {
+      if (!Array.from(wasteTypeGrid.querySelectorAll("input")).some((el) => el.value === name)) addWasteTypeOption({ name, price_per_kg: null });
+    });
     wasteTypeGrid.querySelectorAll(".checkbox-item").forEach((item) => {
       const input = item.querySelector("input");
       input.checked = (data.waste_types || []).includes(input.value);

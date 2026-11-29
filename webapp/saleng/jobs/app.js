@@ -257,7 +257,7 @@ function mineCard(job) {
   const cancelBtn = card.querySelector('[data-act="cancel"]');
   if (cancelBtn) cancelBtn.addEventListener("click", () => openReasonModal("cancel", job));
   const completeBtn = card.querySelector('[data-act="complete"]');
-  if (completeBtn) completeBtn.addEventListener("click", (e) => completeJob(job, e.currentTarget));
+  if (completeBtn) completeBtn.addEventListener("click", (e) => completeJob(job));
   return card;
 }
 
@@ -377,18 +377,121 @@ async function releaseJob(job, kind, reason) {
   await batch.commit();
 }
 
-async function completeJob(job, button) {
-  if (!window.confirm("ยืนยันว่ารับขยะจากลูกค้าเรียบร้อยแล้ว?")) return;
-  button.disabled = true;
+// ---------- ปิดงาน = ส่งใบเสร็จ (บังคับ) ----------
+// ใบเสร็จ receipts/{requestId} + เปลี่ยนสถานะเป็น completed ใน batch เดียว (rules บังคับให้มีใบเสร็จตอนปิดงาน)
+const receiptModal = document.getElementById("receiptModal");
+const receiptRows = document.getElementById("receiptRows");
+const receiptSummary = document.getElementById("receiptSummary");
+const receiptSubmitBtn = document.getElementById("receiptSubmitBtn");
+let receiptJob = null;
+let receiptTypes = []; // ประเภทขยะที่เปิดใช้งาน (พร้อมราคากลาง)
+
+async function completeJob(job) {
+  receiptJob = job;
+  receiptTypes = await loadWasteTypes();
+  // ประเภทที่ลูกค้าระบุในคำขอแต่ Admin ปิดใช้งานไปแล้ว ยังเลือกได้ในใบเสร็จของงานนี้
+  (job.waste_types || []).forEach((name) => {
+    if (!receiptTypes.some((t) => t.name === name)) receiptTypes.push({ name, price_per_kg: null });
+  });
+  receiptRows.innerHTML = "";
+  const initial = (job.waste_types || []).filter((n) => receiptTypes.some((t) => t.name === n));
+  (initial.length ? initial : [receiptTypes[0] && receiptTypes[0].name]).forEach((name) => addReceiptRow(name));
+  updateReceiptSummary();
+  receiptSubmitBtn.disabled = false;
+  receiptModal.classList.add("open");
+}
+
+function addReceiptRow(typeName) {
+  const row = document.createElement("div");
+  row.className = "receipt-row";
+  row.innerHTML = `
+    <select class="r-type" aria-label="ประเภทขยะ">${receiptTypes.map((t) => `<option value="${escapeHtml(t.name)}" ${t.name === typeName ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}</select>
+    <label class="r-field"><input type="number" class="r-weight" min="0" step="0.1" inputmode="decimal" placeholder="0" aria-label="น้ำหนัก (กก.)"><span>กก.</span></label>
+    <label class="r-field"><input type="number" class="r-amount" min="0" step="0.5" inputmode="decimal" placeholder="0" aria-label="ราคา (บาท)"><span>บาท</span></label>
+    <button type="button" class="r-remove" aria-label="ลบรายการ">✕</button>
+    <div class="r-hint"></div>`;
+  const typeSel = row.querySelector(".r-type");
+  const weight = row.querySelector(".r-weight");
+  const amount = row.querySelector(".r-amount");
+  // ราคาเริ่มต้น = น้ำหนัก × ราคากลาง จนกว่าซาเล้งจะพิมพ์ราคาเอง
+  const autoFill = () => {
+    const type = receiptTypes.find((t) => t.name === typeSel.value);
+    row.querySelector(".r-hint").textContent = `ราคากลาง ${priceText(type)}`;
+    if (amount.dataset.manual === "1" || !type || type.price_per_kg == null) return;
+    const w = parseFloat(weight.value);
+    amount.value = Number.isFinite(w) ? round2(w * type.price_per_kg) : "";
+  };
+  typeSel.addEventListener("change", () => { autoFill(); updateReceiptSummary(); });
+  weight.addEventListener("input", () => { autoFill(); updateReceiptSummary(); });
+  amount.addEventListener("input", () => { amount.dataset.manual = amount.value === "" ? "" : "1"; updateReceiptSummary(); });
+  row.querySelector(".r-remove").addEventListener("click", () => {
+    if (receiptRows.children.length > 1) row.remove();
+    updateReceiptSummary();
+  });
+  receiptRows.appendChild(row);
+  autoFill();
+}
+
+function readReceiptItems() {
+  return Array.from(receiptRows.querySelectorAll(".receipt-row")).map((row) => {
+    const w = parseFloat(row.querySelector(".r-weight").value);
+    const a = parseFloat(row.querySelector(".r-amount").value);
+    return { waste_type: row.querySelector(".r-type").value, weight_kg: round2(w), line_amount: round2(a), valid: w > 0 && a >= 0 };
+  });
+}
+
+function updateReceiptSummary() {
+  const t = receiptTotals(readReceiptItems().filter((i) => i.valid));
+  receiptSummary.innerHTML = `
+    <div><span>น้ำหนักรวม</span><b>${formatKg(t.total_weight_kg)}</b></div>
+    <div><span>ยอดรวม</span><b>${formatBaht(t.total_amount)}</b></div>
+    <div><span>ค่าเรียกเก็บขยะ (${t.fee_tier_label})</span><b>− ${formatBaht(t.platform_fee_amount)}</b></div>
+    <div class="net"><span>ลูกค้าได้รับ</span><b>${formatBaht(t.user_received_amount)}</b></div>
+    <div class="fee-note">${FEE_NOTICE} — ${FEE_TIERS.map((x) => `${x.label} ${x.fee} บาท`).join(" · ")}</div>`;
+}
+
+function closeReceiptModal() {
+  receiptModal.classList.remove("open");
+  receiptJob = null;
+}
+
+document.getElementById("receiptAddBtn").addEventListener("click", () => {
+  addReceiptRow(receiptTypes[0] && receiptTypes[0].name);
+  updateReceiptSummary();
+});
+document.getElementById("receiptCancelBtn").addEventListener("click", closeReceiptModal);
+document.getElementById("receiptForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const job = receiptJob;
+  if (!job) return;
+  const raw = readReceiptItems();
+  if (!raw.length || raw.some((i) => !i.valid)) {
+    showToast("กรอกน้ำหนัก (มากกว่า 0) และราคาให้ครบทุกรายการ", true);
+    return;
+  }
+  const items = raw.map(({ waste_type, weight_kg, line_amount }) => ({ waste_type, weight_kg, line_amount }));
+  receiptSubmitBtn.disabled = true;
   try {
-    await db.collection("pickup_requests").doc(job.id).update({ status: "completed", completed_at: serverTime() });
-    showToast("ปิดงานแล้ว ขอบคุณครับ");
+    const batch = db.batch();
+    batch.set(db.collection("receipts").doc(job.id), {
+      request_id: job.id,
+      user_id: job.user_id,
+      saleng_id: uid,
+      saleng_name: profile.full_name || "",
+      items,
+      ...receiptTotals(items),
+      submitted_at: serverTime(),
+    });
+    batch.update(db.collection("pickup_requests").doc(job.id), { status: "completed", completed_at: serverTime() });
+    await batch.commit();
+    closeReceiptModal();
+    showToast("ส่งใบเสร็จและปิดงานแล้ว ขอบคุณครับ");
   } catch (err) {
     console.error(err);
-    showToast("ปิดงานไม่สำเร็จ กรุณาลองใหม่", true);
-    button.disabled = false;
+    showToast("ส่งใบเสร็จไม่สำเร็จ กรุณาลองใหม่", true);
+    receiptSubmitBtn.disabled = false;
   }
-}
+});
 
 // ---------- modal เลือกเหตุผล (ปฏิเสธ/ยกเลิก) ----------
 function openReasonModal(kind, job) {

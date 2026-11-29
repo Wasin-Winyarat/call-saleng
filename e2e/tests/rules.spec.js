@@ -3,6 +3,22 @@
 const { test, expect } = require('../lib/fixtures');
 const { createRequest, matchedTo, PASSWORD, salengEmail } = require('../lib/seed');
 const emu = require('../lib/emulator');
+
+// ใบเสร็จขั้นต่ำที่ถูกต้อง + batch ปิดงาน (เหมือนที่หน้าซาเล้งส่ง)
+function receiptData(requestId, user, saleng, extra = {}) {
+  return {
+    request_id: requestId, user_id: user.uid, saleng_id: saleng.uid, saleng_name: saleng.name,
+    items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 36 }],
+    total_weight_kg: 12, total_amount: 36, platform_fee_amount: 10, user_received_amount: 26, submitted_at: new Date(),
+    ...extra,
+  };
+}
+function closeWithReceipt(requestId, user, saleng, extra) {
+  return [
+    { path: `receipts/${requestId}`, data: receiptData(requestId, user, saleng, extra), create: true },
+    { path: `pickup_requests/${requestId}`, data: { status: 'completed', completed_at: new Date() } },
+  ];
+}
 const { asUser } = emu;
 
 const ALLOWED = 200;
@@ -161,8 +177,41 @@ test.describe('ซาเล้ง', () => {
     const notConfirmed = await createRequest(seed.users.A, { status: 'pending_match_confirm', ...matchedTo(S1) });
     expectDenied(await asUser.update(S1.idToken, `pickup_requests/${notConfirmed}`, { status: 'completed' }));
 
+    // ปิดงานต้องส่งใบเสร็จใน batch เดียวกัน — ปิดเฉยๆ ไม่ได้
     const confirmed = await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(S1) });
-    expectAllowed(await asUser.update(S1.idToken, `pickup_requests/${confirmed}`, { status: 'completed', completed_at: new Date() }));
+    expectDenied(await asUser.update(S1.idToken, `pickup_requests/${confirmed}`, { status: 'completed', completed_at: new Date() }));
+    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(confirmed, seed.users.A, S1)));
+  });
+
+  test('ใบเสร็จ: ส่งได้เฉพาะงานของตัวเองพร้อมปิดงาน, แก้ไม่ได้, ลูกค้าอ่านได้เฉพาะของตัวเอง', async ({ seed }) => {
+    const { S1, S2 } = seed.salengs;
+    const { A, B } = seed.users;
+    // งานของ S2 → S1 ส่งใบเสร็จแทนไม่ได้
+    const othersJob = await createRequest(A, { status: 'confirmed', ...matchedTo(S2) });
+    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(othersJob, A, S1)));
+    // ใบเสร็จเดี่ยวๆ โดยไม่ปิดงานไม่ได้
+    const job = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
+    expectDenied(await asUser.create(S1.idToken, `receipts/${job}`, receiptData(job, A, S1)));
+    // ใบเสร็จว่าง (ไม่มีรายการ) ไม่ได้
+    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, { items: [] })));
+    // ลูกค้าสร้างใบเสร็จเองไม่ได้
+    expectDenied(await asUser.create(A.idToken, `receipts/${job}`, receiptData(job, A, S1)));
+
+    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(job, A, S1)));
+    expectDenied(await asUser.update(S1.idToken, `receipts/${job}`, { total_amount: 9999 }));
+    expectAllowed(await asUser.get(A.idToken, `receipts/${job}`));
+    expectAllowed(await asUser.get(S1.idToken, `receipts/${job}`));
+    expectDenied(await asUser.get(B.idToken, `receipts/${job}`));
+    expectDenied(await asUser.get(S2.idToken, `receipts/${job}`));
+  });
+
+  test('ประเภทขยะ/ราคากลาง: ใครก็อ่านได้ (แม้ยังไม่ login) แต่แก้ได้เฉพาะ admin', async ({ seed }) => {
+    await emu.setDoc('waste_types/paper', { name: 'กระดาษ', is_active: true, price_per_kg: 3 });
+    expectAllowed(await asUser.get(null, 'waste_types/paper'));
+    expectDenied(await asUser.update(seed.users.A.idToken, 'waste_types/paper', { price_per_kg: 100 }));
+    expectDenied(await asUser.update(seed.salengs.S1.idToken, 'waste_types/paper', { price_per_kg: 100 }));
+    expectDenied(await asUser.create(seed.users.A.idToken, 'waste_types/new', { name: 'ทอง', is_active: true }));
+    expectAllowed(await asUser.update(seed.admin.idToken, 'waste_types/paper', { price_per_kg: 4 }));
   });
 
   test('อนุมัติตัวเอง / สมัครแบบอนุมัติแล้ว ไม่ได้', async ({ seed }) => {

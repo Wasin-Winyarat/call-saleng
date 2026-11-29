@@ -17,7 +17,6 @@ const REPORT_STATUS_LABEL = {
 // สถานะที่ถือว่า "กำลังดำเนินการ" (ยังไม่จบ)
 const IN_PROGRESS_STATUSES = ["pending_admin_review", "open_for_saleng", "pending_match_confirm", "confirmed"];
 
-const WASTE_TYPES = ["กระดาษ", "พลาสติก", "เหล็ก", "อลูมิเนียม", "ขวดแก้ว"];
 const SLOT_NAMES = { "08:00-13:00": "รอบเช้า (08:00–13:00)", "13:00-18:00": "รอบบ่าย (13:00–18:00)" };
 const WEEKDAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 

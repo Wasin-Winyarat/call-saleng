@@ -118,6 +118,13 @@ const asUser = {
     return call('PATCH', `${docUrl(path)}?currentDocument.exists=true&${mask}`, token, { fields: toFields(data) });
   },
   delete: (token, path) => call('DELETE', docUrl(path), token),
+  // หลาย write ใน commit เดียว (atomic แบบ batch ของ SDK) — writes: [{ path, data, create: true }] หรือ [{ path, data }] (= update เฉพาะ field)
+  commit: (token, writes) => call('POST', `${DOCS_URL}:commit`, token, {
+    writes: writes.map((w) => ({
+      update: { name: `projects/${PROJECT_ID}/databases/(default)/documents/${w.path}`, fields: toFields(w.data) },
+      ...(w.create ? { currentDocument: { exists: false } } : { updateMask: { fieldPaths: Object.keys(w.data) }, currentDocument: { exists: true } }),
+    })),
+  }),
   // query แบบ where field == value (ใช้ทดสอบ list rule)
   queryEq: (token, collection, field, value) => call('POST', `${DOCS_URL}:runQuery`, token, {
     structuredQuery: {

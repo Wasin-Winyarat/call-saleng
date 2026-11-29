@@ -49,6 +49,7 @@ auth.onAuthStateChanged((user) => {
       return;
     }
     currentData = data;
+    if (data.status === "completed") loadReceipt();
 
     const seen = loadSeenState(currentUserId);
     seen.status[requestId] = data.status;
@@ -81,6 +82,18 @@ auth.onAuthStateChanged((user) => {
       renderChatBadge();
     }, (err) => console.error("โหลดแชทไม่สำเร็จ", err));
 });
+
+// ใบเสร็จ (receipts/{requestId}) — มีเฉพาะงานที่ซาเล้งปิดหลังมีระบบใบเสร็จ งานเก่าอ่านไม่เจอ (rules ปฏิเสธ doc ที่ไม่มี)
+let receipt; // undefined = ยังไม่โหลด, null = ไม่มีใบเสร็จ
+let receiptLoading = false;
+function loadReceipt() {
+  if (receipt !== undefined || receiptLoading) return;
+  receiptLoading = true;
+  db.collection("receipts").doc(requestId).get()
+    .then((snap) => { receipt = snap.exists ? snap.data() : null; })
+    .catch(() => { receipt = null; })
+    .finally(() => { receiptLoading = false; render(); });
+}
 
 function formatTimestamp(ts) {
   if (!ts || !ts.toDate) return "-";
@@ -130,6 +143,9 @@ function render() {
       </div>
       <span class="chat-cta-chevron" aria-hidden="true">›</span>
     </a>
+
+    ${data.status === "completed" && receipt ? receiptHtml(receipt, { escape: escapeHtml }) : ""}
+    ${data.status === "completed" && receipt === null ? '<div class="detail-hint">งานนี้ปิดก่อนมีระบบใบเสร็จ จึงไม่มีใบเสร็จในระบบ</div>' : ""}
 
     <div class="detail-card">
       <dl class="info-list">

@@ -1,5 +1,5 @@
 // แถบหัวของหน้า admin (ใช้ร่วมกันระหว่าง admin/dashboard และ admin/banners) — คู่กับ admin-shell.css
-// renderAdminHeader({ active: "requests" | "salengs" | "banners" | "reports", name, onAiSettings, onLogout })
+// renderAdminHeader({ active: "requests" | "salengs" | "banners" | "prices" | "reports", name, onAiSettings, onLogout })
 // onAiSettings ไม่ส่งมา = ไม่แสดงปุ่มตั้งค่า AI (หน้าที่ไม่มีปุ่ม AI)
 
 function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
@@ -18,6 +18,7 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
       <nav class="admin-nav" aria-label="เมนู admin">
         ${navItem("requests", "../dashboard/index.html", "📋", "คำขอ")}
         ${navItem("salengs", "../salengs/index.html", "🛺", "ซาเล้ง")}
+        ${navItem("prices", "../prices/index.html", "💰", "ราคากลาง")}
         ${navItem("banners", "../banners/index.html", "🖼️", "Banner")}
         ${navItem("reports", "../reports/index.html", "📊", "รายงาน")}
       </nav>

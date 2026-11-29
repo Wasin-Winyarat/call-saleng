@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../receipt.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="../bottom-nav.css">
 </head>
@@ -65,14 +66,10 @@
 
       <div class="field" id="field-waste_types">
         <label>ประเภทขยะ (เลือกได้หลายอย่าง) <span class="req">*</span></label>
-        <div class="checkbox-grid" id="wasteTypeGrid">
-          <label class="checkbox-item"><input type="checkbox" value="กระดาษ"> กระดาษ</label>
-          <label class="checkbox-item"><input type="checkbox" value="พลาสติก"> พลาสติก</label>
-          <label class="checkbox-item"><input type="checkbox" value="เหล็ก"> เหล็ก</label>
-          <label class="checkbox-item"><input type="checkbox" value="อลูมิเนียม"> อลูมิเนียม</label>
-          <label class="checkbox-item"><input type="checkbox" value="ขวดแก้ว"> ขวดแก้ว</label>
-        </div>
+        <div class="checkbox-grid" id="wasteTypeGrid"><div class="hint">กำลังโหลดประเภทขยะ...</div></div>
         <div class="error-text">กรุณาเลือกประเภทขยะอย่างน้อย 1 อย่าง</div>
+        <div class="hint">ราคากลางต่อ กก. เป็นข้อมูลอ้างอิง ราคาจริงตกลงกับซาเล้งหน้างาน — <a href="../prices/index.html">ดูราคาทั้งหมด</a></div>
+        <div class="fee-box" id="feeBox"></div>
       </div>
 
       <div class="field">
@@ -129,6 +126,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 <script src="../firebase-config.js"></script>
+<script src="../waste-helpers.js"></script>
 <script src="../area-helpers.js"></script>
 <script src="../notify-helpers.js"></script>
 <script src="../image-helpers.js"></script>
