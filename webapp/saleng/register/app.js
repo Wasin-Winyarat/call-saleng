@@ -9,7 +9,7 @@ const areaGrid = document.getElementById("areaGrid");
 const photos = { vehicle_photo: null, id_card_photo: null }; // data URL หลังบีบอัด
 const PREVIEW_ID = { vehicle_photo: "vehiclePreview", id_card_photo: "idCardPreview" };
 
-areaGrid.innerHTML = SALENG_SUB_DISTRICTS.map((sd) =>
+areaGrid.innerHTML = SERVICE_SUB_DISTRICTS.map((sd) =>
   `<label class="area-item"><input type="checkbox" value="${sd}"> ${sd}</label>`).join("");
 areaGrid.querySelectorAll(".area-item").forEach((item) => {
   const input = item.querySelector("input");

@@ -174,7 +174,7 @@ async function seedDemo(browser) {
   });
   await emu.setDoc('request_matches/demo_mb3', { request_id: 'demo_b3_picked', saleng_id: S1.uid, match_channel: 'self_pick', match_status: 'pending_admin_confirm', created_at: new Date(now - HOUR / 2) });
   await createRequest(B, {
-    id: 'demo_b4_nosaleng', waste_types: ['กระดาษ'], sub_district: 'นางแล', address_text: '45 ม.2', landmark: 'ข้างวัด',
+    id: 'demo_b4_nosaleng', waste_types: ['กระดาษ'], sub_district: 'ริมกก', village_no: '2', address_text: '45 ซ.2', landmark: 'ข้างวัด',
     requested_date: futureDate(4), time_slot: '13:00-18:00', status: 'open_for_saleng', opened_at: new Date(now - 30 * 60 * 1000),
     created_at: new Date(now - 7 * HOUR),
   });
@@ -326,6 +326,17 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.goto('/admin/banners/index.html');
     await page.locator('#bannerList img').first().waitFor();
     await shot(page, 'admin-13-banners', { fullPage: true });
+
+    await page.goto('/admin/reports/index.html');
+    await page.locator('#loadState').waitFor({ state: 'hidden' });
+    await shot(page, 'admin-15-reports-overview', { fullPage: true });
+    await page.locator('#tabRow .chip', { hasText: 'ตามตำบล' }).click();
+    await page.locator('#areaTable tr[data-area="รอบเวียง"]').click();
+    await page.locator('#customerTable').waitFor();
+    await shot(page, 'admin-16-reports-area', { fullPage: true });
+    await page.locator('#tabRow .chip', { hasText: 'ค้นหารายการ' }).click();
+    await page.locator('#searchInput').fill('รอบเวียง');
+    await shot(page, 'admin-17-reports-search', { fullPage: true });
 
     await page.goto('/admin/dashboard/index.html');
     await page.locator('#adminAiSettingsBtn').click();

@@ -78,7 +78,9 @@ auth.onAuthStateChanged(async (user) => {
       const data = addrSnap.data();
       savedAddresses.address_1 = data.address_1 || null;
       savedAddresses.address_2 = data.address_2 || null;
-      selectedSlot = savedAddresses.address_1 ? "address_1" : (savedAddresses.address_2 ? "address_2" : null);
+      // เลือกที่อยู่แรกที่อยู่ในพื้นที่ให้บริการไว้ให้ก่อน (ที่อยู่เก่านอกเขต/ยังไม่มีหมู่ ต้องไปแก้ที่โปรไฟล์)
+      selectedSlot = ADDRESS_SLOTS.find((slot) => isAddressInServiceArea(savedAddresses[slot]))
+        || ADDRESS_SLOTS.find((slot) => savedAddresses[slot]) || null;
     }
   } catch (err) {
     console.error("โหลดที่อยู่ที่บันทึกไว้ไม่สำเร็จ", err);
@@ -183,7 +185,8 @@ function buildAddressCard(slot) {
   body.className = "address-card-body";
   body.innerHTML = `
     <div class="address-card-label">📍 ${addressLabel(slot)}</div>
-    <div class="address-card-text">${escapeHtml(saved.sub_district)} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
+    <div class="address-card-text">${escapeHtml(formatArea(saved))} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
+    ${isAddressInServiceArea(saved) ? "" : `<div class="error-text" style="margin-top:4px;">ที่อยู่นี้อยู่นอกพื้นที่ให้บริการหรือยังไม่ระบุหมู่ — <a href="../profile/index.html">แก้ไขที่โปรไฟล์</a></div>`}
   `;
 
   card.appendChild(body);
@@ -295,7 +298,7 @@ function setFieldError(fieldId, hasError) {
 }
 
 function validate(showErrors = false) {
-  const hasAddress = !!(selectedSlot && savedAddresses[selectedSlot]);
+  const hasAddress = !!(selectedSlot && isAddressInServiceArea(savedAddresses[selectedSlot]));
 
   const checks = [
     ["field-contact_name", fieldValue("contact_name").length > 0],
@@ -307,6 +310,9 @@ function validate(showErrors = false) {
 
   if (showErrors) {
     checks.forEach(([fieldId, ok]) => setFieldError(fieldId, !ok));
+    addressError.textContent = selectedSlot && savedAddresses[selectedSlot]
+      ? `ที่อยู่ที่เลือกอยู่นอกพื้นที่ให้บริการหรือยังไม่ระบุหมู่ (${SERVICE_AREA_NOTE}) — แก้ไขที่โปรไฟล์ก่อน`
+      : "กรุณาเลือกที่อยู่ก่อนส่งคำขอ (ยังไม่มีที่อยู่บันทึกไว้ — ไปเพิ่มที่โปรไฟล์ก่อน)";
     addressError.style.display = hasAddress ? "none" : "block";
   }
 
@@ -343,6 +349,7 @@ form.addEventListener("submit", async (e) => {
       contact_phone: fieldValue("contact_phone"),
       saved_address_id: selectedSlot,
       sub_district: address.sub_district,
+      village_no: address.village_no || "",
       address_text: address.address_text,
       landmark: address.landmark || "",
       notes: fieldValue("notes"),

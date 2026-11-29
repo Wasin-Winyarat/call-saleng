@@ -139,7 +139,7 @@ function renderActiveRequest(data, othersCount) {
         <div class="active-card-body">
           <div class="active-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
           <div class="active-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
-          <div class="active-card-meta">📍 ${escapeHtml(data.sub_district || "-")}</div>
+          <div class="active-card-meta">📍 ${escapeHtml(formatArea(data))}</div>
         </div>
         ${statusPillHtml(data.status)}
       </div>

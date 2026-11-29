@@ -136,7 +136,7 @@ function render() {
         ${infoRow("วันที่นัดรับ", `${data.requested_date || "-"} · ${data.time_slot || "-"}`)}
         ${infoRow("ประเภทขยะ", (data.waste_types || []).join(", "))}
         ${infoRow("ปริมาณ", data.estimated_quantity_description)}
-        ${infoRow("พื้นที่", data.sub_district)}
+        ${infoRow("พื้นที่", formatArea(data))}
         ${infoRow("ที่อยู่", address)}
         ${infoRow("ผู้ติดต่อ", `${data.contact_name || "-"} · ${data.contact_phone || "-"}`)}
         ${infoRow("หมายเหตุ", data.notes)}

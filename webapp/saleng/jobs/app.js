@@ -184,7 +184,7 @@ function jobHeadHtml(job, pillHtml) {
       ${pillHtml}
     </div>
     <div class="job-tags">
-      <span class="tag">📍 ${escapeHtml(job.sub_district || "-")}</span>
+      <span class="tag">📍 ${escapeHtml(formatArea(job))}</span>
       <span class="tag">⚖️ ${escapeHtml(job.estimated_quantity_description || "-")}</span>
       ${job.landmark ? `<span class="tag">🏷️ ${escapeHtml(job.landmark)}</span>` : ""}
     </div>`;
@@ -242,7 +242,7 @@ function mineCard(job) {
       <div class="job-contact">
         <div class="job-contact-row"><b>ลูกค้า</b><span>${escapeHtml(job.contact_name || "-")}</span></div>
         <div class="job-contact-row"><b>โทร</b><a href="tel:${escapeHtml(job.contact_phone || "")}">${escapeHtml(job.contact_phone || "-")}</a></div>
-        <div class="job-contact-row"><b>ที่อยู่</b><span>${escapeHtml(job.address_text || "-")}${job.landmark ? ` (${escapeHtml(job.landmark)})` : ""}</span></div>
+        <div class="job-contact-row"><b>ที่อยู่</b><span>${escapeHtml(job.address_text || "-")} · ${escapeHtml(formatArea(job))}${job.landmark ? ` (${escapeHtml(job.landmark)})` : ""}</span></div>
         ${job.notes ? `<div class="job-contact-row"><b>หมายเหตุ</b><span>${escapeHtml(job.notes)}</span></div>` : ""}
       </div>` : `<div class="job-note">รอ Admin ยืนยันการจับคู่ — ที่อยู่และเบอร์ลูกค้าจะแสดงหลังยืนยัน</div>`}
     ${deadline ? `<div class="job-note">ยกเลิกเองได้ถึง ${escapeHtml(formatDateTime(deadline))} — หลังจากนั้นต้องขอผ่าน Admin</div>` : ""}

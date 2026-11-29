@@ -16,6 +16,7 @@ const REQUEST_TEMPLATES = [
   {
     id: "demo-request-1",
     sub_district: "รอบเวียง",
+    village_no: "3",
     address_text: "45/2 ถ.บรรพปราการ",
     landmark: "ใกล้วัดพระแก้ว",
     waste_types: ["พลาสติก", "กระดาษ"],
@@ -27,6 +28,7 @@ const REQUEST_TEMPLATES = [
   {
     id: "demo-request-2",
     sub_district: "เวียง",
+    village_no: "",
     address_text: "12 ถ.อุตรกิจ",
     landmark: "ตรงข้ามตลาดสด",
     waste_types: ["เหล็ก", "อลูมิเนียม"],
@@ -37,9 +39,10 @@ const REQUEST_TEMPLATES = [
   },
   {
     id: "demo-request-3",
-    sub_district: "แม่ยาว",
-    address_text: "88 หมู่ 4",
-    landmark: "หลังโรงเรียนบ้านแม่ยาว",
+    sub_district: "สันทราย",
+    village_no: "13",
+    address_text: "88 ซอย 4",
+    landmark: "หลังโรงเรียน",
     waste_types: ["ขวดแก้ว", "พลาสติก"],
     estimated_quantity_description: "มาก (>15 กก.)",
     requested_date: "2026-09-07",
@@ -48,7 +51,8 @@ const REQUEST_TEMPLATES = [
   },
   {
     id: "demo-request-4",
-    sub_district: "นางแล",
+    sub_district: "รอบเวียง",
+    village_no: "18",
     address_text: "9 ซอย 3",
     landmark: "",
     waste_types: ["กระดาษ"],
@@ -60,6 +64,7 @@ const REQUEST_TEMPLATES = [
   {
     id: "demo-request-5",
     sub_district: "ริมกก",
+    village_no: "2",
     address_text: "21 ถ.ริมกก",
     landmark: "",
     waste_types: ["พลาสติก"],

@@ -13,7 +13,7 @@ test.describe('สมัครและอนุมัติซาเล้ง',
     await salengPage.locator('#password').fill(PASSWORD);
     await salengPage.locator('#confirm_password').fill(PASSWORD);
     await salengPage.locator('#vehicle_plate').fill('9กก 9999');
-    await salengPage.locator('#areaGrid .area-item', { hasText: 'นางแล' }).click();
+    await salengPage.locator('#areaGrid .area-item', { hasText: 'สันทราย' }).click();
     await salengPage.locator('#vehicle_photo').setInputFiles(pngFile('car.png'));
     await expect(salengPage.locator('#vehiclePreview img')).toBeVisible();
     await salengPage.locator('#id_card_photo').setInputFiles(pngFile('id.png'));
@@ -26,7 +26,7 @@ test.describe('สมัครและอนุมัติซาเล้ง',
 
     const accounts = await emu.listDocs('saleng_accounts');
     const created = accounts.find((s) => s.phone_number === '0867778888');
-    expect(created).toMatchObject({ approval_status: 'pending', account_status: 'active', service_sub_districts: ['นางแล'] });
+    expect(created).toMatchObject({ approval_status: 'pending', account_status: 'active', service_sub_districts: ['สันทราย'] });
     const docs = (await emu.listDocs('saleng_documents')).filter((d) => d.saleng_id === created.id);
     expect(docs.map((d) => d.doc_type).sort()).toEqual(['id_card_photo', 'vehicle_photo']);
 
@@ -102,7 +102,7 @@ test.describe('งานใหม่ของซาเล้ง', () => {
   test('เห็นเฉพาะงานเปิดในตำบลที่ลงทะเบียน', async ({ page, seed }) => {
     await createRequest(seed.users.A, { status: 'open_for_saleng', waste_types: ['กระดาษ'] }); // เวียง
     await createRequest(seed.users.B, { status: 'open_for_saleng', waste_types: ['พลาสติก'] }); // รอบเวียง
-    await createRequest(seed.users.A, { status: 'open_for_saleng', sub_district: 'แม่ยาว', waste_types: ['เหล็ก'] });
+    await createRequest(seed.users.A, { status: 'open_for_saleng', sub_district: 'ริมกก', village_no: '3', waste_types: ['เหล็ก'] });
     await createRequest(seed.users.A, { status: 'pending_admin_review', waste_types: ['ขวดแก้ว'] });
 
     await loginSaleng(page, seed.salengs.S1);

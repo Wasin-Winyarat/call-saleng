@@ -11,14 +11,14 @@ const salengEmail = (phone) => `${phone}@callsaleng-saleng.app`;
 
 const USERS = {
   A: { phone: '0891234567', name: 'สมหญิง ใจงาม', address: { sub_district: 'เวียง', address_text: '99/1 ถ.พหลโยธิน', landmark: 'ใกล้ตลาด' } },
-  B: { phone: '0823456789', name: 'สมชาย รักดี', address: { sub_district: 'รอบเวียง', address_text: '12 ซ.3', landmark: '' } },
+  B: { phone: '0823456789', name: 'สมชาย รักดี', address: { sub_district: 'รอบเวียง', village_no: '12', address_text: '12 ซ.3', landmark: '' } },
 };
 
 const ADMIN = { id: 'admin1', name: 'ผู้ดูแลระบบ ทดสอบ' };
 
 const SALENGS = {
   S1: { phone: '0811111111', name: 'ลุงดำ ขยันเก็บ', plate: '1กข 1234', areas: ['เวียง', 'รอบเวียง'], approval: 'approved', account: 'active' },
-  S2: { phone: '0822222222', name: 'ป้าแดง เก็บไว', plate: '2คง 5678', areas: ['แม่ยาว'], approval: 'approved', account: 'active' },
+  S2: { phone: '0822222222', name: 'ป้าแดง เก็บไว', plate: '2คง 5678', areas: ['สันทราย'], approval: 'approved', account: 'active' },
   PENDING: { phone: '0833333333', name: 'น้าเขียว รออนุมัติ', plate: '3จฉ 9999', areas: ['เวียง'], approval: 'pending', account: 'active' },
   SUSPENDED: { phone: '0844444444', name: 'พี่ฟ้า ถูกระงับ', plate: '4ชซ 1111', areas: ['เวียง'], approval: 'approved', account: 'suspended' },
 };
@@ -80,6 +80,7 @@ async function createRequest(user, overrides = {}) {
     contact_phone: user.phone,
     saved_address_id: 'address_1',
     sub_district: user.address.sub_district,
+    village_no: user.address.village_no || '',
     address_text: user.address.address_text,
     landmark: user.address.landmark,
     notes: '',

@@ -1,7 +1,6 @@
 // แต้มสะสม: mockup สตาติกตามที่ตกลงไว้ (เลขเดียวกับหน้า dashboard) ไม่ได้เชื่อม Firestore
 const MOCKUP_POINTS = 120;
 
-const SUB_DISTRICTS = ["รอบเวียง", "เวียง", "แม่ยาว", "นางแล", "ริมกก"];
 const ADDRESS_SLOTS = ["address_1", "address_2"];
 
 const toast = document.getElementById("toast");
@@ -125,7 +124,8 @@ function buildAddressCard(slot) {
   body.className = "address-card-body";
   body.innerHTML = `
     <div class="address-card-label">📍 ${addressLabel(slot)}</div>
-    <div class="address-card-text">${escapeHtml(saved.sub_district)} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
+    <div class="address-card-text">${escapeHtml(formatArea(saved))} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
+    ${isAddressInServiceArea(saved) ? "" : `<div class="error-text" style="margin-top:4px;">อยู่นอกพื้นที่ให้บริการหรือยังไม่ระบุหมู่ — กด ✏️ เพื่อแก้ไขก่อนใช้เรียกรถ</div>`}
   `;
 
   const editBtn = document.createElement("button");
@@ -163,31 +163,57 @@ function buildAddressCard(slot) {
 }
 
 function buildAddressForm(slot) {
-  const saved = savedAddresses[slot] || { sub_district: "", address_text: "", landmark: "" };
+  const saved = savedAddresses[slot] || { sub_district: "", village_no: "", address_text: "", landmark: "" };
   const wrap = document.createElement("div");
   wrap.className = "address-card-form";
   wrap.innerHTML = `
     <div class="address-card-label">📍 ${addressLabel(slot)}</div>
     <select class="addr-sub-district">
-      <option value="">เลือกพื้นที่</option>
-      ${SUB_DISTRICTS.map((sd) => `<option value="${sd}" ${saved.sub_district === sd ? "selected" : ""}>${sd}</option>`).join("")}
+      <option value="">เลือกตำบล</option>
+      ${SERVICE_SUB_DISTRICTS.map((sd) => `<option value="${sd}" ${saved.sub_district === sd ? "selected" : ""}>ตำบล${sd}</option>`).join("")}
     </select>
+    <select class="addr-village-no"></select>
+    <div class="hint addr-area-hint" style="margin:-4px 0 8px;"></div>
     <textarea class="addr-address-text" rows="2" placeholder="บ้านเลขที่ / ซอย / ถนน">${escapeHtml(saved.address_text)}</textarea>
     <input type="text" class="addr-landmark" placeholder="จุดสังเกต (ไม่บังคับ)" value="${escapeHtml(saved.landmark || "")}">
-    <div class="hint" style="margin:-4px 0 8px;">MVP รองรับเฉพาะเขตอำเภอเมือง จังหวัดเชียงราย</div>
+    <div class="hint" style="margin:-4px 0 8px;">${SERVICE_AREA_NOTE} (ตำบลเวียง, รอบเวียง, ริมกก, สันทราย)</div>
     <div class="address-card-form-actions">
       <button type="button" class="btn btn-primary addr-save">บันทึกที่อยู่นี้</button>
       <button type="button" class="btn btn-secondary addr-cancel">ยกเลิก</button>
     </div>
   `;
 
+  // ตัวเลือกหมู่ขึ้นกับตำบล — ตำบลเวียงอยู่ในเขตเทศบาลทั้งตำบล ไม่มีหมู่ให้เลือก
+  const subDistrictSelect = wrap.querySelector(".addr-sub-district");
+  const villageSelect = wrap.querySelector(".addr-village-no");
+  const areaHint = wrap.querySelector(".addr-area-hint");
+  function renderVillageOptions(selected) {
+    const sd = subDistrictSelect.value;
+    const villages = villageOptions(sd);
+    villageSelect.style.display = villages.length ? "" : "none";
+    villageSelect.innerHTML = `<option value="">เลือกหมู่</option>` +
+      villages.map((v) => `<option value="${v}" ${String(selected) === v ? "selected" : ""}>หมู่ ${v}</option>`).join("");
+    const area = serviceArea(sd);
+    areaHint.textContent = area && area.partial
+      ? `ตำบล${sd} อยู่ในเขตเทศบาลเฉพาะบางส่วนของหมู่ ${area.villages.join(", ")} — Admin จะตรวจที่อยู่อีกครั้งก่อนรับงาน`
+      : "";
+    areaHint.style.display = areaHint.textContent ? "" : "none";
+  }
+  renderVillageOptions(saved.village_no || "");
+  subDistrictSelect.addEventListener("change", () => renderVillageOptions(""));
+
   wrap.querySelector(".addr-save").addEventListener("click", async () => {
     const subDistrict = wrap.querySelector(".addr-sub-district").value;
+    const villageNo = villageRequired(subDistrict) ? villageSelect.value : "";
     const addressText = wrap.querySelector(".addr-address-text").value.trim();
     const landmark = wrap.querySelector(".addr-landmark").value.trim();
 
     if (!subDistrict || !addressText) {
-      showToast("กรุณาเลือกพื้นที่และกรอกรายละเอียดที่อยู่", true);
+      showToast("กรุณาเลือกตำบลและกรอกรายละเอียดที่อยู่", true);
+      return;
+    }
+    if (villageRequired(subDistrict) && !villageNo) {
+      showToast(`กรุณาเลือกหมู่ของตำบล${subDistrict}`, true);
       return;
     }
 
@@ -196,7 +222,7 @@ function buildAddressForm(slot) {
     saveBtn.textContent = "กำลังบันทึก...";
 
     try {
-      savedAddresses[slot] = { sub_district: subDistrict, address_text: addressText, landmark };
+      savedAddresses[slot] = { sub_district: subDistrict, village_no: villageNo, address_text: addressText, landmark };
       await db.collection("user_addresses").doc(currentUserId).set(
         { [slot]: savedAddresses[slot] },
         { merge: true },

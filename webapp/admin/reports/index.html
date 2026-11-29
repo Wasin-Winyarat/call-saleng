@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>รายงาน — กรีนซาเล้ง</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../dashboard/styles.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="../admin-shell.css">
+</head>
+<!-- เปิดไฟล์นี้ตรงๆ (double-click) ได้เลย ไม่ต้องรัน server — อ่านข้อมูลอย่างเดียว ไม่แก้ Firestore -->
+<body>
+<header class="admin-header" id="adminHeader"></header>
+
+<div class="page report-page">
+  <div class="page-head">
+    <div>
+      <h1 class="page-head-title">รายงาน</h1>
+      <div class="page-head-sub" id="rangeLabel">สรุปคำขอเรียกรถตามช่วงวันที่ส่งคำขอ</div>
+    </div>
+    <button type="button" class="btn-outline no-print" id="printBtn">🖨️ พิมพ์ / PDF</button>
+  </div>
+
+  <!-- ตัวกรองร่วมทุกแท็บ -->
+  <div class="report-filters no-print" id="filters">
+    <label class="rf-field">
+      <span>ช่วงวันที่ส่งคำขอ</span>
+      <select id="rangeSelect">
+        <option value="today">วันนี้</option>
+        <option value="7">7 วันล่าสุด</option>
+        <option value="30" selected>30 วันล่าสุด</option>
+        <option value="90">90 วันล่าสุด</option>
+        <option value="custom">กำหนดเอง</option>
+      </select>
+    </label>
+    <label class="rf-field" id="customStartWrap" hidden><span>ตั้งแต่</span><input type="date" id="customStart"></label>
+    <label class="rf-field" id="customEndWrap" hidden><span>ถึง</span><input type="date" id="customEnd"></label>
+    <label class="rf-field">
+      <span>ตำบล</span>
+      <select id="areaSelect"><option value="">ทุกตำบล</option></select>
+    </label>
+    <label class="rf-field">
+      <span>ประเภทขยะ</span>
+      <select id="wasteSelect"><option value="">ทุกประเภท</option></select>
+    </label>
+    <label class="rf-field">
+      <span>สถานะ</span>
+      <select id="statusSelect"><option value="">ทุกสถานะ</option></select>
+    </label>
+  </div>
+
+  <div class="chip-row no-print" id="tabRow" role="tablist">
+    <button type="button" class="chip active" data-tab="overview" role="tab">📊 ภาพรวม</button>
+    <button type="button" class="chip" data-tab="area" role="tab">📍 ตามตำบล</button>
+    <button type="button" class="chip" data-tab="saleng" role="tab">🛺 ซาเล้ง</button>
+    <button type="button" class="chip" data-tab="search" role="tab">🔍 ค้นหารายการ</button>
+  </div>
+
+  <div id="loadState" class="empty-note">กำลังโหลดข้อมูล...</div>
+
+  <section class="report-tab" id="tab-overview"></section>
+  <section class="report-tab" id="tab-area" hidden></section>
+  <section class="report-tab" id="tab-saleng" hidden></section>
+  <section class="report-tab" id="tab-search" hidden>
+    <div class="search-bar no-print">
+      <input type="search" id="searchInput" placeholder="ค้นหา: รหัสคำขอ / ชื่อ / เบอร์โทร / ที่อยู่ / จุดสังเกต / หมายเหตุ / ชื่อหรือทะเบียนซาเล้ง" autocomplete="off">
+      <button type="button" class="btn-outline" id="searchCsvBtn">⬇️ CSV</button>
+    </div>
+    <div id="searchResult"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="../../firebase-config.js"></script>
+<script src="../../area-helpers.js"></script>
+<script src="../../auth-helpers.js"></script>
+<script src="../admin-shell.js"></script>
+<script src="report-helpers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

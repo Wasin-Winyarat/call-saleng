@@ -22,7 +22,7 @@
 | ระบบตีราคาขยะแบบผูกกับธุรกรรมจริงหรือต่อรองราคาผ่านแอป | Out of scope ใน MVP — ราคาซื้อขายจริงยังตกลงหน้างานเอง | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
 | ระบบให้คะแนน/รีวิวสาเล้งหรือ user | Out of scope ใน MVP นี้ | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
 | การจองล่วงหน้าแบบตารางเวลา (recurring/scheduled pickup) | Out of scope ใน MVP — เป็นรูปแบบ on-demand เท่านั้น | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
-| ให้บริการนอกเขตอำเภอเมือง จังหวัดเชียงราย | Out of scope ใน MVP — พื้นที่บริการจำกัดเฉพาะเขตอำเภอเมือง เชียงราย | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
+| ให้บริการนอกเขตเทศบาลนครเชียงราย | Out of scope ใน MVP — พื้นที่บริการจำกัดเฉพาะเขตเทศบาลนครเชียงราย 4 ตำบล (เวียง, รอบเวียง, ริมกก, สันทราย) — ที่อยู่ต้องเลือกตำบล + หมู่ตามตำบล | [[01-spec/20260819-001-saleng-pickup-request\|1]] | Won't have (this phase) | Confirmed |
 
 ## Saleng
 

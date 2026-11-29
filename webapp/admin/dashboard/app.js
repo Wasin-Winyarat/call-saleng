@@ -38,7 +38,7 @@ function requestToAiContext(data) {
   return JSON.stringify({
     ผู้แจ้ง: data.contact_name,
     ประเภทขยะ: data.waste_types || [],
-    พื้นที่: data.sub_district,
+    พื้นที่: formatArea(data),
     ที่อยู่: data.address_text,
     จุดสังเกต: data.landmark || "",
     ปริมาณโดยประมาณ: data.estimated_quantity_description || "",
@@ -161,7 +161,7 @@ function requestToAiContextRaw(data) {
   return {
     ผู้แจ้ง: data.contact_name,
     ประเภทขยะ: data.waste_types || [],
-    พื้นที่: data.sub_district,
+    พื้นที่: formatArea(data),
     ปริมาณโดยประมาณ: data.estimated_quantity_description || "",
     หมายเหตุ: data.notes || "",
     วันเวลานัด: `${data.requested_date || ""} ${data.time_slot || ""}`,
@@ -173,6 +173,28 @@ function requestToAiContextRaw(data) {
 // และสลับแท็บได้ทันทีโดยไม่ต้องสร้าง listener ใหม่
 let allRequests = []; // [{ id, data }] เรียงใหม่สุดก่อน
 
+// ?open=<request_id> (มาจากหน้ารายงาน) — สลับไปแท็บสถานะของคำขอนั้น เปิดการ์ด แล้วเลื่อนไปหา ทำครั้งเดียวตอนโหลดครั้งแรก
+let deepLinkId = new URLSearchParams(window.location.search).get("open");
+
+function applyDeepLink() {
+  if (!deepLinkId) return null;
+  const id = deepLinkId;
+  deepLinkId = null;
+  const target = allRequests.find((r) => r.id === id);
+  if (!target) {
+    showToast("ไม่พบคำขอที่เปิดจากรายงาน", true);
+    return null;
+  }
+  currentFilter = target.data.status;
+  filterRow.querySelectorAll(".chip").forEach((el) => {
+    const active = el.dataset.status === currentFilter;
+    el.classList.toggle("active", active);
+    el.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  openCards.add(id);
+  return id;
+}
+
 function subscribeRequests() {
   if (unsubscribeRequests) unsubscribeRequests();
 
@@ -180,8 +202,15 @@ function subscribeRequests() {
     (snapshot) => {
       summarizeAllResult.hidden = true;
       allRequests = snapshot.docs.map((docSnap) => ({ id: docSnap.id, data: docSnap.data() }));
+      const linkedId = applyDeepLink();
       renderStatusCounts();
       renderRequestList();
+      if (linkedId) {
+        const card = requestList.querySelector(`.request-card[data-id="${CSS.escape(linkedId)}"]`);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        renderChat(linkedId);
+        renderSalengChat(linkedId);
+      }
     },
     (err) => {
       console.error(err);
@@ -212,6 +241,7 @@ function renderRequestList() {
 function renderRequestCard(id, data) {
   const card = document.createElement("div");
   card.className = "request-card";
+  card.dataset.id = id;
   if (openCards.has(id)) card.classList.add("open");
 
   const header = document.createElement("div");
@@ -231,7 +261,7 @@ function renderRequestCard(id, data) {
   headerBody.className = "request-card-header-body";
   headerBody.innerHTML = `
     <div class="request-card-title">${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
-    <div class="request-card-meta">${escapeHtml((data.waste_types || []).join(", "))} · ${escapeHtml(data.sub_district)} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
+    <div class="request-card-meta">${escapeHtml((data.waste_types || []).join(", "))} · ${escapeHtml(formatArea(data))} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
     <div class="status-row">
       <div class="status-pill ${data.status}">${STATUS_LABEL[data.status] || data.status}</div>
       <span class="chat-unread" id="chat-unread-${id}" hidden></span>
@@ -282,7 +312,7 @@ function buildDetail(id, data) {
     : "";
 
   detail.innerHTML = `
-    <div class="detail-row"><b>ที่อยู่:</b> ${escapeHtml(data.address_text)} ${data.landmark ? `(${escapeHtml(data.landmark)})` : ""}</div>
+    <div class="detail-row"><b>ที่อยู่:</b> ${escapeHtml(data.address_text)} · ${escapeHtml(formatArea(data))} ${data.landmark ? `(${escapeHtml(data.landmark)})` : ""}</div>
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
     ${data.notes ? `<div class="detail-row"><b>หมายเหตุ:</b> ${escapeHtml(data.notes)}</div>` : ""}
     ${photosHtml}

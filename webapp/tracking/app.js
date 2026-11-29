@@ -69,7 +69,7 @@ function renderRequestCard(id, data) {
       <div class="request-card-thumb">♻️</div>
       <div class="request-card-body">
         <div class="request-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
-        <div class="request-card-meta">📍 ${escapeHtml(data.sub_district || "-")} — ${escapeHtml(data.address_text || "-")}</div>
+        <div class="request-card-meta">📍 ${escapeHtml(formatArea(data))} — ${escapeHtml(data.address_text || "-")}</div>
         <div class="request-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
         <div class="status-row">
           ${statusPillHtml(data.status)}

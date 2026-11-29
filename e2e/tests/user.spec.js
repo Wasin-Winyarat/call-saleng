@@ -236,19 +236,60 @@ test.describe('รายละเอียดคำขอ / แก้ไข / �
   });
 });
 
-test('โปรไฟล์: เพิ่มที่อยู่ 2 แล้วเลือกใช้ในฟอร์มคำขอได้', async ({ page, seed }) => {
+test('โปรไฟล์: เพิ่มที่อยู่ 2 (ตำบล+หมู่) แล้วใช้ส่งคำขอได้ — หมู่ติดไปกับคำขอ', async ({ page, seed }) => {
   await loginUser(page, seed.users.A);
   await page.goto('/profile/index.html');
   await page.locator('.address-card-empty', { hasText: 'เพิ่มที่อยู่ 2' }).click();
+
+  // เฉพาะ 4 ตำบลในเขตเทศบาลนครเชียงราย
+  const subDistrictOptions = await page.locator('.addr-sub-district option:not([value=""])').evaluateAll((els) => els.map((e) => e.value));
+  expect(subDistrictOptions).toEqual(['เวียง', 'รอบเวียง', 'ริมกก', 'สันทราย']);
+
+  // ตำบลเวียงไม่มีหมู่ให้เลือก, ตัวเลือกหมู่เปลี่ยนตามตำบล
+  const village = page.locator('.addr-village-no');
+  await page.locator('.addr-sub-district').selectOption('เวียง');
+  await expect(village).toBeHidden();
+  await page.locator('.addr-sub-district').selectOption('สันทราย');
+  await expect(village.locator('option:not([value=""])')).toHaveText(['หมู่ 6', 'หมู่ 13']);
+  await page.locator('.addr-sub-district').selectOption('รอบเวียง');
+  await expect(village.locator('option:not([value=""])')).toHaveCount(26);
   await page.locator('.addr-sub-district').selectOption('ริมกก');
-  await page.locator('.addr-address-text').fill('55 หมู่ 2');
+  await expect(village.locator('option:not([value=""])')).toHaveCount(6);
+  await expect(page.locator('.addr-area-hint')).toContainText('บางส่วน');
+
+  // ไม่เลือกหมู่ → บันทึกไม่ได้
+  await page.locator('.addr-address-text').fill('55 ซ.2');
   await page.locator('.addr-save').click();
-  await expect(page.locator('#addressCardList')).toContainText('55 หมู่ 2');
+  await expect(page.locator('#toast')).toContainText('กรุณาเลือกหมู่');
+
+  await village.selectOption('2');
+  await page.locator('.addr-save').click();
+  await expect(page.locator('#addressCardList')).toContainText('ริมกก หมู่ 2 — 55 ซ.2');
 
   const saved = await emu.getDoc(`user_addresses/${seed.users.A.uid}`);
-  expect(saved.address_2).toMatchObject({ sub_district: 'ริมกก', address_text: '55 หมู่ 2' });
+  expect(saved.address_2).toMatchObject({ sub_district: 'ริมกก', village_no: '2', address_text: '55 ซ.2' });
 
   await page.goto('/pickup-request/index.html');
-  await page.locator('.address-card-filled', { hasText: '55 หมู่ 2' }).click();
-  await expect(page.locator('.address-card-filled.selected')).toContainText('ริมกก');
+  await page.locator('.address-card-filled', { hasText: '55 ซ.2' }).click();
+  await expect(page.locator('.address-card-filled.selected')).toContainText('ริมกก หมู่ 2');
+  await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'พลาสติก' }).click();
+  await page.locator('#requested_date').fill(futureDate(3));
+  await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+  await page.locator('#submitBtn').click();
+  await expect(page.locator('#toast')).toContainText('ส่งคำขอสำเร็จ');
+
+  const requests = await emu.listDocs('pickup_requests');
+  expect(requests[0]).toMatchObject({ sub_district: 'ริมกก', village_no: '2', address_text: '55 ซ.2' });
+});
+
+test('ที่อยู่เก่านอกเขตเทศบาล (ตำบลที่ตัดออก) → ส่งคำขอไม่ได้จนกว่าจะแก้ที่โปรไฟล์', async ({ page, seed }) => {
+  const a = seed.users.A;
+  await emu.setDoc(`user_addresses/${a.uid}`, { address_1: { sub_district: 'แม่ยาว', address_text: '88 หมู่ 4', landmark: '' } });
+  await loginUser(page, a);
+  await page.goto('/pickup-request/index.html');
+  await expect(page.locator('.address-card-filled.selected')).toContainText('นอกพื้นที่ให้บริการ');
+  await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'พลาสติก' }).click();
+  await page.locator('#requested_date').fill(futureDate(3));
+  await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+  await expect(page.locator('#submitBtn')).toBeDisabled();
 });
