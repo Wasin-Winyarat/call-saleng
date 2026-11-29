@@ -11,6 +11,13 @@ const USERS = [
 
 const ADMIN = { login_identifier: "admin1", full_name: "ผู้ดูแลระบบ ทดสอบ" };
 
+// ซาเล้งตัวอย่าง — ต้องตรงกับกล่องรหัสทดสอบในหน้า saleng/login/index.html
+const SALENGS = [
+  { full_name: "ลุงดำ ขยันเก็บ", phone_number: "081-111-1111", vehicle_plate: "1กข 1234", areas: ["เวียง", "รอบเวียง"], approved: true },
+  { full_name: "ป้าแดง เก็บไว", phone_number: "082-222-2222", vehicle_plate: "2คง 5678", areas: ["ริมกก", "สันทราย"], approved: true },
+  { full_name: "น้าเขียว รออนุมัติ", phone_number: "083-333-3333", vehicle_plate: "3จฉ 9999", areas: ["เวียง"], approved: false },
+];
+
 // ราคากลางตัวอย่าง (บาท/กก.) — Admin แก้ได้ที่ admin/prices/
 const WASTE_TYPE_SEED = [
   { name: "กระดาษ", price_per_kg: 3 },
@@ -119,6 +126,7 @@ btn.addEventListener("click", async () => {
   try {
     // สำคัญ: เขียน pickup_requests ของ user แต่ละคน "ระหว่าง" ที่ยังล็อกอินเป็นคนนั้นอยู่ (ก่อน signOut)
     // เพราะ Firestore Security Rules ที่แนะนำใน README ผูก create ไว้กับ request.auth.uid == user_id ของ doc นั้น
+    const newRequests = []; // คำขอที่เพิ่งสร้าง — admin ตั้งสถานะตามตัวอย่างหลังจากนี้
     for (let i = 0; i < USERS.length; i += 1) {
       const user = USERS[i];
       const email = phoneToEmail(user.phone_number);
@@ -132,31 +140,85 @@ btn.addEventListener("click", async () => {
       });
       log(`✔ user_accounts/${uid} (${user.full_name}, ${user.status}) ${created ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
 
+      // Security Rules: ลูกค้าสร้างคำขอได้เฉพาะสถานะ pending_admin_review และแก้คำขอที่ Admin ตรวจแล้วไม่ได้
+      // → สร้างเฉพาะคำขอที่ยังไม่มี (ไม่ทับคำขอเดิมที่อาจถูกใช้งานต่อไปแล้ว) แล้วให้ admin ตั้งสถานะตามตัวอย่างด้านล่าง
       const { id, ...fields } = REQUEST_TEMPLATES[i];
-      await db.collection("pickup_requests").doc(id).set({
-        ...fields,
-        user_id: uid,
-        contact_name: user.full_name,
-        contact_phone: normalizePhone(user.phone_number),
-        photo_urls: [],
-        created_at: firebase.firestore.FieldValue.serverTimestamp(),
-      });
-      log(`✔ pickup_requests/${id} → user_id: ${uid} (${fields.status})`, "ok");
+      const requestRef = db.collection("pickup_requests").doc(id);
+      let requestExists = false;
+      try {
+        requestExists = (await requestRef.get()).exists;
+      } catch (err) {
+        if (err.code !== "permission-denied") throw err; // doc ที่ไม่มีอยู่ rules อ่านไม่ได้ = ยังไม่มี
+      }
+      if (requestExists) {
+        log(`• pickup_requests/${id} มีอยู่แล้ว — ข้าม (ไม่ทับข้อมูลเดิม)`);
+      } else {
+        await requestRef.set({
+          ...fields,
+          status: "pending_admin_review",
+          user_id: uid,
+          contact_name: user.full_name,
+          contact_phone: normalizePhone(user.phone_number),
+          photo_urls: [],
+          created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+        newRequests.push({ id, status: fields.status });
+        log(`✔ pickup_requests/${id} → user_id: ${uid}`, "ok");
+      }
 
+      await auth.signOut();
+    }
+
+    // ซาเล้งตัวอย่าง: สร้างบัญชี + saleng_accounts (pending) ในนามซาเล้งเอง แล้วให้ admin อนุมัติด้านล่าง
+    const salengUids = [];
+    for (const s of SALENGS) {
+      const email = `${normalizePhone(s.phone_number)}@callsaleng-saleng.app`; // ตรงกับ salengPhoneToEmail()
+      const { uid, created } = await getOrCreateAuthUser(email, DEMO_PASSWORD);
+      const ref = db.collection("saleng_accounts").doc(uid);
+      if (!(await ref.get()).exists) {
+        await ref.set({
+          full_name: s.full_name,
+          phone_number: normalizePhone(s.phone_number),
+          vehicle_plate: s.vehicle_plate,
+          service_sub_districts: s.areas,
+          approval_status: "pending",
+          account_status: "active",
+          created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+      salengUids.push({ uid, full_name: s.full_name, approved: s.approved });
+      log(`✔ saleng_accounts/${uid} (${s.full_name}) ${created ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
       await auth.signOut();
     }
 
     const adminEmail = adminIdToEmail(ADMIN.login_identifier);
     const { uid: adminUid, created: adminCreated } = await getOrCreateAuthUser(adminEmail, DEMO_PASSWORD);
-    await db.collection("admin_accounts").doc(adminUid).set({
-      full_name: ADMIN.full_name,
-      login_identifier: ADMIN.login_identifier,
-    });
-    log(`✔ admin_accounts/${adminUid} (${ADMIN.full_name}) ${adminCreated ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
+    // Security Rules ห้ามเขียน admin_accounts จากหน้าเว็บ — ถ้ายังไม่มี doc ต้องสร้างเองใน Firebase Console
+    const adminDoc = await db.collection("admin_accounts").doc(adminUid).get();
+    if (!adminDoc.exists) {
+      log(`✖ ยังไม่มี admin_accounts/${adminUid} — สร้าง doc นี้เองใน Firebase Console (field: full_name, login_identifier = "${ADMIN.login_identifier}") แล้วกด seed ใหม่`, "err");
+      await auth.signOut();
+      return;
+    }
+    log(`✔ admin_accounts/${adminUid} (${adminDoc.data().full_name}) ${adminCreated ? "[บัญชี Auth สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
+
+    // อนุมัติซาเล้งตัวอย่าง (ในนาม admin) + marker active_salengs ที่ rules ใช้เช็กสิทธิ์ซาเล้ง
+    for (const s of salengUids) {
+      if (!s.approved) continue;
+      await db.collection("saleng_accounts").doc(s.uid).update({
+        approval_status: "approved", account_status: "active",
+        approved_at: firebase.firestore.FieldValue.serverTimestamp(), approved_by: adminUid,
+      });
+      await db.collection("active_salengs").doc(s.uid).set({ since: firebase.firestore.FieldValue.serverTimestamp(), by: adminUid });
+      log(`✔ อนุมัติซาเล้ง ${s.full_name}`, "ok");
+    }
 
     // ประเภทขยะ + ราคากลาง (เขียนในนาม admin — rules ให้เฉพาะ admin เขียน waste_types) doc id คงที่ seed ซ้ำได้
+    // สร้างเฉพาะที่ยังไม่มี — ไม่ทับราคาที่ Admin แก้ไปแล้ว
     for (const [i, t] of WASTE_TYPE_SEED.entries()) {
-      await db.collection("waste_types").doc(`demo-waste-${i + 1}`).set({
+      const typeRef = db.collection("waste_types").doc(`demo-waste-${i + 1}`);
+      if ((await typeRef.get()).exists) continue;
+      await typeRef.set({
         name: t.name, price_per_kg: t.price_per_kg, is_active: true, display_order: i,
         created_at: firebase.firestore.FieldValue.serverTimestamp(),
         updated_at: firebase.firestore.FieldValue.serverTimestamp(),
@@ -164,6 +226,30 @@ btn.addEventListener("click", async () => {
       });
     }
     log(`✔ waste_types ${WASTE_TYPE_SEED.length} ประเภท พร้อมราคากลาง`, "ok");
+
+    // ตั้งสถานะคำขอตัวอย่างที่เพิ่งสร้าง (ในนาม admin) — สถานะที่มีซาเล้งรับงานผูกกับซาเล้งตัวอย่างคนแรก
+    const demoSaleng = SALENGS[0];
+    const demoSalengUid = salengUids[0] && salengUids[0].uid;
+    for (const r of newRequests) {
+      if (r.status === "pending_admin_review") continue;
+      const update = { status: r.status, admin_reviewed_at: firebase.firestore.FieldValue.serverTimestamp(), admin_reviewed_by: adminUid };
+      if (r.status !== "cancelled") update.opened_at = firebase.firestore.FieldValue.serverTimestamp();
+      if (r.status === "cancelled") Object.assign(update, { cancel_reason: "ตัวอย่าง: ช่วงเวลาที่นัดไม่สามารถให้บริการได้", cancelled_by: "admin" });
+      if (["pending_match_confirm", "confirmed"].includes(r.status) && demoSalengUid) {
+        Object.assign(update, {
+          assigned_saleng_id: demoSalengUid,
+          assigned_saleng_name: demoSaleng.full_name,
+          assigned_saleng_phone: normalizePhone(demoSaleng.phone_number),
+          assigned_saleng_plate: demoSaleng.vehicle_plate,
+          match_channel: "self_pick",
+          saleng_accepted: true,
+          assigned_at: firebase.firestore.FieldValue.serverTimestamp(),
+          accepted_at: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+      await db.collection("pickup_requests").doc(r.id).update(update);
+      log(`✔ pickup_requests/${r.id} → ${r.status}`, "ok");
+    }
     await auth.signOut();
 
     log(`เสร็จสิ้น — login ทดสอบด้วยเบอร์โทรของ user ด้านบน + password "${DEMO_PASSWORD}"`, "ok");

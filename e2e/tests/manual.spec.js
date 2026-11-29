@@ -43,3 +43,16 @@ test('Admin: คู่มือ PDF ที่หน้า login และแถ�
     await expectPdfLink(page, page.locator('#adminManualLink'), 'admin-manual.pdf');
   }
 });
+
+test('กล่องรหัสทดสอบ: คลิกแถวแล้วกรอกฟอร์ม login ให้ (Admin / ซาเล้ง)', async ({ page }) => {
+  await page.goto('/admin/index.html');
+  await page.locator('#testCreds .test-cred-row', { hasText: 'admin1' }).click();
+  await expect(page.locator('#login_identifier')).toHaveValue('admin1');
+  await expect(page.locator('#password')).toHaveValue('Demo1234!');
+
+  await page.goto('/saleng/login/index.html');
+  await expect(page.locator('#testCreds .test-cred-row')).toHaveCount(3);
+  await page.locator('#testCreds .test-cred-row', { hasText: 'ป้าแดง' }).click();
+  await expect(page.locator('#phone')).toHaveValue('0822222222');
+  await expect(page.locator('#password')).toHaveValue('Demo1234!');
+});

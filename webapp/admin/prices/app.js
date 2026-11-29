@@ -9,6 +9,9 @@ const toast = document.getElementById("toast");
 
 let currentAdminUid = null;
 let types = []; // [{ id, ...data }] เรียงตาม display_order
+// ราคาที่พิมพ์ค้างไว้แต่ยังไม่กดบันทึก (typeId → ข้อความ) — ตารางวาดใหม่ทุกครั้งที่ Firestore แจ้งเปลี่ยน
+// ถ้าไม่เก็บไว้ ค่าที่กำลังพิมพ์จะหายแล้วกดบันทึกได้ราคาว่าง
+const draftPrices = new Map();
 
 document.getElementById("feeDesc").textContent = FEE_NOTICE + " (หักได้ไม่เกินยอดรวม)";
 document.getElementById("feeTiers").innerHTML = feeTiersHtml();
@@ -91,7 +94,7 @@ function renderTypes() {
           <td class="name-cell">${escapeHtml(t.name)}</td>
           <td>
             <div class="price-edit">
-              <input type="number" class="price-input" min="0" step="0.1" inputmode="decimal" value="${t.price_per_kg ?? ""}" placeholder="ยังไม่ระบุ" aria-label="ราคากลางของ ${escapeHtml(t.name)}">
+              <input type="number" class="price-input" min="0" step="0.1" inputmode="decimal" value="${escapeHtml(draftPrices.has(t.id) ? draftPrices.get(t.id) : (t.price_per_kg ?? ""))}" placeholder="ยังไม่ระบุ" aria-label="ราคากลางของ ${escapeHtml(t.name)}">
               <button type="button" class="btn btn-secondary" data-act="save">บันทึก</button>
             </div>
           </td>
@@ -103,6 +106,7 @@ function renderTypes() {
 
   typeList.querySelectorAll("tr[data-id]").forEach((tr, i) => {
     const t = types[i];
+    tr.querySelector(".price-input").addEventListener("input", (e) => draftPrices.set(t.id, e.currentTarget.value));
     tr.querySelector('[data-act="save"]').addEventListener("click", () => savePrice(t, tr.querySelector(".price-input")));
     tr.querySelector(".price-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); savePrice(t, e.currentTarget); }
@@ -126,6 +130,7 @@ async function savePrice(type, input) {
     return;
   }
   try {
+    draftPrices.delete(type.id);
     await db.collection("waste_types").doc(type.id).update({ price_per_kg: price, updated_at: serverNow(), updated_by: currentAdminUid });
     showToast(`บันทึกราคา${type.name}แล้ว`);
   } catch (err) {
