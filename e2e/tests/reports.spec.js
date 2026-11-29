@@ -58,13 +58,20 @@ test('ตามตำบล: เลือกตำบล → จำนวนค�
   const { A, B } = seed.users;
   await createRequest(A, { waste_types: ['กระดาษ'] });
   await createRequest(B, { waste_types: ['เหล็ก'] });
-  await createRequest(B, { waste_types: ['ขวดแก้ว'], status: 'completed' });
+  // S2 ลงทะเบียนสันทราย แต่ Admin มอบหมายงานรอบเวียงให้ → นับใน "ซาเล้งที่รับงาน" ไม่นับใน "ที่ลงทะเบียน"
+  await createRequest(B, { waste_types: ['ขวดแก้ว'], status: 'completed', ...matchedTo(seed.salengs.S2, { channel: 'admin_assign' }) });
 
   await openReports(page, seed.admin);
   await page.locator('#tabRow .chip', { hasText: 'ตามตำบล' }).click();
 
   const row = page.locator('#areaTable tr[data-area="รอบเวียง"]');
   await expect(row.locator('td').nth(1)).toHaveText('2');
+  await expect(row.locator('td').nth(6)).toHaveText('1'); // ซาเล้งที่ลงทะเบียน: S1 (PENDING/SUSPENDED ไม่นับ)
+  await expect(row.locator('td').nth(7)).toHaveText('1'); // ซาเล้งที่รับงาน: S2
+  // เวียง: S1 + PENDING + SUSPENDED ลงทะเบียนไว้ แต่นับเฉพาะที่อนุมัติแล้วและไม่ถูกระงับ → 1
+  await expect(page.locator('#areaTable tr[data-area="เวียง"] td').nth(6)).toHaveText('1');
+  // ริมกกไม่มีซาเล้งลงทะเบียน → เลข 0 เน้นสีเตือน
+  await expect(page.locator('#areaTable tr[data-area="ริมกก"] td').nth(6).locator('.tag-warn')).toHaveText('0');
   // ตำบลในเขตบริการแสดงครบ 4 ตำบลแม้ไม่มีคำขอ
   await expect(page.locator('#areaTable tbody tr')).toHaveCount(4);
 
@@ -74,6 +81,9 @@ test('ตามตำบล: เลือกตำบล → จำนวนค�
   await expect(customer).toHaveCount(1);
   await expect(customer).toContainText(B.name);
   await expect(customer.locator('td').nth(2)).toHaveText('2');
+  const detail = page.locator('#tab-area');
+  await expect(statValue(detail, 'ซาเล้งที่ลงทะเบียน')).toHaveText('1 คน');
+  await expect(statValue(detail, 'ซาเล้งที่รับงาน')).toHaveText('1 คน');
 
   await customer.click();
   await expect(page.locator('#searchInput')).toHaveValue(B.phone);

@@ -102,3 +102,5 @@
   .table-wrap, .urgent-list { overflow: visible; max-height: none; }
   .bar-fill, .day-bar, .stat-card.primary { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.stat-card.warn { border-color: #F2C9B5; background: #FEF6F1; }
+.stat-card.warn .stat-value { color: var(--color-danger); }

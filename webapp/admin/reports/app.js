@@ -255,6 +255,8 @@ function renderOverview() {
 function areaSummary(list) {
   const counts = statusCounts(list);
   return {
+    // ซาเล้งที่ถูกจับคู่จริงในคำขอชุดนี้ (ตามช่วงวันที่/ตัวกรอง) — ต่างจาก registeredSalengs ที่ดูจากตำบลที่ลงทะเบียน
+    matchedSalengs: new Set(list.map((r) => r.assigned_saleng_id).filter(Boolean)).size,
     total: list.length,
     completed: counts.completed,
     cancelled: counts.cancelled,
@@ -263,7 +265,8 @@ function areaSummary(list) {
   };
 }
 
-function salengCountIn(subDistrict) {
+// ซาเล้งที่ลงทะเบียนตำบลนี้ (อนุมัติแล้ว ไม่ถูกระงับ) — ค่าปัจจุบัน ไม่ขึ้นกับช่วงวันที่/ตัวกรอง; 0 = ไม่มีใครเห็นงาน self-pick ในตำบลนี้
+function registeredSalengsIn(subDistrict) {
   return state.salengs.filter((s) => s.approval_status === "approved" && s.account_status !== "suspended"
     && (s.service_sub_districts || []).includes(subDistrict)).length;
 }
@@ -272,7 +275,7 @@ function areaRows() {
   const base = baseFiltered();
   const present = new Set(base.map((r) => r.sub_district).filter(Boolean));
   const areas = [...SERVICE_SUB_DISTRICTS, ...[...present].filter((a) => !SERVICE_SUB_DISTRICTS.includes(a))];
-  return areas.map((a) => ({ area: a, inService: SERVICE_SUB_DISTRICTS.includes(a), ...areaSummary(base.filter((r) => r.sub_district === a)), salengs: salengCountIn(a) }))
+  return areas.map((a) => ({ area: a, inService: SERVICE_SUB_DISTRICTS.includes(a), ...areaSummary(base.filter((r) => r.sub_district === a)), registeredSalengs: registeredSalengsIn(a) }))
     .sort((x, y) => y.total - x.total);
 }
 
@@ -298,16 +301,17 @@ function renderArea() {
 
   const compare = `
     <div class="table-wrap"><table class="report-table" id="areaTable">
-      <thead><tr><th>ตำบล</th><th class="num">เรียกทั้งหมด</th><th class="num">เสร็จสิ้น</th><th class="num">ยกเลิก</th><th class="num">กำลังดำเนินการ</th><th class="num">ลูกค้า</th><th class="num">ซาเล้งที่รับงาน</th></tr></thead>
+      <thead><tr><th>ตำบล</th><th class="num">เรียกทั้งหมด</th><th class="num">เสร็จสิ้น</th><th class="num">ยกเลิก</th><th class="num">กำลังดำเนินการ</th><th class="num">ลูกค้า</th><th class="num" title="อนุมัติแล้วและลงทะเบียนตำบลนี้ (ค่าปัจจุบัน)">ซาเล้งที่ลงทะเบียน</th><th class="num" title="ถูกจับคู่ในคำขอของตำบลนี้ตามช่วงวันที่/ตัวกรอง">ซาเล้งที่รับงาน</th></tr></thead>
       <tbody>${rows.map((r) => `
         <tr class="clickable${r.area === area ? " selected" : ""}" data-area="${escapeHtml(r.area)}">
           <td>ตำบล${escapeHtml(r.area)}${r.inService ? "" : ' <span class="tag-warn">นอกเขต</span>'}</td>
           <td class="num"><b>${r.total}</b></td><td class="num">${r.completed}</td><td class="num">${r.cancelled}</td>
           <td class="num">${r.inProgress}</td><td class="num">${r.customers}</td>
-          <td class="num">${r.salengs === 0 ? '<span class="tag-warn">0</span>' : r.salengs}</td>
+          <td class="num">${r.registeredSalengs === 0 ? '<span class="tag-warn">0</span>' : r.registeredSalengs}</td>
+          <td class="num">${r.matchedSalengs}</td>
         </tr>`).join("")}</tbody>
     </table></div>
-    <div class="table-actions no-print"><span class="panel-note">กดแถวเพื่อดูรายละเอียดตำบล</span><button type="button" class="btn-outline" id="areaCsvBtn">⬇️ CSV</button></div>`;
+    <div class="table-actions no-print"><span class="panel-note">กดแถวเพื่อดูรายละเอียดตำบล · ซาเล้งที่ลงทะเบียน = ค่าปัจจุบัน, ซาเล้งที่รับงาน = ถูกจับคู่ในช่วงที่เลือก</span><button type="button" class="btn-outline" id="areaCsvBtn">⬇️ CSV</button></div>`;
 
   let detail = "";
   if (area) {
@@ -324,7 +328,8 @@ function renderArea() {
         ${statCard("ยกเลิก", sum.cancelled)}
         ${statCard("กำลังดำเนินการ", sum.inProgress)}
         ${statCard("ลูกค้า", `${sum.customers} คน`)}
-        ${statCard("ซาเล้งที่รับงานในตำบลนี้", `${salengCountIn(area)} คน`)}
+        ${statCard("ซาเล้งที่ลงทะเบียน", `${registeredSalengsIn(area)} คน`, "อนุมัติแล้ว · ค่าปัจจุบัน", registeredSalengsIn(area) === 0 ? "warn" : "")}
+        ${statCard("ซาเล้งที่รับงาน", `${sum.matchedSalengs} คน`, "ถูกจับคู่ในช่วงที่เลือก")}
       </div>
       <div class="panel-grid">
         ${panel("🏘️ แยกตามหมู่", barList(villages))}
@@ -363,8 +368,8 @@ function renderArea() {
   });
   document.getElementById("areaCsvBtn").addEventListener("click", () => downloadCsv(
     `report-area-${ymd(new Date())}.csv`,
-    ["ตำบล", "ในเขตบริการ", "เรียกทั้งหมด", "เสร็จสิ้น", "ยกเลิก", "กำลังดำเนินการ", "ลูกค้า", "ซาเล้งที่รับงาน"],
-    rows.map((r) => [r.area, r.inService ? "ใช่" : "ไม่", r.total, r.completed, r.cancelled, r.inProgress, r.customers, r.salengs]),
+    ["ตำบล", "ในเขตบริการ", "เรียกทั้งหมด", "เสร็จสิ้น", "ยกเลิก", "กำลังดำเนินการ", "ลูกค้า", "ซาเล้งที่ลงทะเบียน", "ซาเล้งที่รับงาน"],
+    rows.map((r) => [r.area, r.inService ? "ใช่" : "ไม่", r.total, r.completed, r.cancelled, r.inProgress, r.customers, r.registeredSalengs, r.matchedSalengs]),
   ));
   const customerCsv = document.getElementById("customerCsvBtn");
   if (customerCsv) {
