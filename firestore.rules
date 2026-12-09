@@ -55,6 +55,55 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---------- ตรวจเนื้อหาใบเสร็จ (receipts) ----------
+    // rules วนลูปไม่ได้ → จำกัดใบเสร็จไม่เกิน 6 รายการ แล้วตรวจทีละช่อง (index เกินจำนวนรายการถือว่าผ่าน)
+    // 6 เพราะ rules ประเมินได้ไม่เกิน 1000 expressions ต่อ request (วัดใน emulator: 7 รายการขึ้นไปเกินลิมิต)
+    // ตัวเลขฝั่ง client ปัดทศนิยม 2 ตำแหน่ง ผลรวมแบบ float อาจคลาดเล็กน้อย → เทียบแบบยอมคลาด < 0.01
+    function itemOk(it) {
+      return it.keys().hasOnly(['waste_type', 'weight_kg', 'line_amount']) &&
+        it.waste_type is string && it.waste_type.size() > 0 && it.waste_type.size() <= 40 &&
+        it.weight_kg is number && it.weight_kg > 0 && it.weight_kg <= 2000 &&
+        it.line_amount is number && it.line_amount >= 0 && it.line_amount <= 1000000;
+    }
+
+    function receiptItemOk(items, i) {
+      return items.size() <= i || itemOk(items[i]);
+    }
+
+    function itemValue(items, i, field) {
+      return items.size() > i ? items[i][field] : 0;
+    }
+
+    function sumItems(items, field) {
+      return itemValue(items, 0, field) + itemValue(items, 1, field) + itemValue(items, 2, field) +
+        itemValue(items, 3, field) + itemValue(items, 4, field) + itemValue(items, 5, field);
+    }
+
+    function near(a, b) {
+      return math.abs(a - b) < 0.01;
+    }
+
+    // ค่าเรียกเก็บขยะตามน้ำหนักรวม: < 10 กก. = 20, 10–30 กก. = 10, > 30 กก. = 5 บาท (ตรงกับ FEE_TIERS ใน waste-helpers.js)
+    function feeForWeight(kg) {
+      return kg < 10 ? 20 : (kg <= 30 ? 10 : 5);
+    }
+
+    function validReceipt(d) {
+      let items = d.items;
+      let fee = feeForWeight(d.total_weight_kg);
+      return d.keys().hasOnly(['request_id', 'user_id', 'saleng_id', 'saleng_name', 'items', 'total_weight_kg',
+          'total_amount', 'platform_fee_amount', 'user_received_amount', 'fee_tier_label', 'submitted_at']) &&
+        items is list && items.size() > 0 && items.size() <= 6 &&
+        receiptItemOk(items, 0) && receiptItemOk(items, 1) && receiptItemOk(items, 2) && receiptItemOk(items, 3) &&
+        receiptItemOk(items, 4) && receiptItemOk(items, 5) &&
+        d.total_weight_kg is number && near(d.total_weight_kg, sumItems(items, 'weight_kg')) &&
+        d.total_amount is number && near(d.total_amount, sumItems(items, 'line_amount')) &&
+        d.platform_fee_amount is number &&
+        near(d.platform_fee_amount, d.total_amount < fee ? d.total_amount : fee) &&
+        d.user_received_amount is number && near(d.user_received_amount, d.total_amount - d.platform_fee_amount) &&
+        d.saleng_name is string && d.submitted_at is timestamp;
+    }
+
     // ประเภทขยะ + ราคากลางต่อ กก. — ข้อมูลอ้างอิงสาธารณะ (หน้าราคาเปิดดูได้แม้ยังไม่ login) แก้ได้เฉพาะ admin
     match /waste_types/{typeId} {
       allow read: if true;
@@ -68,7 +117,7 @@ service cloud.firestore {
       allow create: if isActiveSaleng() &&
         request.resource.data.saleng_id == request.auth.uid &&
         request.resource.data.request_id == requestId &&
-        request.resource.data.items is list && request.resource.data.items.size() > 0 &&
+        validReceipt(request.resource.data) &&
         getAfter(/databases/$(database)/documents/pickup_requests/$(requestId)).data.status == 'completed' &&
         getAfter(/databases/$(database)/documents/pickup_requests/$(requestId)).data.assigned_saleng_id == request.auth.uid &&
         getAfter(/databases/$(database)/documents/pickup_requests/$(requestId)).data.user_id == request.resource.data.user_id;

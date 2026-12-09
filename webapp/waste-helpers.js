@@ -86,7 +86,7 @@ function receiptHtml(r, { escape }) {
         <tbody>${(r.items || []).map((i) => `<tr><td>${escape(i.waste_type)}</td><td class="num">${formatKg(i.weight_kg)}</td><td class="num">${formatBaht(i.line_amount)}</td></tr>`).join("")}</tbody>
         <tfoot>
           <tr><td>รวม</td><td class="num">${formatKg(r.total_weight_kg)}</td><td class="num">${formatBaht(r.total_amount)}</td></tr>
-          <tr class="receipt-fee"><td colspan="2">ค่าเรียกเก็บขยะ (${escape(r.fee_tier_label || feeTierFor(r.total_weight_kg).label)})</td><td class="num">− ${formatBaht(r.platform_fee_amount)}</td></tr>
+          <tr class="receipt-fee"><td colspan="2">ค่าเรียกเก็บขยะ (${escape(feeTierFor(r.total_weight_kg).label)})</td><td class="num">− ${formatBaht(r.platform_fee_amount)}</td></tr>
           <tr class="receipt-net"><td colspan="2">ลูกค้าได้รับ</td><td class="num">${formatBaht(r.user_received_amount)}</td></tr>
         </tfoot>
       </table>

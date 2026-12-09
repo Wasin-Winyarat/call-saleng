@@ -205,6 +205,42 @@ test.describe('ซาเล้ง', () => {
     expectDenied(await asUser.get(S2.idToken, `receipts/${job}`));
   });
 
+  test('ใบเสร็จ: ตัวเลขต้องถูกต้อง (ผลรวม, ค่าเรียกเก็บตามขั้น, ยอดที่ได้รับ, จำนวนรายการ)', async ({ seed }) => {
+    const { S1 } = seed.salengs;
+    const { A } = seed.users;
+    const job = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
+    const bad = (extra) => asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, extra));
+    const item = { waste_type: 'กระดาษ', weight_kg: 1, line_amount: 3 };
+
+    expectDenied(await bad({ total_amount: 9999 })); // ยอดรวมไม่ตรงผลรวมรายการ
+    expectDenied(await bad({ total_weight_kg: 50 })); // น้ำหนักรวมไม่ตรง
+    expectDenied(await bad({ platform_fee_amount: 20, user_received_amount: 16 })); // 12 กก. ต้องเป็น 10 บาท
+    expectDenied(await bad({ user_received_amount: 36 })); // ไม่หักค่าเรียกเก็บ
+    expectDenied(await bad({ items: [{ waste_type: 'กระดาษ', weight_kg: 0, line_amount: 36 }], total_weight_kg: 0 })); // น้ำหนัก 0
+    expectDenied(await bad({ items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: -5 }], total_amount: -5, platform_fee_amount: -5, user_received_amount: 0 }));
+    expectDenied(await bad({ items: [{ waste_type: '', weight_kg: 12, line_amount: 36 }] })); // ไม่มีประเภท
+    expectDenied(await bad({ items: [{ ...item, weight_kg: 12, line_amount: 36, note: 'x' }] })); // field แปลกปลอมในรายการ
+    expectDenied(await bad({ is_paid: true })); // field แปลกปลอม
+    // 7 รายการ (ตัวเลขถูกต้องหมด) — เกิน 6
+    expectDenied(await bad({ items: Array(7).fill(item), total_weight_kg: 7, total_amount: 21, platform_fee_amount: 20, user_received_amount: 1 }));
+
+    // 6 รายการพอดี → ได้
+    expectAllowed(await bad({ items: Array(6).fill(item), total_weight_kg: 6, total_amount: 18, platform_fee_amount: 18, user_received_amount: 0 }));
+
+    // ค่าขยะน้อยกว่าค่าเรียกเก็บ → หักเท่ายอดรวม ลูกค้าได้ 0
+    const small = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
+    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(small, A, S1, {
+      items: [{ waste_type: 'ขวดแก้ว', weight_kg: 3, line_amount: 12 }], total_weight_kg: 3, total_amount: 12, platform_fee_amount: 20, user_received_amount: -8 })));
+    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(small, A, S1, {
+      items: [{ waste_type: 'ขวดแก้ว', weight_kg: 3, line_amount: 12 }], total_weight_kg: 3, total_amount: 12, platform_fee_amount: 12, user_received_amount: 0 })));
+
+    // ทศนิยม: 6.1 + 5.2 (float = 11.299…) เทียบกับ 11.3 ที่ client ปัดแล้ว → ได้
+    const decimals = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
+    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(decimals, A, S1, {
+      items: [{ waste_type: 'กระดาษ', weight_kg: 6.1, line_amount: 18.3 }, { waste_type: 'อลูมิเนียม', weight_kg: 5.2, line_amount: 40.1 }],
+      total_weight_kg: 11.3, total_amount: 58.4, platform_fee_amount: 10, user_received_amount: 48.4 })));
+  });
+
   test('ประเภทขยะ/ราคากลาง: ใครก็อ่านได้ (แม้ยังไม่ login) แต่แก้ได้เฉพาะ admin', async ({ seed }) => {
     await emu.setDoc('waste_types/paper', { name: 'กระดาษ', is_active: true, price_per_kg: 3 });
     expectAllowed(await asUser.get(null, 'waste_types/paper'));

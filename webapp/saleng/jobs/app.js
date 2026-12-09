@@ -386,6 +386,14 @@ const receiptSubmitBtn = document.getElementById("receiptSubmitBtn");
 let receiptJob = null;
 let receiptTypes = []; // ประเภทขยะที่เปิดใช้งาน (พร้อมราคากลาง)
 
+const MAX_RECEIPT_ITEMS = 6; // ตรงกับ validReceipt() ใน firestore.rules (ลิมิต 1000 expressions ของ rules)
+const receiptAddBtn = document.getElementById("receiptAddBtn");
+
+function syncReceiptAddBtn() {
+  const full = receiptRows.children.length >= MAX_RECEIPT_ITEMS;
+  receiptAddBtn.disabled = full;
+  receiptAddBtn.textContent = full ? `ครบ ${MAX_RECEIPT_ITEMS} รายการแล้ว` : "+ เพิ่มรายการ";
+}
 async function completeJob(job) {
   receiptJob = job;
   receiptTypes = await loadWasteTypes();
@@ -395,7 +403,8 @@ async function completeJob(job) {
   });
   receiptRows.innerHTML = "";
   const initial = (job.waste_types || []).filter((n) => receiptTypes.some((t) => t.name === n));
-  (initial.length ? initial : [receiptTypes[0] && receiptTypes[0].name]).forEach((name) => addReceiptRow(name));
+  // เริ่มไม่เกิน MAX_RECEIPT_ITEMS แถว (คำขอที่เลือกประเภทเกิน 6 อย่าง ให้ซาเล้งรวม/เลือกเอง)
+  (initial.length ? initial : [receiptTypes[0] && receiptTypes[0].name]).slice(0, MAX_RECEIPT_ITEMS).forEach((name) => addReceiptRow(name));
   updateReceiptSummary();
   receiptSubmitBtn.disabled = false;
   receiptModal.classList.add("open");
@@ -427,10 +436,12 @@ function addReceiptRow(typeName) {
   row.querySelector(".r-remove").addEventListener("click", () => {
     if (receiptRows.children.length > 1) row.remove();
     updateReceiptSummary();
+    syncReceiptAddBtn();
   });
   receiptRows.appendChild(row);
   autoFill();
 }
+  syncReceiptAddBtn();
 
 function readReceiptItems() {
   return Array.from(receiptRows.querySelectorAll(".receipt-row")).map((row) => {
@@ -455,7 +466,8 @@ function closeReceiptModal() {
   receiptJob = null;
 }
 
-document.getElementById("receiptAddBtn").addEventListener("click", () => {
+receiptAddBtn.addEventListener("click", () => {
+  if (receiptRows.children.length >= MAX_RECEIPT_ITEMS) return;
   addReceiptRow(receiptTypes[0] && receiptTypes[0].name);
   updateReceiptSummary();
 });
@@ -470,6 +482,11 @@ document.getElementById("receiptForm").addEventListener("submit", async (e) => {
     return;
   }
   const items = raw.map(({ waste_type, weight_kg, line_amount }) => ({ waste_type, weight_kg, line_amount }));
+  // ขอบบนเดียวกับ validReceipt() ใน firestore.rules — ดักก่อนส่งให้รู้สาเหตุ
+  if (raw.some((i) => i.weight_kg > 2000 || i.line_amount > 1000000)) {
+    showToast("น้ำหนักต่อรายการไม่เกิน 2,000 กก. และราคาไม่เกิน 1,000,000 บาท", true);
+    return;
+  }
   receiptSubmitBtn.disabled = true;
   try {
     const batch = db.batch();
