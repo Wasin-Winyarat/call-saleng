@@ -1,5 +1,6 @@
 const form = document.getElementById("requestForm");
 const submitBtn = document.getElementById("submitBtn");
+const submitHint = document.getElementById("submitHint");
 const toast = document.getElementById("toast");
 const timeSlotRow = document.getElementById("timeSlotRow");
 const wasteTypeGrid = document.getElementById("wasteTypeGrid");
@@ -210,7 +211,7 @@ function buildAddressCard(slot) {
   body.innerHTML = `
     <div class="address-card-label">📍 ${addressLabel(slot)}</div>
     <div class="address-card-text">${escapeHtml(formatArea(saved))} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
-    ${isAddressInServiceArea(saved) ? "" : `<div class="error-text" style="margin-top:4px;">ที่อยู่นี้อยู่นอกพื้นที่ให้บริการหรือยังไม่ระบุหมู่ — <a href="../profile/index.html">แก้ไขที่โปรไฟล์</a></div>`}
+    ${isAddressInServiceArea(saved) ? "" : `<div class="address-problem">⚠️ ใช้ที่อยู่นี้ส่งคำขอไม่ได้: ${escapeHtml(addressProblem(saved))} — <a href="../profile/index.html">แก้ไขที่โปรไฟล์</a></div>`}
   `;
 
   card.appendChild(body);
@@ -342,10 +343,39 @@ function validate(showErrors = false) {
 
   const allValid = checks.every(([, ok]) => ok) && hasAddress && !!currentUserId && processingPhotos === 0;
   submitBtn.disabled = !allValid;
+  renderSubmitHint(allValid, checks, hasAddress);
   return allValid;
 }
 
 form.addEventListener("input", () => validate());
+
+// ---------- บอกใต้ปุ่มว่ายังขาดอะไร (ปุ่มที่กดไม่ได้เฉยๆ ทำให้ผู้ใช้ไม่รู้ว่าต้องแก้ตรงไหน) ----------
+const CHECK_LABEL = {
+  "field-contact_name": "กรอกชื่อผู้ติดต่อ",
+  "field-contact_phone": "กรอกเบอร์โทรให้ถูกต้อง (0 ตามด้วยตัวเลข รวม 9–10 หลัก)",
+  "field-waste_types": "เลือกประเภทขยะอย่างน้อย 1 อย่าง",
+  "field-requested_date": "เลือกวันที่ต้องการให้เข้ารับ",
+  "field-time_slot": "เลือกช่วงเวลา",
+};
+
+function renderSubmitHint(allValid, checks, hasAddress) {
+  // ยังโหลดโปรไฟล์/ที่อยู่ไม่เสร็จ หรือกำลังส่งอยู่ ไม่ต้องบอก
+  if (allValid || !currentUserId || submitBtn.dataset.busy === "1") {
+    submitHint.hidden = true;
+    return;
+  }
+  const items = [];
+  if (!hasAddress) {
+    const saved = selectedSlot ? savedAddresses[selectedSlot] : null;
+    items.push(saved
+      ? `ที่อยู่: ${escapeHtml(addressProblem(saved))} — <a href="../profile/index.html">แก้ไขที่โปรไฟล์</a>`
+      : 'ยังไม่มีที่อยู่บันทึกไว้ — <a href="../profile/index.html">เพิ่มที่โปรไฟล์</a>');
+  }
+  checks.forEach(([fieldId, ok]) => { if (!ok) items.push(CHECK_LABEL[fieldId]); });
+  if (processingPhotos > 0) items.push("รอย่อรูปให้เสร็จก่อน");
+  submitHint.innerHTML = `<b>ยังส่งคำขอไม่ได้ เพราะ:</b><ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+  submitHint.hidden = false;
+}
 
 // ---------- toast ----------
 function showToast(message, isError = false) {
@@ -364,6 +394,7 @@ form.addEventListener("submit", async (e) => {
   }
 
   submitBtn.disabled = true;
+  submitBtn.dataset.busy = "1";
   submitBtn.textContent = editRequestId ? "กำลังบันทึก..." : "กำลังส่งคำขอ...";
 
   try {
@@ -420,6 +451,7 @@ form.addEventListener("submit", async (e) => {
     showToast(message, true);
   } finally {
     submitBtn.textContent = editRequestId ? "บันทึกการแก้ไข" : "ส่งคำขอ";
+    delete submitBtn.dataset.busy;
     validate();
   }
 });

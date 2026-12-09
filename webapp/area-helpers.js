@@ -31,11 +31,26 @@ function villageRequired(subDistrict) {
 // ที่อยู่ที่บันทึกไว้ใช้ส่งคำขอได้ไหม: ตำบลต้องอยู่ในพื้นที่ให้บริการ และถ้าตำบลนั้นมีหมู่ ต้องเลือกหมู่ที่อยู่ในรายการ
 // (ที่อยู่เก่าที่ตำบลถูกตัดออก หรือบันทึกไว้ก่อนมีช่องหมู่ จะไม่ผ่าน — ให้ไปแก้ที่โปรไฟล์ก่อน)
 function isAddressInServiceArea(addr) {
-  if (!addr) return false;
+  return !!addr && !addressProblem(addr);
+}
+
+// "หมู่ 1–26" / "หมู่ 6, 13" — ใช้บอกว่าตำบลนั้นรับหมู่ไหนบ้าง
+function villageListText(villages) {
+  const nums = villages.map(Number);
+  const contiguous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+  return contiguous && nums.length > 2 ? `หมู่ ${nums[0]}–${nums[nums.length - 1]}` : `หมู่ ${villages.join(", ")}`;
+}
+
+// เหตุผลที่ที่อยู่นี้ใช้ส่งคำขอไม่ได้ (ข้อความสั้นสำหรับแสดงผู้ใช้) หรือ null ถ้าใช้ได้
+function addressProblem(addr) {
+  if (!addr) return "ยังไม่ได้เลือกที่อยู่";
   const area = serviceArea(addr.sub_district);
-  if (!area) return false;
-  if (area.villages.length === 0) return true;
-  return area.villages.includes(String(addr.village_no || ""));
+  if (!area) return `ต.${addr.sub_district || "-"} อยู่นอกพื้นที่ให้บริการ (${SERVICE_AREA_NOTE})`;
+  if (area.villages.length === 0) return null;
+  const village = String(addr.village_no || "");
+  if (!village) return `ยังไม่ได้เลือกหมู่ — ต.${area.sub_district} ต้องระบุหมู่ (${villageListText(area.villages)}) ในช่อง "หมู่" ไม่ใช่ในบ้านเลขที่`;
+  if (!area.villages.includes(village)) return `หมู่ ${village} ต.${area.sub_district} อยู่นอกพื้นที่ให้บริการ (รับเฉพาะ${villageListText(area.villages)})`;
+  return null;
 }
 
 // "ต.รอบเวียง หมู่ 3" — ใช้แสดงผลทุกที่ (รองรับข้อมูลเก่าที่ไม่มี village_no)

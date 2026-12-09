@@ -332,4 +332,39 @@ test('ที่อยู่เก่านอกเขตเทศบาล (ต
   await page.locator('#requested_date').fill(futureDate(3));
   await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
   await expect(page.locator('#submitBtn')).toBeDisabled();
+  // ใต้ปุ่มบอกเหตุผลที่ส่งไม่ได้ พร้อมลิงก์ไปแก้
+  await expect(page.locator('#submitHint')).toBeVisible();
+  await expect(page.locator('#submitHint')).toContainText('ต.แม่ยาว อยู่นอกพื้นที่ให้บริการ');
+  await expect(page.locator('#submitHint a[href*="profile"]')).toBeVisible();
+});
+
+test('ตำบลที่ต้องระบุหมู่แต่ยังไม่เลือกหมู่ (เขียนหมู่ไว้ในบ้านเลขที่) → บอกให้เลือกหมู่ และบอกช่องที่ยังขาด', async ({ page, seed }) => {
+  const a = seed.users.A;
+  await emu.setDoc(`user_addresses/${a.uid}`, { address_1: { sub_district: 'รอบเวียง', village_no: '', address_text: '123/4 หมู่ 12 ถ.สันโค้งหลวง', landmark: '' } });
+  await loginUser(page, a);
+  await page.goto('/pickup-request/index.html');
+  await expect(page.locator('.address-card-filled.selected .address-problem')).toContainText('ยังไม่ได้เลือกหมู่');
+  await expect(page.locator('.address-card-filled.selected .address-problem')).toContainText('หมู่ 1–26');
+
+  const hint = page.locator('#submitHint');
+  await expect(hint).toContainText('ยังไม่ได้เลือกหมู่');
+  await expect(hint).toContainText('เลือกประเภทขยะ');
+  await expect(hint).toContainText('เลือกช่วงเวลา');
+  await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'พลาสติก' }).click();
+  await page.locator('#requested_date').fill(futureDate(3));
+  await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+  // ช่องอื่นครบแล้ว เหลือแค่เรื่องหมู่
+  await expect(hint).not.toContainText('เลือกประเภทขยะ');
+  await expect(hint).not.toContainText('เลือกช่วงเวลา');
+  await expect(hint).toContainText('ยังไม่ได้เลือกหมู่');
+  await expect(page.locator('#submitBtn')).toBeDisabled();
+
+  // แก้ที่โปรไฟล์ (ตั้งหมู่ 12) แล้วกลับมา → ส่งได้ และไม่มีกล่องเตือน
+  await emu.setDoc(`user_addresses/${a.uid}`, { address_1: { sub_district: 'รอบเวียง', village_no: '12', address_text: '123/4 ถ.สันโค้งหลวง', landmark: '' } });
+  await page.reload();
+  await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'พลาสติก' }).click();
+  await page.locator('#requested_date').fill(futureDate(3));
+  await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+  await expect(page.locator('#submitBtn')).toBeEnabled();
+  await expect(hint).toBeHidden();
 });

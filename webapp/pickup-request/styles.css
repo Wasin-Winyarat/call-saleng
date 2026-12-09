@@ -169,3 +169,16 @@ h1.h1 { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
 /* ราคากลางใต้ชื่อประเภทขยะ */
 .checkbox-item .wt-price { display: block; width: 100%; font-size: 11px; font-weight: 400; color: var(--color-text-secondary); }
 .checkbox-item { flex-wrap: wrap; }
+
+/* ---------- เหตุผลที่ยังส่งไม่ได้ (ใต้ปุ่มส่ง) + ปัญหาของที่อยู่ ---------- */
+.submit-hint {
+  margin-top: 10px; padding: 10px 14px; border-radius: 12px; font-size: 13px;
+  background: #FBEBE3; border: 1px solid #F2CDBB; color: #8A3B1E;
+}
+.submit-hint[hidden] { display: none; }
+.submit-hint ul { margin: 4px 0 0; padding-left: 18px; }
+.submit-hint a, .address-problem a { color: inherit; font-weight: 700; text-decoration: underline; }
+.address-problem {
+  margin-top: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12px;
+  background: #FBEBE3; color: #8A3B1E;
+}

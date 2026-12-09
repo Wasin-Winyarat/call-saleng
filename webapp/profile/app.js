@@ -125,7 +125,7 @@ function buildAddressCard(slot) {
   body.innerHTML = `
     <div class="address-card-label">📍 ${addressLabel(slot)}</div>
     <div class="address-card-text">${escapeHtml(formatArea(saved))} — ${escapeHtml(saved.address_text)}${saved.landmark ? ` (${escapeHtml(saved.landmark)})` : ""}</div>
-    ${isAddressInServiceArea(saved) ? "" : `<div class="error-text" style="margin-top:4px;">อยู่นอกพื้นที่ให้บริการหรือยังไม่ระบุหมู่ — กด ✏️ เพื่อแก้ไขก่อนใช้เรียกรถ</div>`}
+    ${isAddressInServiceArea(saved) ? "" : `<div class="error-text" style="margin-top:4px;">${escapeHtml(addressProblem(saved))} — กด ✏️ เพื่อแก้ไขก่อนใช้เรียกรถ</div>`}
   `;
 
   const editBtn = document.createElement("button");
