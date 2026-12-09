@@ -182,3 +182,14 @@ h1.h1 { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
   margin-top: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12px;
   background: #FBEBE3; color: #8A3B1E;
 }
+
+/* ---------- กล่องส่งคำขอสำเร็จ (ค้างไว้จนเริ่มกรอกคำขอใหม่) ---------- */
+.submit-result {
+  margin-top: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px;
+  background: var(--color-primary-100); border: 1px solid #B9DCC4; color: var(--color-primary-700);
+}
+.submit-result[hidden] { display: none; }
+.submit-result-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.submit-result-links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.submit-result-links a { color: var(--color-primary-700); font-weight: 700; }
+.submit-result-note { margin-top: 6px; font-size: 12px; color: var(--color-text-secondary); }

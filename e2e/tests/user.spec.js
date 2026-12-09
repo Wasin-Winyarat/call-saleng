@@ -130,8 +130,21 @@ test.describe('สร้างคำขอเรียกรถ', () => {
 
     expect(await emu.getDoc(`request_counters/${dateKey}`)).toMatchObject({ count: 1, last_request_id: requests[0].id });
 
+    // หลังส่งสำเร็จ ฟอร์มถูกล้าง: ต้องไม่ขึ้น "ยังส่งคำขอไม่ได้" แต่ค้างกล่องส่งสำเร็จพร้อมรหัส + ลิงก์ไปคำขอนั้น
+    await expect(page.locator('#submitHint')).toBeHidden();
+    const result = page.locator('#submitResult');
+    await expect(result).toBeVisible();
+    await expect(result).toContainText(`ส่งคำขอสำเร็จแล้ว — รหัสคำขอ ${code1}`);
+    await expect(result.locator(`a[href*="request-detail/index.html?id=${requests[0].id}"]`)).toBeVisible();
+    await page.waitForTimeout(3500); // toast หายไปแล้ว กล่องยังอยู่
+    await expect(result).toBeVisible();
+    await expect(page.locator('#submitHint')).toBeHidden();
+
     // คำขอถัดไปของวันเดียวกันได้ลำดับ 02
     await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'กระดาษ' }).click();
+    // เริ่มกรอกคำขอใหม่ → กล่องส่งสำเร็จหาย และเริ่มบอกช่องที่ยังขาด
+    await expect(result).toBeHidden();
+    await expect(page.locator('#submitHint')).toContainText('เลือกช่วงเวลา');
     await page.locator('#requested_date').fill(futureDate(4));
     await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
     await page.locator('#submitBtn').click();

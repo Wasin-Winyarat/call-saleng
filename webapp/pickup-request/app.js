@@ -1,6 +1,9 @@
 const form = document.getElementById("requestForm");
 const submitBtn = document.getElementById("submitBtn");
 const submitHint = document.getElementById("submitHint");
+const submitResult = document.getElementById("submitResult");
+// ผู้ใช้เริ่มกรอกฟอร์มนี้แล้วหรือยัง — ฟอร์มว่างที่เพิ่งเปิด หรือเพิ่งส่งสำเร็จแล้วล้างฟอร์ม ไม่ต้องขึ้นกล่อง "ยังส่งไม่ได้"
+let formTouched = false;
 const toast = document.getElementById("toast");
 const timeSlotRow = document.getElementById("timeSlotRow");
 const wasteTypeGrid = document.getElementById("wasteTypeGrid");
@@ -359,8 +362,8 @@ const CHECK_LABEL = {
 };
 
 function renderSubmitHint(allValid, checks, hasAddress) {
-  // ยังโหลดโปรไฟล์/ที่อยู่ไม่เสร็จ หรือกำลังส่งอยู่ ไม่ต้องบอก
-  if (allValid || !currentUserId || submitBtn.dataset.busy === "1") {
+  // ยังโหลดโปรไฟล์/ที่อยู่ไม่เสร็จ, กำลังส่งอยู่ หรือยังไม่ได้เริ่มกรอก (เว้นแต่ที่อยู่มีปัญหา ต้องบอกตั้งแต่แรก) ไม่ต้องบอก
+  if (allValid || !currentUserId || submitBtn.dataset.busy === "1" || (!formTouched && hasAddress)) {
     submitHint.hidden = true;
     return;
   }
@@ -375,6 +378,35 @@ function renderSubmitHint(allValid, checks, hasAddress) {
   if (processingPhotos > 0) items.push("รอย่อรูปให้เสร็จก่อน");
   submitHint.innerHTML = `<b>ยังส่งคำขอไม่ได้ เพราะ:</b><ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
   submitHint.hidden = false;
+}
+
+// เริ่มกรอก/แตะฟอร์ม = กำลังทำคำขอใหม่ → ซ่อนกล่อง "ส่งสำเร็จ" ของคำขอก่อน และเริ่มบอกช่องที่ยังขาด
+// ใช้ capture เพื่อให้ตั้งค่าก่อน handler ของช่องต่างๆ ที่เรียก validate()
+function markTouched(e) {
+  if (e.target.closest && e.target.closest("#submitBtn, #submitResult")) return;
+  formTouched = true;
+  submitResult.hidden = true;
+}
+form.addEventListener("click", markTouched, true);
+form.addEventListener("input", markTouched, true);
+form.addEventListener("change", markTouched, true);
+
+// กล่องผลการส่งที่ค้างไว้บนหน้าจอ (toast หายเองใน 3 วินาที ผู้ใช้อาจไม่ทันเห็นแล้วเข้าใจว่าส่งไม่สำเร็จ)
+function showSubmitResult(requestId, code, photoFailed) {
+  submitResult.innerHTML = `
+    <div class="submit-result-title">✅ ส่งคำขอสำเร็จแล้ว — รหัสคำขอ <span class="req-code">${escapeHtml(code)}</span></div>
+    <div>Admin จะตรวจสอบและแจ้งสถานะให้ทราบ${photoFailed ? " — <b>แต่อัปโหลดรูปไม่สำเร็จ</b> แนบรูปใหม่ได้จากปุ่มแก้ไขในหน้ารายละเอียด" : ""}</div>
+    <div class="submit-result-links">
+      <a href="${detailUrl(requestId)}">ดูรายละเอียดคำขอนี้ ›</a>
+      <a href="../tracking/index.html">ไปหน้าติดตาม ›</a>
+    </div>
+    <div class="submit-result-note">ต้องการเรียกรถอีกครั้ง? กรอกฟอร์มด้านบนใหม่ได้เลย</div>`;
+  submitResult.hidden = false;
+  submitResult.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function detailUrl(requestId) {
+  return `../request-detail/index.html?id=${encodeURIComponent(requestId)}`;
 }
 
 // ---------- toast ----------
@@ -438,11 +470,13 @@ form.addEventListener("submit", async (e) => {
       console.error(err);
       showToast(`ส่งคำขอ ${code} สำเร็จ แต่อัปโหลดรูปไม่สำเร็จ — แนบรูปใหม่ได้จากปุ่มแก้ไขในหน้าติดตาม`, true);
       resetForm();
+      showSubmitResult(requestRef.id, code, true);
       return;
     }
 
     showToast(`ส่งคำขอสำเร็จ — รหัสคำขอ ${code}`);
     resetForm();
+    showSubmitResult(requestRef.id, code, false);
   } catch (err) {
     console.error(err);
     const message = err.code === "permission-denied"
@@ -472,6 +506,7 @@ function resetForm() {
   removedPhotoIds = [];
   renderPhotos();
   form.querySelectorAll(".field").forEach((f) => f.classList.remove("has-error"));
+  formTouched = false;
   validate();
 }
 
