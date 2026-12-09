@@ -124,6 +124,50 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---------- รหัสคำขอ (request_code เช่น SJ09122601) — ดู webapp/request-code.js ----------
+    // ตัวนับต่อวัน request_counters/{ddmmyy} เพิ่มทีละ 1 ใน transaction เดียวกับการสร้างคำขอ
+    // ตัวนับต้องชี้ (last_request_id) ไปที่คำขอของผู้ส่งเองที่ได้ลำดับเท่ากับ count และสร้างพร้อมกันใน request เดียว
+    // → เพิ่มตัวนับลอยๆ หรือย้อนเลขไม่ได้ และคำขอแต่ละรายการได้ลำดับไม่ซ้ำกันในวันเดียวกัน
+    // ข้อจำกัด: rules ไม่ตรวจว่า ddmmyy ตรงกับวันที่จริงตามนาฬิกา server (ใช้นาฬิกาของเครื่องผู้ส่ง เวลาไทย)
+    //          และไม่ตรวจตัวย่อ 2 ตัวว่าถอดจากชื่อถูกต้อง (แค่ต้องเป็น A–Z)
+    function counterPath(dateKey) {
+      return /databases/$(database)/documents/request_counters/$(dateKey);
+    }
+
+    function seqText(seq) {
+      return seq < 10 ? '0' + string(seq) : string(seq);
+    }
+
+    function counterBoundToRequest(dateKey) {
+      let req = getAfter(/databases/$(database)/documents/pickup_requests/$(request.resource.data.last_request_id)).data;
+      return req.user_id == request.auth.uid &&
+        req.request_date_key == dateKey &&
+        req.request_seq == request.resource.data.count;
+    }
+
+    function validRequestCode(d, requestId) {
+      return d.request_date_key is string && d.request_date_key.matches('^[0-9]{6}$') &&
+        d.request_seq is int && d.request_seq >= 1 &&
+        d.request_code is string &&
+        d.request_code.matches('^[A-Z]{2}' + d.request_date_key + seqText(d.request_seq) + '$') &&
+        getAfter(counterPath(d.request_date_key)).data.count == d.request_seq &&
+        getAfter(counterPath(d.request_date_key)).data.last_request_id == requestId;
+    }
+
+    match /request_counters/{dateKey} {
+      // อ่านได้ทุกคนที่ login (มีแค่ตัวเลขนับ ไม่มีข้อมูลส่วนตัว) — ต้องอ่านใน transaction ก่อนเพิ่มค่า
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && dateKey.matches('^[0-9]{6}$') &&
+        request.resource.data.keys().hasOnly(['count', 'last_request_id']) &&
+        request.resource.data.count == 1 &&
+        counterBoundToRequest(dateKey);
+      allow update: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['count', 'last_request_id']) &&
+        request.resource.data.count == resource.data.count + 1 &&
+        counterBoundToRequest(dateKey);
+      allow delete: if false;
+    }
+
     match /pickup_requests/{requestId} {
       // ซาเล้งเห็นงานที่เปิดรับ (query ฝั่ง client กรองตามตำบลที่ลงทะเบียน) และงานที่ผูกกับตัวเอง
       // ข้อจำกัด: rules ไม่ได้บังคับเรื่องตำบล (ต้อง get() saleng_accounts มาเทียบ) — ซาเล้งที่อนุมัติแล้วอ่านงานเปิดของตำบลอื่นได้ถ้ายิง query เอง
@@ -133,7 +177,8 @@ service cloud.firestore {
 
       // สร้างได้เฉพาะคำขอของตัวเอง และต้องเริ่มที่ pending_admin_review เท่านั้น
       allow create: if isOwner(request.resource.data.user_id) &&
-        request.resource.data.status == 'pending_admin_review';
+        request.resource.data.status == 'pending_admin_review' &&
+        validRequestCode(request.resource.data, requestId);
 
       // admin แก้ได้ทุกกรณี (confirm/reject/แก้ไขวัน-เวลา ตาม ACL.md)
       // user เจ้าของแก้ได้เฉพาะตอนยัง pending_admin_review และห้ามเปลี่ยน status/ย้ายเจ้าของคำขอเอง
@@ -146,7 +191,8 @@ service cloud.firestore {
         (isOwner(resource.data.user_id) &&
          resource.data.status == 'pending_admin_review' &&
          request.resource.data.status == 'pending_admin_review' &&
-         request.resource.data.user_id == resource.data.user_id) ||
+         request.resource.data.user_id == resource.data.user_id &&
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['request_code', 'request_date_key', 'request_seq'])) ||
         (isActiveSaleng() &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(salengMatchKeys()) &&
          (

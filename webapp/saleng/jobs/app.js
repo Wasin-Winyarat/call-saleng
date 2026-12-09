@@ -178,7 +178,7 @@ function jobHeadHtml(job, pillHtml) {
   return `
     <div class="job-top">
       <div class="job-body">
-        <div class="job-code">${requestCodeHtml(job.id)}</div>
+        <div class="job-code">${requestCodeHtml(job.id, job)}</div>
         <div class="job-title">${escapeHtml((job.waste_types || []).join(", ") || "-")}</div>
         <div class="job-meta">🗓️ ${escapeHtml(slotText(job))}</div>
       </div>

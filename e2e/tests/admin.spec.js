@@ -90,12 +90,12 @@ test.describe('ตรวจคำขอ', () => {
   });
 
   test('การ์ดมีรหัสคำขอ และค้นหาด้วยรหัสได้จากทุกสถานะ', async ({ page, seed }) => {
-    const idA = await createRequest(seed.users.A, { status: 'completed' });
-    await createRequest(seed.users.B);
-    const code = `#${idA.slice(-6).toUpperCase()}`;
+    const code = 'SJ01012603';
+    await createRequest(seed.users.A, { status: 'completed', request_code: code, request_date_key: '010126', request_seq: 3 });
+    await createRequest(seed.users.B); // คำขอเก่าที่ยังไม่มี request_code → แสดงรหัสสำรอง #XXXXXX
     await loginAdmin(page, seed.admin);
     // แท็บเริ่มต้นคือ "รอตรวจสอบ" แต่ค้นหาแล้วต้องเจอคำขอที่เสร็จสิ้นด้วย
-    await page.locator('#requestSearch').fill(code.toLowerCase());
+    await page.locator('#requestSearch').fill('sj0101');
     const cards = page.locator('#requestList .request-card');
     await expect(cards).toHaveCount(1);
     await expect(cards.first().locator('.request-card-title .req-code')).toHaveText(code);

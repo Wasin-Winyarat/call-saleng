@@ -391,8 +391,9 @@ form.addEventListener("submit", async (e) => {
       return;
     }
 
+    // ออกรหัสคำขอ (เช่น SJ09122601) พร้อมสร้างคำขอใน transaction เดียว — request-code.js
     const requestRef = db.collection("pickup_requests").doc();
-    await requestRef.set({
+    const code = await createPickupRequest(requestRef, {
       ...payload,
       user_id: currentUserId,
       status: "pending_admin_review",
@@ -404,12 +405,12 @@ form.addEventListener("submit", async (e) => {
     } catch (err) {
       // คำขอถูกสร้างแล้ว — แจ้งแยกให้ผู้ใช้ไปแนบรูปใหม่ผ่าน "แก้ไข" ในหน้าติดตาม แทนที่จะบอกว่าส่งคำขอไม่สำเร็จ
       console.error(err);
-      showToast("ส่งคำขอสำเร็จ แต่อัปโหลดรูปไม่สำเร็จ — แนบรูปใหม่ได้จากปุ่มแก้ไขในหน้าติดตาม", true);
+      showToast(`ส่งคำขอ ${code} สำเร็จ แต่อัปโหลดรูปไม่สำเร็จ — แนบรูปใหม่ได้จากปุ่มแก้ไขในหน้าติดตาม`, true);
       resetForm();
       return;
     }
 
-    showToast("ส่งคำขอสำเร็จ");
+    showToast(`ส่งคำขอสำเร็จ — รหัสคำขอ ${code}`);
     resetForm();
   } catch (err) {
     console.error(err);

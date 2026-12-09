@@ -82,12 +82,53 @@ test.describe('ลูกค้า — แยกข้อมูลระหว่
 test.describe('ลูกค้า — สร้าง/แก้/ลบคำขอ', () => {
   const base = (uid) => ({ user_id: uid, status: 'pending_admin_review', sub_district: 'เวียง', waste_types: ['กระดาษ'], created_at: new Date() });
 
+  // สร้างคำขอพร้อมเพิ่มตัวนับของวันใน commit เดียว (เหมือน createPickupRequest ใน request-code.js)
+  const DAY = '010126';
+  const withCode = (uid, seq, extra = {}) => ({
+    ...base(uid), request_date_key: DAY, request_seq: seq, request_code: `SJ${DAY}${String(seq).padStart(2, '0')}`, ...extra,
+  });
+  const createWithCounter = (token, id, data, count, counterExists) => asUser.commit(token, [
+    { path: `request_counters/${DAY}`, data: { count, last_request_id: id }, create: !counterExists },
+    { path: `pickup_requests/${id}`, data, create: true },
+  ]);
+
   test('สร้างคำขอได้เฉพาะของตัวเอง และต้องเริ่มที่ pending_admin_review', async ({ seed }) => {
     const { A, B } = seed.users;
-    expectAllowed(await asUser.create(A.idToken, 'pickup_requests/ok', base(A.uid)));
-    expectDenied(await asUser.create(A.idToken, 'pickup_requests/skip', { ...base(A.uid), status: 'open_for_saleng' }));
-    expectDenied(await asUser.create(A.idToken, 'pickup_requests/done', { ...base(A.uid), status: 'completed' }));
-    expectDenied(await asUser.create(A.idToken, 'pickup_requests/other', base(B.uid)));
+    expectAllowed(await createWithCounter(A.idToken, 'ok', withCode(A.uid, 1), 1, false));
+    expectDenied(await createWithCounter(A.idToken, 'skip', withCode(A.uid, 2, { status: 'open_for_saleng' }), 2, true));
+    expectDenied(await createWithCounter(A.idToken, 'done', withCode(A.uid, 2, { status: 'completed' }), 2, true));
+    expectDenied(await createWithCounter(A.idToken, 'other', withCode(B.uid, 2), 2, true));
+  });
+
+  test('รหัสคำขอ: ลำดับต้องมาจากตัวนับของวัน เพิ่มทีละ 1 และผูกกับคำขอ', async ({ seed }) => {
+    const { A, B } = seed.users;
+    // ไม่มีรหัส / ไม่แตะตัวนับ → ไม่ได้
+    expectDenied(await asUser.create(A.idToken, 'pickup_requests/nocode', base(A.uid)));
+    expectDenied(await asUser.create(A.idToken, 'pickup_requests/nocounter', withCode(A.uid, 1)));
+    // ตัวนับเริ่มที่ 1 เท่านั้น
+    expectDenied(await createWithCounter(A.idToken, 'start5', withCode(A.uid, 5), 5, false));
+    expectAllowed(await createWithCounter(A.idToken, 'r1', withCode(A.uid, 1), 1, false));
+    // คนต่อไปได้ลำดับ 2 (ลูกค้าคนละคนนับร่วมกัน)
+    expectAllowed(await createWithCounter(B.idToken, 'r2', withCode(B.uid, 2), 2, true));
+    // ใช้ลำดับซ้ำ / ข้ามลำดับไม่ได้
+    expectDenied(await createWithCounter(A.idToken, 'dup', withCode(A.uid, 2), 2, true));
+    expectDenied(await createWithCounter(A.idToken, 'jump', withCode(A.uid, 4), 4, true));
+    // รหัสต้องตรงกับวัน + ลำดับ และตัวย่อเป็น A–Z 2 ตัว
+    expectDenied(await createWithCounter(A.idToken, 'badseq', withCode(A.uid, 3, { request_code: `SJ${DAY}07` }), 3, true));
+    expectDenied(await createWithCounter(A.idToken, 'baddate', withCode(A.uid, 3, { request_code: 'SJ31122503' }), 3, true));
+    expectDenied(await createWithCounter(A.idToken, 'lower', withCode(A.uid, 3, { request_code: `sj${DAY}03` }), 3, true));
+    // เพิ่มตัวนับลอยๆ (ชี้ไปคำขอเดิม) ไม่ได้
+    expectDenied(await asUser.update(A.idToken, `request_counters/${DAY}`, { count: 3, last_request_id: 'r1' }));
+    expectDenied(await asUser.delete(A.idToken, `request_counters/${DAY}`));
+    expect(await emu.getDoc(`request_counters/${DAY}`)).toMatchObject({ count: 2, last_request_id: 'r2' });
+    // ลำดับถัดไปยังได้ 3
+    expectAllowed(await createWithCounter(A.idToken, 'r3', withCode(A.uid, 3), 3, true));
+    // แก้รหัสของคำขอตัวเองภายหลังไม่ได้ (แม้ยังรอตรวจสอบ)
+    expectDenied(await asUser.update(A.idToken, 'pickup_requests/r1', { request_code: `SJ${DAY}99` }));
+    expectDenied(await asUser.update(A.idToken, 'pickup_requests/r1', { request_seq: 9 }));
+    expectAllowed(await asUser.update(A.idToken, 'pickup_requests/r1', { notes: 'แก้ได้' }));
+    // ไม่ login อ่านตัวนับไม่ได้
+    expectDenied(await asUser.get(null, `request_counters/${DAY}`));
   });
 
   test('แก้ไขได้ตอนรอตรวจสอบ แต่เปลี่ยนสถานะเอง/ย้ายเจ้าของไม่ได้', async ({ seed }) => {

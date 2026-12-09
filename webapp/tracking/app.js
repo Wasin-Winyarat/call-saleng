@@ -86,7 +86,7 @@ trackSearch.addEventListener("input", renderList);
 function matchesTrackSearch(r, query) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return matchesRequestCode(r.id, q) || (r.data.waste_types || []).join(" ").toLowerCase().includes(q);
+  return matchesRequestCode(r.id, q, r.data) || (r.data.waste_types || []).join(" ").toLowerCase().includes(q);
 }
 
 function renderList() {
@@ -126,7 +126,7 @@ function renderRequestCard(id, data) {
     <a class="request-card-top request-card-link" href="${detailUrl(id)}">
       <div class="request-card-thumb">♻️</div>
       <div class="request-card-body">
-        <div class="request-card-code">${requestCodeHtml(id)}</div>
+        <div class="request-card-code">${requestCodeHtml(id, data)}</div>
         <div class="request-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
         <div class="request-card-meta">📍 ${escapeHtml(formatArea(data))} — ${escapeHtml(data.address_text || "-")}</div>
         <div class="request-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>

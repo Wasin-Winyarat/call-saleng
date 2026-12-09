@@ -106,12 +106,19 @@ test.describe('สร้างคำขอเรียกรถ', () => {
     await page.locator('#notes').fill('ฝากไว้ที่ รปภ.');
     await expect(submit).toBeEnabled();
 
+    // รหัสคำขอ = ตัวย่อชื่อ (สมหญิง ใจงาม → SJ) + ddmmyy วันนี้เวลาไทย + ลำดับของวันทั้งระบบ
+    const dateKey = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', year: '2-digit' })
+      .format(new Date()).replace(/\//g, '');
+    const code1 = `SJ${dateKey}01`;
     await submit.click();
-    await expect(page.locator('#toast')).toContainText('ส่งคำขอสำเร็จ');
+    await expect(page.locator('#toast')).toContainText(`ส่งคำขอสำเร็จ — รหัสคำขอ ${code1}`);
 
     const requests = await emu.listDocs('pickup_requests');
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
+      request_code: code1,
+      request_date_key: dateKey,
+      request_seq: 1,
       user_id: a.uid,
       status: 'pending_admin_review',
       waste_types: ['พลาสติก'],
@@ -121,11 +128,20 @@ test.describe('สร้างคำขอเรียกรถ', () => {
       notes: 'ฝากไว้ที่ รปภ.',
     });
 
+    expect(await emu.getDoc(`request_counters/${dateKey}`)).toMatchObject({ count: 1, last_request_id: requests[0].id });
+
+    // คำขอถัดไปของวันเดียวกันได้ลำดับ 02
+    await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'กระดาษ' }).click();
+    await page.locator('#requested_date').fill(futureDate(4));
+    await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+    await page.locator('#submitBtn').click();
+    await expect(page.locator('#toast')).toContainText(`รหัสคำขอ SJ${dateKey}02`);
+
     await page.goto('/tracking/index.html');
-    const card = page.locator('#requestList .request-card');
-    await expect(card).toHaveCount(1);
-    await expect(card).toContainText('พลาสติก');
+    const card = page.locator('#requestList .request-card').filter({ hasText: 'พลาสติก' });
+    await expect(page.locator('#requestList .request-card')).toHaveCount(2);
     await expect(card).toContainText('รอตรวจสอบ');
+    await expect(card.locator('.req-code')).toHaveText(code1);
   });
 
   test('เบอร์ติดต่อผิดรูปแบบ → ส่งไม่ได้', async ({ page, seed }) => {

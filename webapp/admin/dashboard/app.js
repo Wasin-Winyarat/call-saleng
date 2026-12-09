@@ -139,7 +139,7 @@ requestSearch.addEventListener("input", renderRequestList);
 function matchesRequestSearch(r, query) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  if (matchesRequestCode(r.id, q)) return true;
+  if (matchesRequestCode(r.id, q, r.data)) return true;
   const digits = q.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits) && String(r.data.contact_phone || "").replace(/[\s-]/g, "").includes(digits)) return true;
   return String(r.data.contact_name || "").toLowerCase().includes(q);
@@ -292,7 +292,7 @@ function renderRequestCard(id, data) {
   const headerBody = document.createElement("div");
   headerBody.className = "request-card-header-body";
   headerBody.innerHTML = `
-    <div class="request-card-title">${requestCodeHtml(id)} ${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
+    <div class="request-card-title">${requestCodeHtml(id, data)} ${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
     <div class="request-card-meta">${escapeHtml((data.waste_types || []).join(", "))} · ${escapeHtml(formatArea(data))} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
     ${data.status === "cancelled" ? `<div class="cancel-preview">❌ ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
     <div class="status-row">
@@ -346,7 +346,7 @@ function buildDetail(id, data) {
 
   detail.innerHTML = `
     ${data.status === "cancelled" ? cancelInfoHtml(data) : ""}
-    <div class="detail-row"><b>รหัสคำขอ:</b> ${requestCodeHtml(id)}</div>
+    <div class="detail-row"><b>รหัสคำขอ:</b> ${requestCodeHtml(id, data)}</div>
     <div class="detail-row"><b>ที่อยู่:</b> ${escapeHtml(data.address_text)} · ${escapeHtml(formatArea(data))} ${data.landmark ? `(${escapeHtml(data.landmark)})` : ""}</div>
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
     ${data.notes ? `<div class="detail-row"><b>หมายเหตุ:</b> ${escapeHtml(data.notes)}</div>` : ""}
@@ -572,13 +572,13 @@ function openActionModal(requestId, action, data) {
   modalReasonInput.value = "";
   modalReasonDropdown.value = "";
   if (action === "confirm") {
-    modalTitle.textContent = `ยืนยัน Confirm คำขอ ${requestCode(requestId)}?`;
+    modalTitle.textContent = `ยืนยัน Confirm คำขอ ${requestCode(requestId, data)}?`;
     modalDesc.textContent = "สถานะจะเปลี่ยนเป็น \"เปิดให้สาเล้งรับงาน\" ทันที";
     modalReasonDropdown.style.display = "none";
     modalReasonInput.style.display = "none";
     modalDraftReasonBtn.style.display = "none";
   } else {
-    modalTitle.textContent = `ปฏิเสธคำขอ ${requestCode(requestId)}?`;
+    modalTitle.textContent = `ปฏิเสธคำขอ ${requestCode(requestId, data)}?`;
     modalDesc.textContent = "สถานะจะเปลี่ยนเป็น \"ยกเลิกแล้ว\" ทันที — ต้องระบุเหตุผลก่อนจึงจะยืนยันได้ (ลูกค้าจะเห็นเหตุผลนี้ และดูย้อนหลังได้ในแท็บ \"ยกเลิกแล้ว\")";
     modalReasonDropdown.style.display = "block";
     modalReasonInput.style.display = "block";
@@ -658,7 +658,7 @@ modalCancelBtn.addEventListener("click", () => {
 
 modalConfirmBtn.addEventListener("click", async () => {
   if (!pendingAction) return;
-  const { requestId, action } = pendingAction;
+  const { requestId, action, data } = pendingAction;
   const reason = modalReasonInput.value.trim();
 
   if (action === "reject" && !reason) {
@@ -681,7 +681,7 @@ modalConfirmBtn.addEventListener("click", async () => {
 
     // status เปลี่ยนที่นี่ (อนุมัติ/ปฏิเสธคำขอ) และใน matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) — ทุกจุดเกิดจากคนกดปุ่มเท่านั้น ไม่มี AI call ใดแตะ field นี้
     await db.collection("pickup_requests").doc(requestId).update(updateData);
-    showToast(action === "confirm" ? `Confirm ${requestCode(requestId)} สำเร็จ` : `ปฏิเสธ ${requestCode(requestId)} แล้ว — ดูได้ในแท็บ "ยกเลิกแล้ว"`);
+    showToast(action === "confirm" ? `Confirm ${requestCode(requestId, data)} สำเร็จ` : `ปฏิเสธ ${requestCode(requestId, data)} แล้ว — ดูได้ในแท็บ "ยกเลิกแล้ว"`);
   } catch (err) {
     console.error(err);
     showToast("ทำรายการไม่สำเร็จ — เช็ค Security Rules", true);

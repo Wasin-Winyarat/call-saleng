@@ -119,7 +119,7 @@ function render() {
     <div class="detail-card">
       <div class="detail-card-head">
         <div>
-          <div>${requestCodeHtml(requestId)}</div>
+          <div>${requestCodeHtml(requestId, data)}</div>
           <div class="detail-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
         </div>
         ${statusPillHtml(data.status)}
@@ -152,7 +152,7 @@ function render() {
 
     <div class="detail-card">
       <dl class="info-list">
-        ${infoRow("รหัสคำขอ", requestCode(requestId))}
+        ${infoRow("รหัสคำขอ", requestCode(requestId, data))}
         ${infoRow("วันที่นัดรับ", `${data.requested_date || "-"} · ${data.time_slot || "-"}`)}
         ${infoRow("ประเภทขยะ", (data.waste_types || []).join(", "))}
         ${infoRow("ปริมาณ", data.estimated_quantity_description)}

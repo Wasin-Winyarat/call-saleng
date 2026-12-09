@@ -153,7 +153,7 @@ btn.addEventListener("click", async () => {
       if (requestExists) {
         log(`• pickup_requests/${id} มีอยู่แล้ว — ข้าม (ไม่ทับข้อมูลเดิม)`);
       } else {
-        await requestRef.set({
+        await createPickupRequest(requestRef, { // ออกรหัสคำขอแบบเดียวกับหน้าส่งคำขอ (request-code.js)
           ...fields,
           status: "pending_admin_review",
           user_id: uid,

@@ -147,7 +147,7 @@ function urgentItems(activeRequests, now = new Date()) {
 function searchableText(r) {
   const phones = [r.contact_phone, r.assigned_saleng_phone].filter(Boolean).map((p) => String(p).replace(/[\s-]/g, ""));
   return [
-    r.id, typeof requestCode === "function" ? requestCode(r.id) : "", r.contact_name, r.contact_phone, r.address_text, r.landmark, r.notes,
+    r.id, typeof requestCode === "function" ? requestCode(r.id, r) : "", r.contact_name, r.contact_phone, r.address_text, r.landmark, r.notes,
     r.sub_district, r.village_no ? `หมู่ ${r.village_no}` : "",
     r.assigned_saleng_name, r.assigned_saleng_plate, r.cancel_reason,
     ...phones,
