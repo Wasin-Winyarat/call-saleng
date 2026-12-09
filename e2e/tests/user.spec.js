@@ -234,6 +234,30 @@ test.describe('รายละเอียดคำขอ / แก้ไข / �
     await expect(page.locator('#requestList')).toContainText('ขวดแก้ว');
     await expect(page.locator('#requestList')).not.toContainText('อลูมิเนียม');
   });
+
+  test('หน้าติดตาม: แท็บกรองสถานะ + รหัสคำขอ + ค้นหาด้วยรหัส + เหตุผลยกเลิกบนการ์ด', async ({ page, seed }) => {
+    const activeId = await createRequest(seed.users.A, { waste_types: ['ขวดแก้ว'] });
+    const cancelledId = await createRequest(seed.users.A, { waste_types: ['กระดาษ'], status: 'cancelled', cancel_reason: 'อยู่นอกพื้นที่บริการ' });
+    await createRequest(seed.users.A, { waste_types: ['เหล็ก'], status: 'completed' });
+    await loginUser(page, seed.users.A);
+    await page.goto('/tracking/index.html');
+
+    const cards = page.locator('#requestList .request-card');
+    // เริ่มที่ "กำลังดำเนินการ" เพราะมีคำขอที่ยังไม่จบ
+    await expect(page.locator('.track-tab.active')).toHaveAttribute('data-group', 'active');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().locator('.req-code')).toHaveText(`#${activeId.slice(-6).toUpperCase()}`);
+    await expect(page.locator('.track-tab-count[data-count="all"]')).toHaveText('3');
+
+    await page.locator('.track-tab[data-group="cancelled"]').click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().locator('.cancel-note')).toContainText('อยู่นอกพื้นที่บริการ');
+
+    await page.locator('.track-tab[data-group="active"]').click();
+    await page.locator('#trackSearch').fill(cancelledId.slice(-6));
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('กระดาษ');
+  });
 });
 
 test('โปรไฟล์: เพิ่มที่อยู่ 2 (ตำบล+หมู่) แล้วใช้ส่งคำขอได้ — หมู่ติดไปกับคำขอ', async ({ page, seed }) => {

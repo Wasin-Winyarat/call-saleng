@@ -45,6 +45,7 @@ webapp/
   waste-helpers.js        ประเภทขยะ/ราคากลาง (loadWasteTypes, DEFAULT_WASTE_TYPES fallback), ค่าเรียกเก็บขยะแบบขั้นตามน้ำหนัก (FEE_TIERS, receiptTotals) และ receiptHtml() — คู่กับ receipt.css
   image-helpers.js        compressImage() ย่อรูปเป็น JPEG base64 ≤ 700k ตัวอักษร (รูปขยะ + banner) + SAFE_IMAGE_DATA
   request-helpers.js      STATUS_LABEL / progressStepsHtml / detailUrl / chatUrl / deleteRequestWithPhotos (+ request-progress.css)
+  request-code.js         requestCode(id) รหัสคำขอสั้น #XXXXXX (6 ตัวท้ายของ doc id) ที่แสดงทุกฝั่ง ลูกค้า/Admin/ซาเล้ง + matchesRequestCode() สำหรับช่องค้นหา — ใช้ตัวนี้อย่าคิดรูปแบบรหัสใหม่
   banner-helpers.js       isBannerLive / SAFE_BANNER_LINK ของ ad_banners (ใช้ทั้งหน้าหลัก user และ admin/banners/)
   bottom-nav.js/.css      แถบเมนูด้านล่างของหน้าฝั่ง user (mobile-first) — แต่ละหน้าใส่ <body data-nav="..."> + badge เมนู "ติดตาม"
   notify-helpers.js       badge แจ้งเตือนฝั่ง user (ข้อความใหม่จาก Admin / สถานะเปลี่ยน) — เก็บสถานะ "เห็นแล้ว" ใน localStorage

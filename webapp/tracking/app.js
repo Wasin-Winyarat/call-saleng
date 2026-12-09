@@ -3,6 +3,18 @@
 // STATUS_LABEL / escapeHtml / detailUrl / chatUrl มาจาก request-helpers.js
 
 const requestList = document.getElementById("requestList");
+const trackTabs = document.getElementById("trackTabs");
+const trackSearch = document.getElementById("trackSearch");
+let currentDocs = []; // คำขอทั้งหมดของฉันจาก snapshot ล่าสุด (กรองแท็บ/ค้นหาฝั่ง client)
+let currentGroup = null; // null = ยังไม่เลือก → ตอนโหลดครั้งแรกเลือก "กำลังดำเนินการ" ถ้ามี ไม่งั้น "ทั้งหมด"
+
+// แท็บกรอง: กำลังดำเนินการ / เสร็จสิ้น / ยกเลิก / ทั้งหมด
+const GROUP_FILTER = {
+  active: (status) => !FINISHED_STATUSES.includes(status),
+  completed: (status) => status === "completed",
+  cancelled: (status) => status === "cancelled",
+  all: () => true,
+};
 let currentUserId = null;
 let unsubscribeRequests = null;
 let chatListeners = new Map(); // requestId → unsubscribe ของ listener แชท (ใช้นับข้อความที่ยังไม่อ่าน)
@@ -25,6 +37,8 @@ auth.onAuthStateChanged((user) => {
   requestList.innerHTML = '<div class="empty-note">กำลังโหลด...</div>';
 
   currentUserId = user.uid;
+  currentDocs = [];
+  currentGroup = null;
   seen = loadSeenState(currentUserId);
   seenAtLoad = JSON.parse(JSON.stringify(seen));
   subscribeMyRequests();
@@ -41,16 +55,14 @@ function subscribeMyRequests() {
         if (uid !== currentUserId) return;
         // กันซ้ำฝั่ง client: แสดงเฉพาะ doc ที่ user_id ตรงกับผู้ login จริง
         const docs = snapshot.docs.filter((docSnap) => docSnap.data().user_id === uid);
-        if (!docs.length) {
-          requestList.innerHTML = '<div class="empty-note">ยังไม่มีคำขอ — <a href="../pickup-request/index.html">ส่งคำร้องแรกของคุณได้ที่นี่</a></div>';
-          return;
+        currentDocs = docs.map((docSnap) => ({ id: docSnap.id, data: docSnap.data() }));
+        if (!currentGroup) {
+          currentGroup = currentDocs.some((r) => GROUP_FILTER.active(r.data.status)) ? "active" : "all";
         }
-        requestList.innerHTML = "";
-        docs.forEach((docSnap) => {
-          const data = docSnap.data();
-          requestList.appendChild(renderRequestCard(docSnap.id, data));
-          seen.status[docSnap.id] = data.status;
-          subscribeChat(docSnap.id);
+        renderList();
+        currentDocs.forEach((r) => {
+          seen.status[r.id] = r.data.status;
+          subscribeChat(r.id);
         });
         saveSeenState(uid, seen);
       },
@@ -61,6 +73,52 @@ function subscribeMyRequests() {
     );
 }
 
+// ---------- แท็บ + ค้นหา (ค้นหาจากทุกแท็บ) ----------
+trackTabs.querySelectorAll(".track-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    currentGroup = tab.dataset.group;
+    trackSearch.value = "";
+    renderList();
+  });
+});
+trackSearch.addEventListener("input", renderList);
+
+function matchesTrackSearch(r, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return matchesRequestCode(r.id, q) || (r.data.waste_types || []).join(" ").toLowerCase().includes(q);
+}
+
+function renderList() {
+  trackTabs.querySelectorAll(".track-tab-count").forEach((el) => {
+    el.textContent = currentDocs.filter((r) => GROUP_FILTER[el.dataset.count](r.data.status)).length;
+  });
+  const query = trackSearch.value.trim();
+  trackTabs.classList.toggle("searching", !!query);
+  trackTabs.querySelectorAll(".track-tab").forEach((tab) => {
+    const active = tab.dataset.group === currentGroup;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+  });
+
+  if (!currentDocs.length) {
+    requestList.innerHTML = '<div class="empty-note">ยังไม่มีคำขอ — <a href="../pickup-request/index.html">ส่งคำร้องแรกของคุณได้ที่นี่</a></div>';
+    return;
+  }
+  const visible = query
+    ? currentDocs.filter((r) => matchesTrackSearch(r, query))
+    : currentDocs.filter((r) => GROUP_FILTER[currentGroup || "all"](r.data.status));
+  if (!visible.length) {
+    requestList.innerHTML = `<div class="empty-note">${query ? "ไม่พบคำขอที่ตรงกับคำค้น" : "ไม่มีคำขอในหมวดนี้"}</div>`;
+    return;
+  }
+  requestList.innerHTML = "";
+  visible.forEach((r) => {
+    requestList.appendChild(renderRequestCard(r.id, r.data));
+    renderChatBadge(r.id);
+  });
+}
+
 function renderRequestCard(id, data) {
   const card = document.createElement("div");
   card.className = "request-card";
@@ -68,6 +126,7 @@ function renderRequestCard(id, data) {
     <a class="request-card-top request-card-link" href="${detailUrl(id)}">
       <div class="request-card-thumb">♻️</div>
       <div class="request-card-body">
+        <div class="request-card-code">${requestCodeHtml(id)}</div>
         <div class="request-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
         <div class="request-card-meta">📍 ${escapeHtml(formatArea(data))} — ${escapeHtml(data.address_text || "-")}</div>
         <div class="request-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
@@ -78,6 +137,7 @@ function renderRequestCard(id, data) {
       </div>
       <span class="request-card-chevron" aria-hidden="true">›</span>
     </a>
+    ${data.status === "cancelled" ? `<div class="cancel-note"><b>เหตุผลที่ยกเลิก:</b> ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
     <div class="action-row">
       <a class="btn btn-secondary" href="${detailUrl(id)}">ดูรายละเอียด</a>
       <a class="btn btn-secondary" href="${chatUrl(id)}">💬 แชทกับ Admin <span class="count-badge" id="chat-badge-${id}" hidden></span></a>

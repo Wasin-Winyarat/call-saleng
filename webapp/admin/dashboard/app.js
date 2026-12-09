@@ -21,6 +21,8 @@ const modalDraftReasonBtn = document.getElementById("modalDraftReasonBtn");
 const summarizeAllBtn = document.getElementById("summarizeAllBtn");
 const summarizeAllResult = document.getElementById("summarizeAllResult");
 const unreadSummary = document.getElementById("unreadSummary");
+const requestSearch = document.getElementById("requestSearch");
+const searchNote = document.getElementById("searchNote");
 
 let currentAdminUid = null;
 let currentAdminName = "";
@@ -126,9 +128,22 @@ filterRow.querySelectorAll(".chip").forEach((chip) => {
       el.setAttribute("aria-selected", el === chip ? "true" : "false");
     });
     summarizeAllResult.hidden = true;
+    requestSearch.value = ""; // กดแท็บสถานะ = เลิกค้นหา กลับมาดูตามสถานะ
     renderRequestList();
   });
 });
+
+// ---------- ค้นหา: รหัสคำขอ / ชื่อ / เบอร์ — ค้นจากทุกสถานะ (ไม่สนแท็บที่เลือก) ----------
+requestSearch.addEventListener("input", renderRequestList);
+
+function matchesRequestSearch(r, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (matchesRequestCode(r.id, q)) return true;
+  const digits = q.replace(/[\s-]/g, "");
+  if (/^\d+$/.test(digits) && String(r.data.contact_phone || "").replace(/[\s-]/g, "").includes(digits)) return true;
+  return String(r.data.contact_name || "").toLowerCase().includes(q);
+}
 
 // ---------- AI: สรุปรายการคำขอที่กำลังแสดงอยู่ทั้งหมด ----------
 summarizeAllBtn.addEventListener("click", async () => {
@@ -239,10 +254,16 @@ function renderStatusCounts() {
 }
 
 function renderRequestList() {
-  const visible = currentFilter ? allRequests.filter((r) => r.data.status === currentFilter) : allRequests;
+  const query = requestSearch.value.trim();
+  const visible = query
+    ? allRequests.filter((r) => matchesRequestSearch(r, query))
+    : (currentFilter ? allRequests.filter((r) => r.data.status === currentFilter) : allRequests);
+  filterRow.classList.toggle("searching", !!query);
+  searchNote.hidden = !query;
+  searchNote.textContent = query ? `ผลการค้นหาจากทุกสถานะ: ${visible.length} รายการ — ลบคำค้นหรือกดแท็บสถานะเพื่อกลับ` : "";
   lastLoadedRequests = visible.map((r) => r.data);
   if (!visible.length) {
-    requestList.innerHTML = '<div class="empty-note">ไม่มีคำขอในหมวดนี้</div>';
+    requestList.innerHTML = `<div class="empty-note">${query ? "ไม่พบคำขอที่ตรงกับคำค้น" : "ไม่มีคำขอในหมวดนี้"}</div>`;
     return;
   }
   requestList.innerHTML = "";
@@ -271,8 +292,9 @@ function renderRequestCard(id, data) {
   const headerBody = document.createElement("div");
   headerBody.className = "request-card-header-body";
   headerBody.innerHTML = `
-    <div class="request-card-title">${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
+    <div class="request-card-title">${requestCodeHtml(id)} ${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
     <div class="request-card-meta">${escapeHtml((data.waste_types || []).join(", "))} · ${escapeHtml(formatArea(data))} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
+    ${data.status === "cancelled" ? `<div class="cancel-preview">❌ ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
     <div class="status-row">
       <div class="status-pill ${data.status}">${STATUS_LABEL[data.status] || data.status}</div>
       <span class="chat-unread" id="chat-unread-${id}" hidden></span>
@@ -323,6 +345,8 @@ function buildDetail(id, data) {
     : "";
 
   detail.innerHTML = `
+    ${data.status === "cancelled" ? cancelInfoHtml(data) : ""}
+    <div class="detail-row"><b>รหัสคำขอ:</b> ${requestCodeHtml(id)}</div>
     <div class="detail-row"><b>ที่อยู่:</b> ${escapeHtml(data.address_text)} · ${escapeHtml(formatArea(data))} ${data.landmark ? `(${escapeHtml(data.landmark)})` : ""}</div>
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
     ${data.notes ? `<div class="detail-row"><b>หมายเหตุ:</b> ${escapeHtml(data.notes)}</div>` : ""}
@@ -338,7 +362,7 @@ function buildDetail(id, data) {
     actionRow.className = "action-row";
     actionRow.innerHTML = `
       <button type="button" class="btn btn-primary" data-action="confirm">Confirm</button>
-      <button type="button" class="btn btn-danger" data-action="reject">ลบ / Reject</button>
+      <button type="button" class="btn btn-danger" data-action="reject">ปฏิเสธคำขอ (Reject)</button>
     `;
     actionRow.querySelector('[data-action="confirm"]').addEventListener("click", () => openActionModal(id, "confirm", data));
     actionRow.querySelector('[data-action="reject"]').addEventListener("click", () => openActionModal(id, "reject", data));
@@ -353,6 +377,26 @@ function buildDetail(id, data) {
   detail.appendChild(buildMatchSection(id, data)); // matching.js
   detail.appendChild(buildChatSection(id));
   return detail;
+}
+
+// ---------- กล่องสรุปการยกเลิก: เหตุผล ใครยกเลิก เมื่อไหร่ (แสดงบนสุดของการ์ดที่ยกเลิกแล้ว) ----------
+const CANCELLED_BY_LABEL = { admin: "Admin", user: "ลูกค้า", saleng: "ซาเล้ง" };
+
+function formatTs(ts) {
+  const d = ts && typeof ts.toDate === "function" ? ts.toDate() : null;
+  return d ? d.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) : "";
+}
+
+function cancelInfoHtml(data) {
+  const by = CANCELLED_BY_LABEL[data.cancelled_by] || data.cancelled_by || "";
+  const when = formatTs(data.cancelled_at);
+  const meta = [by && `ยกเลิกโดย ${by}`, when].filter(Boolean).join(" · ");
+  return `
+    <div class="cancel-box">
+      <div class="cancel-box-title">❌ คำขอนี้ถูกยกเลิก</div>
+      <div><b>เหตุผล:</b> ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>
+      ${meta ? `<div class="cancel-box-meta">${escapeHtml(meta)}</div>` : ""}
+    </div>`;
 }
 
 // ---------- รูปถ่ายขยะที่ user แนบ (request_photos, base64 data URL) ----------
@@ -528,14 +572,14 @@ function openActionModal(requestId, action, data) {
   modalReasonInput.value = "";
   modalReasonDropdown.value = "";
   if (action === "confirm") {
-    modalTitle.textContent = "ยืนยัน Confirm คำขอนี้?";
+    modalTitle.textContent = `ยืนยัน Confirm คำขอ ${requestCode(requestId)}?`;
     modalDesc.textContent = "สถานะจะเปลี่ยนเป็น \"เปิดให้สาเล้งรับงาน\" ทันที";
     modalReasonDropdown.style.display = "none";
     modalReasonInput.style.display = "none";
     modalDraftReasonBtn.style.display = "none";
   } else {
-    modalTitle.textContent = "ยืนยัน Reject/ลบคำขอนี้?";
-    modalDesc.textContent = "สถานะจะเปลี่ยนเป็น \"ยกเลิกแล้ว\" ทันที — ต้องระบุเหตุผลก่อนจึงจะยืนยันได้";
+    modalTitle.textContent = `ปฏิเสธคำขอ ${requestCode(requestId)}?`;
+    modalDesc.textContent = "สถานะจะเปลี่ยนเป็น \"ยกเลิกแล้ว\" ทันที — ต้องระบุเหตุผลก่อนจึงจะยืนยันได้ (ลูกค้าจะเห็นเหตุผลนี้ และดูย้อนหลังได้ในแท็บ \"ยกเลิกแล้ว\")";
     modalReasonDropdown.style.display = "block";
     modalReasonInput.style.display = "block";
     modalDraftReasonBtn.style.display = "flex";
@@ -637,7 +681,7 @@ modalConfirmBtn.addEventListener("click", async () => {
 
     // status เปลี่ยนที่นี่ (อนุมัติ/ปฏิเสธคำขอ) และใน matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) — ทุกจุดเกิดจากคนกดปุ่มเท่านั้น ไม่มี AI call ใดแตะ field นี้
     await db.collection("pickup_requests").doc(requestId).update(updateData);
-    showToast(action === "confirm" ? "Confirm สำเร็จ" : "ลบ/Reject สำเร็จ");
+    showToast(action === "confirm" ? `Confirm ${requestCode(requestId)} สำเร็จ` : `ปฏิเสธ ${requestCode(requestId)} แล้ว — ดูได้ในแท็บ "ยกเลิกแล้ว"`);
   } catch (err) {
     console.error(err);
     showToast("ทำรายการไม่สำเร็จ — เช็ค Security Rules", true);

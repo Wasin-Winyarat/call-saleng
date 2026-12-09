@@ -27,6 +27,11 @@
 
   <button type="button" class="unread-summary" id="unreadSummary" hidden></button>
 
+  <div class="search-row">
+    <input type="search" id="requestSearch" class="search-input" placeholder="🔎 ค้นหารหัสคำขอ (เช่น #A1B2C3) ชื่อ หรือเบอร์โทร" autocomplete="off">
+  </div>
+  <div class="search-note" id="searchNote" hidden></div>
+
   <div class="chip-row" id="filterRow" role="tablist" aria-label="กรองตามสถานะ">
     <button type="button" class="chip" role="tab" data-status="pending_admin_review">รอตรวจสอบ<span class="chip-count" data-count="pending_admin_review"></span></button>
     <button type="button" class="chip" role="tab" data-status="open_for_saleng">เปิดให้สาเล้งรับงาน<span class="chip-count" data-count="open_for_saleng"></span></button>
@@ -90,6 +95,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 <script src="../../firebase-config.js"></script>
+<script src="../../request-code.js"></script>
 <script src="../../waste-helpers.js"></script>
 <script src="../../area-helpers.js"></script>
 <script src="../../ai-config.js"></script>

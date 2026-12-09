@@ -43,7 +43,7 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#confirmModal')).toHaveClass(/open/);
     await expect(page.locator('#modalConfirmBtn')).toBeEnabled();
     await page.locator('#modalConfirmBtn').click();
-    await expect(page.locator('#toast')).toContainText('Confirm สำเร็จ');
+    await expect(page.locator('#toast')).toContainText(`Confirm #${id.slice(-6).toUpperCase()} สำเร็จ`);
 
     const doc = await emu.getDoc(`pickup_requests/${id}`);
     expect(doc.status).toBe('open_for_saleng');
@@ -66,7 +66,7 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#modalReasonInput')).toHaveValue(/นอกเขตพื้นที่/);
     await expect(confirmBtn).toBeEnabled();
     await confirmBtn.click();
-    await expect(page.locator('#toast')).toContainText('Reject สำเร็จ');
+    await expect(page.locator('#toast')).toContainText(`ปฏิเสธ #${id.slice(-6).toUpperCase()} แล้ว`);
 
     const doc = await emu.getDoc(`pickup_requests/${id}`);
     expect(doc).toMatchObject({ status: 'cancelled', cancelled_by: 'admin' });
@@ -76,6 +76,39 @@ test.describe('ตรวจคำขอ', () => {
     await loginUser(userPage, seed.users.A);
     await userPage.goto(`/request-detail/index.html?id=${id}`);
     await expect(userPage.locator('#detail')).toContainText('นอกเขตพื้นที่');
+  });
+
+  test('คำขอที่ยกเลิกแล้ว → Admin เห็นเหตุผล/ผู้ยกเลิกทั้งบนการ์ดและในรายละเอียด', async ({ page, seed }) => {
+    await createRequest(seed.users.A, { status: 'cancelled', cancel_reason: 'ลูกค้าแจ้งย้ายบ้าน', cancelled_by: 'admin' });
+    await loginAdmin(page, seed.admin);
+    await page.locator('#filterRow .chip[data-status="cancelled"]').click();
+    const card = page.locator('#requestList .request-card').filter({ hasText: seed.users.A.name });
+    await expect(card.locator('.cancel-preview')).toContainText('ลูกค้าแจ้งย้ายบ้าน');
+    await card.locator('.request-card-header').click();
+    await expect(card.locator('.cancel-box')).toContainText('เหตุผล: ลูกค้าแจ้งย้ายบ้าน');
+    await expect(card.locator('.cancel-box')).toContainText('ยกเลิกโดย Admin');
+  });
+
+  test('การ์ดมีรหัสคำขอ และค้นหาด้วยรหัสได้จากทุกสถานะ', async ({ page, seed }) => {
+    const idA = await createRequest(seed.users.A, { status: 'completed' });
+    await createRequest(seed.users.B);
+    const code = `#${idA.slice(-6).toUpperCase()}`;
+    await loginAdmin(page, seed.admin);
+    // แท็บเริ่มต้นคือ "รอตรวจสอบ" แต่ค้นหาแล้วต้องเจอคำขอที่เสร็จสิ้นด้วย
+    await page.locator('#requestSearch').fill(code.toLowerCase());
+    const cards = page.locator('#requestList .request-card');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().locator('.request-card-title .req-code')).toHaveText(code);
+    await expect(cards.first()).toContainText(seed.users.A.name);
+    await expect(page.locator('#searchNote')).toContainText('1 รายการ');
+    // ค้นด้วยเบอร์ก็ได้
+    await page.locator('#requestSearch').fill(seed.users.B.phone);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText(seed.users.B.name);
+    // กดแท็บสถานะ = ล้างคำค้น
+    await page.locator('#filterRow .chip[data-status="pending_admin_review"]').click();
+    await expect(page.locator('#requestSearch')).toHaveValue('');
+    await expect(page.locator('#searchNote')).toBeHidden();
   });
 
   test('กดยกเลิกใน modal → ไม่เปลี่ยนสถานะ', async ({ page, seed }) => {

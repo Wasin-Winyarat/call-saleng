@@ -247,3 +247,22 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 .match-reason { padding: 10px 12px; font: inherit; font-size: 14px; border: 1.5px solid var(--color-neutral-300); border-radius: 10px; }
 .saleng-chat .chat-section-title { color: #1F5C7A; }
 .match-assign-btn { width: 100%; }
+
+/* ---------- ค้นหาคำขอ (รหัส / ชื่อ / เบอร์) ---------- */
+.search-row { margin: 4px 0 10px; }
+.search-input {
+  width: 100%; padding: 10px 14px; border-radius: 12px; font-size: 14px; font-family: inherit;
+  border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-card, #fff);
+}
+.search-input:focus { outline: none; border-color: var(--color-primary-600); }
+.search-note { font-size: 13px; color: var(--color-text-secondary); margin: -4px 0 10px; }
+.chip-row.searching .chip.active { color: var(--color-text-secondary); border-bottom-color: transparent; }
+
+/* ---------- ข้อมูลการยกเลิก ---------- */
+.cancel-box {
+  background: #FBEBE3; border: 1px solid #F2CDBB; border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 10px; font-size: 14px;
+}
+.cancel-box-title { font-weight: 700; color: var(--color-danger); margin-bottom: 4px; }
+.cancel-box-meta { font-size: 12px; color: var(--color-text-secondary); margin-top: 4px; }
+.cancel-preview { font-size: 12px; color: var(--color-danger); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

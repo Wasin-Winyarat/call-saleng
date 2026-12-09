@@ -227,7 +227,7 @@ function renderOverview() {
   const urgentHtml = urgent.length
     ? `<div class="urgent-list">${urgent.map(({ r, reason }) => `
         <a class="urgent-item" href="${requestLink(r.id)}">
-          <div><b>${escapeHtml(r.contact_name || "-")}</b> · ${escapeHtml(formatArea(r))} · นัด ${escapeHtml(r.requested_date || "-")}</div>
+          <div>${requestCodeHtml(r.id)} <b>${escapeHtml(r.contact_name || "-")}</b> · ${escapeHtml(formatArea(r))} · นัด ${escapeHtml(r.requested_date || "-")}</div>
           <div class="urgent-reason">⚠️ ${escapeHtml(reason)}</div>
         </a>`).join("")}</div>`
     : '<div class="empty-small">ไม่มีรายการค้าง 👍</div>';
@@ -444,6 +444,7 @@ function renderSaleng() {
 
 // ---------- แท็บค้นหา ----------
 const SEARCH_COLUMNS = [
+  { key: "code", label: "รหัส", value: (r) => r.id, html: (r) => requestCodeHtml(r.id) },
   { key: "created_at", label: "ส่งเมื่อ", value: (r) => toDate(r.created_at)?.getTime() || 0, html: (r) => formatThaiDateTime(toDate(r.created_at)) },
   { key: "contact_name", label: "ลูกค้า", value: (r) => r.contact_name || "", html: (r) => `${escapeHtml(r.contact_name || "-")}<div class="cell-sub">${escapeHtml(r.contact_phone || "")}</div>` },
   { key: "area", label: "พื้นที่", value: (r) => formatArea(r), html: (r) => `${escapeHtml(formatArea(r))}<div class="cell-sub">${escapeHtml(r.address_text || "")}</div>` },
@@ -500,12 +501,12 @@ document.getElementById("searchCsvBtn").addEventListener("click", () => {
   }
   downloadCsv(
     `report-requests-${ymd(new Date())}.csv`,
-    ["รหัสคำขอ", "ส่งเมื่อ", "ลูกค้า", "เบอร์โทร", "ตำบล", "หมู่", "ที่อยู่", "จุดสังเกต", "ประเภทขยะ", "ปริมาณ", "วันนัด", "รอบเวลา", "ซาเล้ง", "ทะเบียน", "ช่องทางจับคู่", "สถานะ", "เหตุผลยกเลิก", "หมายเหตุ"],
+    ["รหัสคำขอ", "ส่งเมื่อ", "ลูกค้า", "เบอร์โทร", "ตำบล", "หมู่", "ที่อยู่", "จุดสังเกต", "ประเภทขยะ", "ปริมาณ", "วันนัด", "รอบเวลา", "ซาเล้ง", "ทะเบียน", "ช่องทางจับคู่", "สถานะ", "เหตุผลยกเลิก", "หมายเหตุ", "doc id"],
     results.map((r) => [
-      r.id, toDate(r.created_at) ? formatThaiDateTime(toDate(r.created_at)) : "", r.contact_name, r.contact_phone,
+      requestCode(r.id), toDate(r.created_at) ? formatThaiDateTime(toDate(r.created_at)) : "", r.contact_name, r.contact_phone,
       r.sub_district, r.village_no, r.address_text, r.landmark, (r.waste_types || []).join(" / "),
       r.estimated_quantity_description, r.requested_date, r.time_slot, r.assigned_saleng_name, r.assigned_saleng_plate,
-      r.match_channel, REPORT_STATUS_LABEL[r.status] || r.status, r.cancel_reason, r.notes,
+      r.match_channel, REPORT_STATUS_LABEL[r.status] || r.status, r.cancel_reason, r.notes, r.id,
     ]),
   );
 });

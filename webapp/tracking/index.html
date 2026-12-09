@@ -17,6 +17,14 @@
   </div>
   <div class="text-secondary">สถานะคำขอที่ส่งไปแล้ว (real-time) — แตะที่คำขอเพื่อดูรายละเอียดหรือแชทกับ Admin</div>
 
+  <input type="search" id="trackSearch" class="track-search" placeholder="🔎 ค้นหารหัสคำขอ (เช่น #A1B2C3) หรือประเภทขยะ" autocomplete="off">
+  <div class="track-tabs" id="trackTabs" role="tablist" aria-label="กรองคำขอ">
+    <button type="button" class="track-tab" role="tab" data-group="active">กำลังดำเนินการ <span class="track-tab-count" data-count="active"></span></button>
+    <button type="button" class="track-tab" role="tab" data-group="completed">เสร็จสิ้น <span class="track-tab-count" data-count="completed"></span></button>
+    <button type="button" class="track-tab" role="tab" data-group="cancelled">ยกเลิก <span class="track-tab-count" data-count="cancelled"></span></button>
+    <button type="button" class="track-tab" role="tab" data-group="all">ทั้งหมด <span class="track-tab-count" data-count="all"></span></button>
+  </div>
+
   <div id="requestList">
     <div class="empty-note">กำลังโหลด...</div>
   </div>
@@ -28,6 +36,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 <script src="../firebase-config.js"></script>
+<script src="../request-code.js"></script>
 <script src="../area-helpers.js"></script>
 <script src="../notify-helpers.js"></script>
 <script src="../request-helpers.js"></script>

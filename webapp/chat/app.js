@@ -59,7 +59,7 @@ auth.onAuthStateChanged(async (user) => {
       showNotFound();
       return;
     }
-    requestSummary.textContent = `${(data.waste_types || []).join(", ") || "คำขอ"} · นัด ${data.requested_date || "-"} ${data.time_slot || ""} ›`;
+    requestSummary.textContent = `${requestCode(requestId)} · ${(data.waste_types || []).join(", ") || "คำขอ"} · นัด ${data.requested_date || "-"} ${data.time_slot || ""} ›`;
     requestSummary.href = detailUrl(requestId);
   } catch (err) {
     console.error(err);

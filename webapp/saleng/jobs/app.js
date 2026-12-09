@@ -178,6 +178,7 @@ function jobHeadHtml(job, pillHtml) {
   return `
     <div class="job-top">
       <div class="job-body">
+        <div class="job-code">${requestCodeHtml(job.id)}</div>
         <div class="job-title">${escapeHtml((job.waste_types || []).join(", ") || "-")}</div>
         <div class="job-meta">🗓️ ${escapeHtml(slotText(job))}</div>
       </div>
@@ -385,7 +386,6 @@ const receiptSummary = document.getElementById("receiptSummary");
 const receiptSubmitBtn = document.getElementById("receiptSubmitBtn");
 let receiptJob = null;
 let receiptTypes = []; // ประเภทขยะที่เปิดใช้งาน (พร้อมราคากลาง)
-
 const MAX_RECEIPT_ITEMS = 6; // ตรงกับ validReceipt() ใน firestore.rules (ลิมิต 1000 expressions ของ rules)
 const receiptAddBtn = document.getElementById("receiptAddBtn");
 
@@ -394,6 +394,7 @@ function syncReceiptAddBtn() {
   receiptAddBtn.disabled = full;
   receiptAddBtn.textContent = full ? `ครบ ${MAX_RECEIPT_ITEMS} รายการแล้ว` : "+ เพิ่มรายการ";
 }
+
 async function completeJob(job) {
   receiptJob = job;
   receiptTypes = await loadWasteTypes();
@@ -435,13 +436,13 @@ function addReceiptRow(typeName) {
   amount.addEventListener("input", () => { amount.dataset.manual = amount.value === "" ? "" : "1"; updateReceiptSummary(); });
   row.querySelector(".r-remove").addEventListener("click", () => {
     if (receiptRows.children.length > 1) row.remove();
-    updateReceiptSummary();
     syncReceiptAddBtn();
+    updateReceiptSummary();
   });
   receiptRows.appendChild(row);
   autoFill();
-}
   syncReceiptAddBtn();
+}
 
 function readReceiptItems() {
   return Array.from(receiptRows.querySelectorAll(".receipt-row")).map((row) => {
@@ -481,12 +482,12 @@ document.getElementById("receiptForm").addEventListener("submit", async (e) => {
     showToast("กรอกน้ำหนัก (มากกว่า 0) และราคาให้ครบทุกรายการ", true);
     return;
   }
-  const items = raw.map(({ waste_type, weight_kg, line_amount }) => ({ waste_type, weight_kg, line_amount }));
   // ขอบบนเดียวกับ validReceipt() ใน firestore.rules — ดักก่อนส่งให้รู้สาเหตุ
   if (raw.some((i) => i.weight_kg > 2000 || i.line_amount > 1000000)) {
     showToast("น้ำหนักต่อรายการไม่เกิน 2,000 กก. และราคาไม่เกิน 1,000,000 บาท", true);
     return;
   }
+  const items = raw.map(({ waste_type, weight_kg, line_amount }) => ({ waste_type, weight_kg, line_amount }));
   receiptSubmitBtn.disabled = true;
   try {
     const batch = db.batch();
