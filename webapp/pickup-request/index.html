@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>ส่งคำขอเรียกรถซาเล้ง — ตัวอย่างเชื่อม Firestore</title>
+<title>ส่งคำขอเรียกรถซาเล้ง — กรีนซาเล้ง</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
     <h1 class="h1" id="pageTitle" style="margin-bottom:0; flex:1;">ส่งคำขอเรียกรถซาเล้ง</h1>
     <div id="userBar" style="font-size:13px; text-align:right; flex-shrink:0;"></div>
   </div>
-  <div class="text-secondary">โมดูลตัวอย่าง — กรอกข้อมูลนัดหมาย บันทึกลง Firestore จริง (collection <code>pickup_requests</code>)</div>
+  <div class="text-secondary">กรอกรายละเอียดขยะและวันเวลาที่สะดวก แล้วกดส่งคำขอ — Admin จะตรวจสอบและแจ้งสถานะให้ทราบ</div>
 
   <form class="card" id="requestForm" novalidate>
 
@@ -27,7 +27,7 @@
         <div class="section-title">ผู้ติดต่อ</div>
       </div>
       <div class="text-secondary" style="margin-top:-6px; margin-bottom:14px;">
-        ดึงค่าเริ่มต้นจากบัญชีที่ login แก้ไขได้ (เก็บเป็น snapshot แยกจาก user_account ตาม database-schema.md)
+        ใช้ชื่อและเบอร์จากบัญชีของคุณ — แก้ได้ถ้าต้องการให้ติดต่อคนอื่น (ไม่เปลี่ยนข้อมูลในโปรไฟล์)
       </div>
 
       <div class="field-row">
@@ -68,6 +68,13 @@
         <label>ประเภทขยะ (เลือกได้หลายอย่าง) <span class="req">*</span></label>
         <div class="checkbox-grid" id="wasteTypeGrid"><div class="hint">กำลังโหลดประเภทขยะ...</div></div>
         <div class="error-text">กรุณาเลือกประเภทขยะอย่างน้อย 1 อย่าง</div>
+      </div>
+      <div class="field other-waste-field" id="field-other_waste" hidden>
+        <label for="other_waste_description">ขยะอื่นๆ คืออะไร <span class="req">*</span></label>
+        <input type="text" id="other_waste_description" maxlength="60" placeholder="เช่น ยางรถยนต์ / เครื่องใช้ไฟฟ้าเก่า / สายไฟ" autocomplete="off">
+        <div class="error-text">กรุณาระบุว่าขยะอื่นๆ คืออะไร</div>
+      </div>
+      <div class="field">
         <div class="hint">ราคากลางต่อ กก. เป็นข้อมูลอ้างอิง ราคาจริงตกลงกับซาเล้งหน้างาน — <a href="../prices/index.html">ดูราคาทั้งหมด</a></div>
         <div class="fee-box" id="feeBox"></div>
       </div>

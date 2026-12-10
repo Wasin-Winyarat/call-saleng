@@ -31,25 +31,42 @@ let photos = []; // [{ id: doc id ใน request_photos (null = รูปให�
 let removedPhotoIds = []; // รูปเดิมที่ผู้ใช้กดลบในโหมดแก้ไข — ลบจริงตอนกดบันทึก
 let processingPhotos = 0;
 
-// ---------- ประเภทขยะ: โหลดจาก waste_types (เฉพาะที่ Admin เปิดใช้งาน) พร้อมราคากลาง ----------
+// ---------- ประเภทขยะ: โหลดจาก waste_types (เฉพาะที่ Admin เปิดใช้งาน) + ตัวเลือก "อื่นๆ" ท้ายสุด ----------
+// ไม่แสดงราคาต่อ กก. ในกล่อง (ให้กรอบเตี้ยลง) — ดูราคาได้จากลิงก์ "ดูราคาทั้งหมด" ใต้รายการ
+const otherWasteField = document.getElementById("field-other_waste");
+const otherWasteInput = document.getElementById("other_waste_description");
+
 function addWasteTypeOption(type) {
   const item = document.createElement("label");
   item.className = "checkbox-item";
-  item.innerHTML = `<input type="checkbox"> <span class="wt-name"></span><span class="wt-price"></span>`;
+  item.innerHTML = `<input type="checkbox"> <span class="wt-name"></span>`;
   const input = item.querySelector("input");
   input.value = type.name;
   item.querySelector(".wt-name").textContent = type.name;
-  item.querySelector(".wt-price").textContent = type.price_per_kg != null ? `${priceText(type)}` : "";
   input.addEventListener("change", () => {
     item.classList.toggle("checked", input.checked);
+    if (input.value === OTHER_WASTE_TYPE) syncOtherWaste(true);
     validate();
   });
   wasteTypeGrid.appendChild(item);
 }
 
+function otherWasteChecked() {
+  return getWasteTypes().includes(OTHER_WASTE_TYPE);
+}
+
+// แสดงช่องพิมพ์เมื่อติ๊ก "อื่นๆ" (focus ให้เลยตอนผู้ใช้เพิ่งติ๊ก)
+function syncOtherWaste(focus = false) {
+  const show = otherWasteChecked();
+  otherWasteField.hidden = !show;
+  if (show && focus) otherWasteInput.focus();
+}
+
 const wasteTypesReady = loadWasteTypes().then((types) => {
   wasteTypeGrid.innerHTML = "";
-  types.forEach(addWasteTypeOption);
+  // ถ้า Admin เคยตั้งประเภทชื่อ "อื่นๆ" ไว้ ไม่แสดงซ้ำ — ใช้ตัวเลือกที่มีช่องพิมพ์ด้านล่างแทน
+  types.filter((t) => t.name !== OTHER_WASTE_TYPE).forEach(addWasteTypeOption);
+  addWasteTypeOption({ name: OTHER_WASTE_TYPE });
 });
 
 document.getElementById("feeBox").innerHTML = `
@@ -142,6 +159,8 @@ async function loadRequestForEdit() {
       input.checked = (data.waste_types || []).includes(input.value);
       item.classList.toggle("checked", input.checked);
     });
+    otherWasteInput.value = data.other_waste_description || "";
+    syncOtherWaste();
 
     timeSlotRow.querySelectorAll(".radio-item").forEach((item) => {
       const input = item.querySelector("input");
@@ -332,6 +351,7 @@ function validate(showErrors = false) {
     ["field-contact_name", fieldValue("contact_name").length > 0],
     ["field-contact_phone", /^0\d{8,9}$/.test(fieldValue("contact_phone").replace(/-/g, ""))],
     ["field-waste_types", getWasteTypes().length > 0],
+    ["field-other_waste", !otherWasteChecked() || otherWasteInput.value.trim().length > 0],
     ["field-requested_date", fieldValue("requested_date").length > 0],
     ["field-time_slot", getTimeSlot().length > 0],
   ];
@@ -357,6 +377,7 @@ const CHECK_LABEL = {
   "field-contact_name": "กรอกชื่อผู้ติดต่อ",
   "field-contact_phone": "กรอกเบอร์โทรให้ถูกต้อง (0 ตามด้วยตัวเลข รวม 9–10 หลัก)",
   "field-waste_types": "เลือกประเภทขยะอย่างน้อย 1 อย่าง",
+  "field-other_waste": "ระบุว่าขยะอื่นๆ คืออะไร",
   "field-requested_date": "เลือกวันที่ต้องการให้เข้ารับ",
   "field-time_slot": "เลือกช่วงเวลา",
 };
@@ -441,6 +462,8 @@ form.addEventListener("submit", async (e) => {
       landmark: address.landmark || "",
       notes: fieldValue("notes"),
       waste_types: getWasteTypes(),
+      // ล้างเป็น "" เมื่อไม่ได้เลือก "อื่นๆ" (กรณีแก้ไขคำขอแล้วเอาติ๊กออก)
+      other_waste_description: otherWasteChecked() ? otherWasteInput.value.trim().slice(0, OTHER_WASTE_MAX_LENGTH) : "",
       estimated_quantity_description: document.getElementById("estimated_quantity_description").value,
       requested_date: fieldValue("requested_date"),
       time_slot: getTimeSlot(),
@@ -480,7 +503,8 @@ form.addEventListener("submit", async (e) => {
   } catch (err) {
     console.error(err);
     const message = err.code === "permission-denied"
-      ? `${editRequestId ? "บันทึกการแก้ไข" : "ส่งคำขอ"}ไม่สำเร็จ: Firestore ปฏิเสธสิทธิ์ — ตั้งค่า Security Rules ก่อน (ดู README)`
+      // มักเกิดกับหน้าที่เปิดค้างไว้ตั้งแต่ก่อนอัปเดตระบบ (โค้ดเก่าไม่ตรงกับ rules ใหม่) → ให้รีเฟรชหน้า
+      ? `${editRequestId ? "บันทึกการแก้ไข" : "ส่งคำขอ"}ไม่สำเร็จ — หน้านี้อาจเป็นเวอร์ชันเก่า กรุณารีเฟรชหน้า (Ctrl+Shift+R) แล้วลองใหม่`
       : `${editRequestId ? "บันทึกการแก้ไข" : "ส่งคำขอ"}ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง`;
     showToast(message, true);
   } finally {
@@ -502,6 +526,8 @@ function resetForm() {
     item.querySelector("input").checked = false;
   });
   document.getElementById("requested_date").value = "";
+  otherWasteInput.value = "";
+  syncOtherWaste();
   photos = [];
   removedPhotoIds = [];
   renderPhotos();

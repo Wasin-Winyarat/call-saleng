@@ -45,6 +45,19 @@ test.describe('ลูกค้า — แยกข้อมูลระหว่
     expectDenied(await asUser.queryEq(B.idToken, 'pickup_requests', 'user_id', A.uid));
   });
 
+  test('แต้มสะสม: สมัครใหม่ได้แค่ 0 และแก้แต้มตัวเองไม่ได้', async ({ seed }) => {
+    const { A } = seed.users;
+    const fresh = await emu.signUp('0950000001@callsaleng.app', PASSWORD);
+    const profile = { full_name: 'ใหม่ ทดสอบ', phone_number: '0950000001', status: 'active' };
+    expectDenied(await asUser.create(fresh.idToken, `user_accounts/${fresh.uid}`, { ...profile, points: 500 }));
+    expectAllowed(await asUser.create(fresh.idToken, `user_accounts/${fresh.uid}`, { ...profile, points: 0 }));
+    expectDenied(await asUser.update(fresh.idToken, `user_accounts/${fresh.uid}`, { points: 99 }));
+    expectAllowed(await asUser.update(fresh.idToken, `user_accounts/${fresh.uid}`, { full_name: 'แก้ชื่อได้' }));
+    // บัญชีเดิม (ไม่มี points) เพิ่มแต้มให้ตัวเองไม่ได้ แต่แก้โปรไฟล์ได้
+    expectDenied(await asUser.update(A.idToken, `user_accounts/${A.uid}`, { points: 1000 }));
+    expectAllowed(await asUser.update(A.idToken, `user_accounts/${A.uid}`, { full_name: A.name }));
+  });
+
   test('อ่านโปรไฟล์ / ที่อยู่ / admin_accounts ของคนอื่นไม่ได้', async ({ seed }) => {
     const { A, B } = seed.users;
     expectAllowed(await asUser.get(A.idToken, `user_accounts/${A.uid}`));

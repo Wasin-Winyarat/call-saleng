@@ -39,7 +39,7 @@ const BASE_TITLE = document.title;
 function requestToAiContext(data) {
   return JSON.stringify({
     ผู้แจ้ง: data.contact_name,
-    ประเภทขยะ: data.waste_types || [],
+    ประเภทขยะ: wasteTypesText(data),
     พื้นที่: formatArea(data),
     ที่อยู่: data.address_text,
     จุดสังเกต: data.landmark || "",
@@ -176,7 +176,7 @@ summarizeAllBtn.addEventListener("click", async () => {
 function requestToAiContextRaw(data) {
   return {
     ผู้แจ้ง: data.contact_name,
-    ประเภทขยะ: data.waste_types || [],
+    ประเภทขยะ: wasteTypesText(data),
     พื้นที่: formatArea(data),
     ปริมาณโดยประมาณ: data.estimated_quantity_description || "",
     หมายเหตุ: data.notes || "",
@@ -240,7 +240,7 @@ function subscribeRequests() {
     },
     (err) => {
       console.error(err);
-      requestList.innerHTML = `<div class="empty-note">โหลดรายการไม่สำเร็จ (${err.code === "permission-denied" ? "บัญชีนี้ไม่มีสิทธิ์ admin ตาม Security Rules" : "ลองรีเฟรชหน้าใหม่"})</div>`;
+      requestList.innerHTML = `<div class="empty-note">โหลดรายการไม่สำเร็จ (${err.code === "permission-denied" ? "บัญชีนี้ไม่มีสิทธิ์ admin" : "ลองรีเฟรชหน้าใหม่"})</div>`;
     },
   );
 }
@@ -293,7 +293,7 @@ function renderRequestCard(id, data) {
   headerBody.className = "request-card-header-body";
   headerBody.innerHTML = `
     <div class="request-card-title">${requestCodeHtml(id, data)} ${escapeHtml(data.contact_name)} · ${escapeHtml(data.contact_phone)}</div>
-    <div class="request-card-meta">${escapeHtml((data.waste_types || []).join(", "))} · ${escapeHtml(formatArea(data))} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
+    <div class="request-card-meta">${escapeHtml(wasteTypesText(data))} · ${escapeHtml(formatArea(data))} · นัด ${escapeHtml(data.requested_date)} ${escapeHtml(data.time_slot)}</div>
     ${data.status === "cancelled" ? `<div class="cancel-preview">❌ ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
     <div class="status-row">
       <div class="status-pill ${data.status}">${STATUS_LABEL[data.status] || data.status}</div>
@@ -351,7 +351,7 @@ function buildDetail(id, data) {
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
     ${data.notes ? `<div class="detail-row"><b>หมายเหตุ:</b> ${escapeHtml(data.notes)}</div>` : ""}
     ${photosHtml}
-    ${data.status === "completed" ? (receiptsById.has(id) ? receiptHtml(receiptsById.get(id), { escape: escapeHtml }) : '<div class="detail-row text-secondary">ไม่มีใบเสร็จในระบบ (งานปิดก่อนมีระบบใบเสร็จ)</div>') : ""}
+    ${data.status === "completed" ? (receiptsById.has(id) ? receiptHtml(receiptsById.get(id), { escape: escapeHtml }) : '<div class="detail-row text-secondary">ไม่มีใบเสร็จสำหรับงานนี้</div>') : ""}
   `;
   detail.appendChild(buildRequestPhotos(id, data));
 
@@ -559,7 +559,7 @@ function buildDateTimeEditor(id, data) {
       form.classList.remove("open");
     } catch (err) {
       console.error(err);
-      showToast("บันทึกไม่สำเร็จ — เช็ค Security Rules", true);
+      showToast("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", true);
     }
   });
 
@@ -684,7 +684,7 @@ modalConfirmBtn.addEventListener("click", async () => {
     showToast(action === "confirm" ? `Confirm ${requestCode(requestId, data)} สำเร็จ` : `ปฏิเสธ ${requestCode(requestId, data)} แล้ว — ดูได้ในแท็บ "ยกเลิกแล้ว"`);
   } catch (err) {
     console.error(err);
-    showToast("ทำรายการไม่สำเร็จ — เช็ค Security Rules", true);
+    showToast("ทำรายการไม่สำเร็จ — สถานะคำขออาจเปลี่ยนไปแล้ว ลองรีเฟรชหน้าแล้วทำใหม่", true);
   } finally {
     confirmModal.classList.remove("open");
     pendingAction = null;

@@ -166,9 +166,9 @@ h1.h1 { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
 .toast.show { opacity: .95; }
 .toast.error { background: var(--color-danger); }
 
-/* ราคากลางใต้ชื่อประเภทขยะ */
-.checkbox-item .wt-price { display: block; width: 100%; font-size: 11px; font-weight: 400; color: var(--color-text-secondary); }
-.checkbox-item { flex-wrap: wrap; }
+/* ช่องระบุขยะอื่นๆ (แสดงเมื่อติ๊ก "อื่นๆ") */
+.other-waste-field[hidden] { display: none; }
+.other-waste-field { margin-top: -6px; }
 
 /* ---------- เหตุผลที่ยังส่งไม่ได้ (ใต้ปุ่มส่ง) + ปัญหาของที่อยู่ ---------- */
 .submit-hint {

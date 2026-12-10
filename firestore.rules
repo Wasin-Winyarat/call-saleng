@@ -39,8 +39,14 @@ service cloud.firestore {
     }
 
     // เจ้าของบัญชีเท่านั้นที่อ่าน/แก้ไขโปรไฟล์ตัวเองได้ (ไม่มี flow ให้ admin อ่าน/แก้บัญชี user ในโค้ดปัจจุบัน)
+    // points (แต้มสะสม): สมัครใหม่ต้องเริ่มที่ 0 (หรือไม่มี field = บัญชีแบบเดิม) และเจ้าของแก้แต้มตัวเองไม่ได้
+    // ยังไม่มี flow ให้ระบบเพิ่มแต้ม — ถ้าจะเพิ่มต้องทำฝั่ง admin/server ไม่ใช่ให้ client ของลูกค้าเขียนเอง
     match /user_accounts/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        (!('points' in request.resource.data) || request.resource.data.points == 0);
+      allow update: if isOwner(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['points']);
     }
 
     // ที่อยู่ที่บันทึกไว้ — doc id คือ uid ของ user, เจ้าของเท่านั้น

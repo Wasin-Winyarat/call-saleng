@@ -1,5 +1,5 @@
-// แต้มสะสม: mockup สตาติกตามที่ตกลงไว้ (เลขเดียวกับหน้า dashboard) ไม่ได้เชื่อม Firestore
-const MOCKUP_POINTS = 120;
+// แต้มสะสม: อ่านจาก user_accounts.points — บัญชีที่สมัครก่อนมี field นี้แสดง 120 (ค่าเดียวกับ dashboard/app.js)
+const LEGACY_POINTS = 120;
 
 const ADDRESS_SLOTS = ["address_1", "address_2"];
 
@@ -10,8 +10,6 @@ const saveProfileBtn = document.getElementById("saveProfileBtn");
 let currentUserId = null;
 let savedAddresses = { address_1: null, address_2: null };
 let editingSlot = null;
-
-document.getElementById("pointsValue").textContent = MOCKUP_POINTS;
 
 function showToast(message, isError = false) {
   toast.textContent = message;
@@ -41,6 +39,7 @@ auth.onAuthStateChanged(async (user) => {
       document.getElementById("full_name").value = data.full_name || "";
       document.getElementById("phone_number").value = data.phone_number || "";
       document.getElementById("email").value = data.email || "";
+      document.getElementById("pointsValue").textContent = typeof data.points === "number" ? data.points : LEGACY_POINTS;
     }
   } catch (err) {
     console.error("โหลดโปรไฟล์ไม่สำเร็จ", err);
@@ -232,7 +231,7 @@ function buildAddressForm(slot) {
       showToast("บันทึกที่อยู่แล้ว");
     } catch (err) {
       console.error(err);
-      showToast("บันทึกที่อยู่ไม่สำเร็จ: Firestore ปฏิเสธสิทธิ์ — ตั้งค่า Security Rules ก่อน (ดู README)", true);
+      showToast("บันทึกที่อยู่ไม่สำเร็จ — กรุณารีเฟรชหน้าแล้วลองใหม่", true);
       saveBtn.disabled = false;
       saveBtn.textContent = "บันทึกที่อยู่นี้";
     }

@@ -1,5 +1,5 @@
 // ฝั่งลูกค้า: สมัคร / login / auth guard / สร้างคำขอ / ติดตาม / แก้ไข-ลบ / ที่อยู่ในโปรไฟล์
-const { test, expect, loginUser } = require('../lib/fixtures');
+const { test, expect, loginUser, loginAdmin } = require('../lib/fixtures');
 const { createRequest, futureDate, PASSWORD } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
@@ -15,7 +15,22 @@ test.describe('สมัครสมาชิก', () => {
 
     const accounts = await emu.listDocs('user_accounts');
     const created = accounts.find((a) => a.phone_number === '0951112222');
-    expect(created).toMatchObject({ full_name: 'ผู้ใช้ ใหม่', status: 'active' });
+    expect(created).toMatchObject({ full_name: 'ผู้ใช้ ใหม่', status: 'active', points: 0 });
+    // แต้มสะสมของบัญชีใหม่เริ่มที่ 0 ทั้งหน้าหลักและโปรไฟล์
+    await expect(page.locator('#pointsValue')).toHaveText('0');
+    await page.goto('/profile/index.html');
+    await expect(page.locator('#pointsValue')).toHaveText('0');
+  });
+
+  test('บัญชีที่สมัครก่อนมีแต้มในระบบ (ไม่มี field points) → ยังแสดง 120 แต้มเหมือนเดิม', async ({ page, seed }) => {
+    await loginUser(page, seed.users.A);
+    await expect(page.locator('#pointsValue')).toHaveText('120');
+    await page.goto('/profile/index.html');
+    await expect(page.locator('#pointsValue')).toHaveText('120');
+    // แก้โปรไฟล์แล้วแต้มไม่หาย/ไม่ถูกตั้งใหม่
+    await page.locator('#saveProfileBtn').click();
+    await expect(page.locator('#toast')).toContainText('บันทึกข้อมูลสำเร็จ');
+    expect((await emu.getDoc(`user_accounts/${seed.users.A.uid}`)).points).toBeUndefined();
   });
 
   test('รหัสผ่านไม่ตรงกัน → ขึ้น error และไม่สมัคร', async ({ page, seed }) => {
@@ -155,6 +170,55 @@ test.describe('สร้างคำขอเรียกรถ', () => {
     await expect(page.locator('#requestList .request-card')).toHaveCount(2);
     await expect(card).toContainText('รอตรวจสอบ');
     await expect(card.locator('.req-code')).toHaveText(code1);
+  });
+
+  test('ประเภทขยะ "อื่นๆ": ติ๊กแล้วต้องพิมพ์ว่าคืออะไร → บันทึกและแสดงทุกฝั่ง', async ({ page, newPage, seed }) => {
+    const a = seed.users.A;
+    await loginUser(page, a);
+    await page.goto('/pickup-request/index.html');
+    const otherField = page.locator('#field-other_waste');
+    await expect(otherField).toBeHidden();
+    await page.locator('#requested_date').fill(futureDate(3));
+    await page.locator('#timeSlotRow .radio-item:has(input[value="08:00-13:00"])').click();
+
+    await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'อื่นๆ' }).click();
+    await expect(otherField).toBeVisible();
+    await expect(page.locator('#other_waste_description')).toBeFocused();
+    await expect(page.locator('#submitBtn')).toBeDisabled();
+    await expect(page.locator('#submitHint')).toContainText('ระบุว่าขยะอื่นๆ คืออะไร');
+    await page.locator('#other_waste_description').fill('   ');
+    await expect(page.locator('#submitBtn')).toBeDisabled();
+    await page.locator('#other_waste_description').fill('ยางรถยนต์');
+    await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'กระดาษ' }).click();
+    await expect(page.locator('#submitBtn')).toBeEnabled();
+    await page.locator('#submitBtn').click();
+    await expect(page.locator('#submitResult')).toBeVisible();
+    // หลังส่ง ฟอร์มล้างและซ่อนช่องพิมพ์
+    await expect(otherField).toBeHidden();
+    await expect(page.locator('#other_waste_description')).toHaveValue('');
+
+    const [req] = await emu.listDocs('pickup_requests');
+    expect(req).toMatchObject({ waste_types: ['กระดาษ', 'อื่นๆ'], other_waste_description: 'ยางรถยนต์' });
+
+    await page.goto('/tracking/index.html');
+    await expect(page.locator('#requestList .request-card')).toContainText('กระดาษ, อื่นๆ (ยางรถยนต์)');
+    await page.goto(`/request-detail/index.html?id=${req.id}`);
+    await expect(page.locator('#detail')).toContainText('อื่นๆ (ยางรถยนต์)');
+
+    // แก้ไข: ช่องพิมพ์ขึ้นพร้อมข้อความเดิม / เอาติ๊กออกแล้วข้อความถูกล้าง
+    await page.goto(`/pickup-request/index.html?edit=${req.id}`);
+    await expect(page.locator('#other_waste_description')).toHaveValue('ยางรถยนต์');
+    await page.locator('#wasteTypeGrid .checkbox-item', { hasText: 'อื่นๆ' }).click();
+    await expect(otherField).toBeHidden();
+    await page.locator('#submitBtn').click();
+    await page.waitForURL(/request-detail/);
+    expect(await emu.getDoc(`pickup_requests/${req.id}`)).toMatchObject({ waste_types: ['กระดาษ'], other_waste_description: '' });
+
+    // Admin เห็นรายละเอียดของ "อื่นๆ" บนการ์ด
+    const other = await createRequest(seed.users.B, { waste_types: ['อื่นๆ'], other_waste_description: 'สายไฟ' });
+    const adminPage = await newPage();
+    await loginAdmin(adminPage, seed.admin);
+    await expect(adminPage.locator(`#requestList .request-card[data-id="${other}"]`)).toContainText('อื่นๆ (สายไฟ)');
   });
 
   test('เบอร์ติดต่อผิดรูปแบบ → ส่งไม่ได้', async ({ page, seed }) => {

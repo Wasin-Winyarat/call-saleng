@@ -120,7 +120,7 @@ function render() {
       <div class="detail-card-head">
         <div>
           <div>${requestCodeHtml(requestId, data)}</div>
-          <div class="detail-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
+          <div class="detail-card-title">${escapeHtml(wasteTypesText(data) || "-")}</div>
         </div>
         ${statusPillHtml(data.status)}
       </div>
@@ -148,13 +148,13 @@ function render() {
     </a>
 
     ${data.status === "completed" && receipt ? receiptHtml(receipt, { escape: escapeHtml }) : ""}
-    ${data.status === "completed" && receipt === null ? '<div class="detail-hint">งานนี้ปิดก่อนมีระบบใบเสร็จ จึงไม่มีใบเสร็จในระบบ</div>' : ""}
+    ${data.status === "completed" && receipt === null ? '<div class="detail-hint">ไม่มีใบเสร็จสำหรับงานนี้</div>' : ""}
 
     <div class="detail-card">
       <dl class="info-list">
         ${infoRow("รหัสคำขอ", requestCode(requestId, data))}
         ${infoRow("วันที่นัดรับ", `${data.requested_date || "-"} · ${data.time_slot || "-"}`)}
-        ${infoRow("ประเภทขยะ", (data.waste_types || []).join(", "))}
+        ${infoRow("ประเภทขยะ", wasteTypesText(data))}
         ${infoRow("ปริมาณ", data.estimated_quantity_description)}
         ${infoRow("พื้นที่", formatArea(data))}
         ${infoRow("ที่อยู่", address)}

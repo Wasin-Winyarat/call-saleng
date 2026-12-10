@@ -1,5 +1,6 @@
-// แต้มสะสม: mockup สตาติกตามที่ตกลงไว้ ไม่ได้คำนวณจากการใช้งานจริง/ไม่เชื่อม Firestore
-const MOCKUP_POINTS = 120;
+// แต้มสะสม: อ่านจาก user_accounts.points (บัญชีที่สมัครใหม่เริ่มที่ 0)
+// บัญชีที่สมัครก่อนมี field นี้ แสดงค่าเดิมของ mockup (120) ไว้ตามที่ตกลงกัน — ค่าเดียวกับ profile/app.js
+const LEGACY_POINTS = 120;
 
 const greetingName = document.getElementById("greetingName");
 const pointsValue = document.getElementById("pointsValue");
@@ -8,8 +9,6 @@ const activeRequest = document.getElementById("activeRequest");
 const bannerCarousel = document.getElementById("bannerCarousel");
 const bannerTrack = document.getElementById("bannerTrack");
 const bannerDots = document.getElementById("bannerDots");
-
-pointsValue.textContent = MOCKUP_POINTS;
 
 auth.onAuthStateChanged(async (user) => {
   if (!user) {
@@ -20,7 +19,9 @@ auth.onAuthStateChanged(async (user) => {
   try {
     const profileSnap = await db.collection("user_accounts").doc(user.uid).get();
     if (profileSnap.exists) {
-      greetingName.textContent = `คุณ${profileSnap.data().full_name}`;
+      const profile = profileSnap.data();
+      greetingName.textContent = `คุณ${profile.full_name}`;
+      pointsValue.textContent = typeof profile.points === "number" ? profile.points : LEGACY_POINTS;
     }
   } catch (err) {
     console.error("โหลดโปรไฟล์ไม่สำเร็จ", err);
@@ -137,7 +138,7 @@ function renderActiveRequest(data, othersCount) {
       <div class="active-card-top">
         <div class="active-card-icon" aria-hidden="true">♻️</div>
         <div class="active-card-body">
-          <div class="active-card-title">${requestCodeHtml(data.id, data)} ${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
+          <div class="active-card-title">${requestCodeHtml(data.id, data)} ${escapeHtml(wasteTypesText(data) || "-")}</div>
           <div class="active-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
           <div class="active-card-meta">📍 ${escapeHtml(formatArea(data))}</div>
         </div>

@@ -52,7 +52,7 @@ auth.onAuthStateChanged(async (user) => {
       showNotFound("งานนี้ไม่ได้อยู่กับคุณแล้ว");
       return;
     }
-    requestSummary.textContent = `${requestCode(requestId, data)} · ${(data.waste_types || []).join(", ") || "งาน"} · ${data.sub_district || ""} · ${slotText(data)}`;
+    requestSummary.textContent = `${requestCode(requestId, data)} · ${wasteTypesText(data) || "งาน"} · ${data.sub_district || ""} · ${slotText(data)}`;
   } catch (err) {
     console.error(err);
     showNotFound("งานนี้ไม่ได้อยู่กับคุณแล้ว");

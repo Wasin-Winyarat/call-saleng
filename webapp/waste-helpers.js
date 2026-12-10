@@ -8,6 +8,18 @@
 // ใช้เมื่อยังไม่มีข้อมูลใน Firestore (เช่นระบบใหม่ที่ Admin ยังไม่ได้ตั้งค่า) — ชุดเดียวกับที่ใช้มาตั้งแต่แรก
 const DEFAULT_WASTE_TYPES = ["กระดาษ", "พลาสติก", "เหล็ก", "อลูมิเนียม", "ขวดแก้ว"];
 
+// ตัวเลือก "อื่นๆ" ในฟอร์มคำขอ — ไม่อยู่ใน collection waste_types (ไม่มีราคากลาง) ลูกค้าพิมพ์รายละเอียดเอง
+// คำขอเก็บชื่อ "อื่นๆ" ใน waste_types (นับในรายงานเป็นหมวดเดียว) + ข้อความใน other_waste_description
+const OTHER_WASTE_TYPE = "อื่นๆ";
+const OTHER_WASTE_MAX_LENGTH = 60;
+
+// ประเภทขยะของคำขอเป็นข้อความเดียว — "อื่นๆ" แสดงพร้อมรายละเอียด เช่น "กระดาษ, อื่นๆ (ยางรถยนต์)"
+function wasteTypesText(data, separator = ", ") {
+  return ((data && data.waste_types) || [])
+    .map((name) => (name === OTHER_WASTE_TYPE && data.other_waste_description ? `${name} (${data.other_waste_description})` : name))
+    .join(separator);
+}
+
 // ค่าธรรมเนียมเรียกใช้งานตามน้ำหนักรวมในใบเสร็จ — หักจากค่าขยะที่ขายได้ ลูกค้าไม่ต้องจ่ายล่วงหน้า
 // < 10 กก. = 20 บาท · 10–30 กก. = 10 บาท · > 30 กก. = 5 บาท
 const FEE_TIERS = [

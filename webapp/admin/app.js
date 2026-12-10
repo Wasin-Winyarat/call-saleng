@@ -20,11 +20,11 @@ function hideError() {
 }
 
 const AUTH_ERROR_MESSAGE = {
-  "auth/invalid-credential": "login identifier หรือรหัสผ่านไม่ถูกต้อง",
-  "auth/wrong-password": "login identifier หรือรหัสผ่านไม่ถูกต้อง",
+  "auth/invalid-credential": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
+  "auth/wrong-password": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
   "auth/user-not-found": "ไม่พบบัญชี admin นี้ในระบบ",
-  "auth/configuration-not-found": "ยังไม่ได้เปิดใช้งาน Firebase Authentication (Email/Password) ใน Firebase Console — ดู README",
-  "auth/operation-not-allowed": "ยังไม่ได้เปิด Email/Password provider ใน Firebase Console → Authentication → Sign-in method",
+  "auth/configuration-not-found": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+  "auth/operation-not-allowed": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
 };
 
 form.addEventListener("submit", async (e) => {

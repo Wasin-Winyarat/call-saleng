@@ -72,7 +72,7 @@ auth.onAuthStateChanged(async (user) => {
     console.error(err);
     loadState.hidden = false;
     loadState.textContent = err.code === "permission-denied"
-      ? "โหลดข้อมูลไม่สำเร็จ: บัญชีนี้ไม่มีสิทธิ์ admin ตาม Security Rules"
+      ? "โหลดข้อมูลไม่สำเร็จ: บัญชีนี้ไม่มีสิทธิ์ admin"
       : "โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้าใหม่";
   }
 });
@@ -448,7 +448,7 @@ const SEARCH_COLUMNS = [
   { key: "created_at", label: "ส่งเมื่อ", value: (r) => toDate(r.created_at)?.getTime() || 0, html: (r) => formatThaiDateTime(toDate(r.created_at)) },
   { key: "contact_name", label: "ลูกค้า", value: (r) => r.contact_name || "", html: (r) => `${escapeHtml(r.contact_name || "-")}<div class="cell-sub">${escapeHtml(r.contact_phone || "")}</div>` },
   { key: "area", label: "พื้นที่", value: (r) => formatArea(r), html: (r) => `${escapeHtml(formatArea(r))}<div class="cell-sub">${escapeHtml(r.address_text || "")}</div>` },
-  { key: "waste", label: "ประเภทขยะ", value: (r) => (r.waste_types || []).join(", "), html: (r) => escapeHtml((r.waste_types || []).join(", ")) },
+  { key: "waste", label: "ประเภทขยะ", value: (r) => wasteTypesText(r), html: (r) => escapeHtml(wasteTypesText(r)) },
   { key: "requested_date", label: "วันนัด", value: (r) => r.requested_date || "", html: (r) => `${escapeHtml(r.requested_date || "-")}<div class="cell-sub">${escapeHtml(SLOT_NAMES[r.time_slot] ? SLOT_NAMES[r.time_slot].split(" ")[0] : r.time_slot || "")}</div>` },
   { key: "saleng", label: "ซาเล้ง", value: (r) => r.assigned_saleng_name || "", html: (r) => r.assigned_saleng_name ? `${escapeHtml(r.assigned_saleng_name)}<div class="cell-sub">${escapeHtml(r.assigned_saleng_plate || "")}</div>` : "-" },
   { key: "status", label: "สถานะ", value: (r) => REPORT_STATUS_ORDER.indexOf(r.status), html: (r) => statusPill(r.status) },
@@ -504,7 +504,7 @@ document.getElementById("searchCsvBtn").addEventListener("click", () => {
     ["รหัสคำขอ", "ส่งเมื่อ", "ลูกค้า", "เบอร์โทร", "ตำบล", "หมู่", "ที่อยู่", "จุดสังเกต", "ประเภทขยะ", "ปริมาณ", "วันนัด", "รอบเวลา", "ซาเล้ง", "ทะเบียน", "ช่องทางจับคู่", "สถานะ", "เหตุผลยกเลิก", "หมายเหตุ", "doc id"],
     results.map((r) => [
       requestCode(r.id, r), toDate(r.created_at) ? formatThaiDateTime(toDate(r.created_at)) : "", r.contact_name, r.contact_phone,
-      r.sub_district, r.village_no, r.address_text, r.landmark, (r.waste_types || []).join(" / "),
+      r.sub_district, r.village_no, r.address_text, r.landmark, wasteTypesText(r, " / "),
       r.estimated_quantity_description, r.requested_date, r.time_slot, r.assigned_saleng_name, r.assigned_saleng_plate,
       r.match_channel, REPORT_STATUS_LABEL[r.status] || r.status, r.cancel_reason, r.notes, r.id,
     ]),

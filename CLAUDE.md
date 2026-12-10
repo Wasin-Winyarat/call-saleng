@@ -42,7 +42,7 @@ webapp/
   firebase-config.js     Firebase compat SDK init (ใช้ร่วมทุกหน้า)
   auth-helpers.js         normalizePhone / phoneToEmail / adminIdToEmail
   area-helpers.js         พื้นที่ให้บริการ (เขตเทศบาลนครเชียงราย 4 ตำบล + หมู่ที่เลือกได้ต่อตำบล) / formatArea() — แหล่งเดียวของรายชื่อตำบล อย่า hardcode ซ้ำ
-  waste-helpers.js        ประเภทขยะ/ราคากลาง (loadWasteTypes, DEFAULT_WASTE_TYPES fallback), ค่าเรียกเก็บขยะแบบขั้นตามน้ำหนัก (FEE_TIERS, receiptTotals) และ receiptHtml() — คู่กับ receipt.css
+  waste-helpers.js        ประเภทขยะ/ราคากลาง (loadWasteTypes, DEFAULT_WASTE_TYPES fallback), ค่าเรียกเก็บขยะแบบขั้นตามน้ำหนัก (FEE_TIERS, receiptTotals) และ receiptHtml() — คู่กับ receipt.css — ตัวเลือก "อื่นๆ" (OTHER_WASTE_TYPE) ไม่อยู่ใน collection: คำขอเก็บ "อื่นๆ" ใน waste_types + ข้อความใน other_waste_description แสดงผลผ่าน wasteTypesText(data) ทุกหน้า อย่า join waste_types เอง
   image-helpers.js        compressImage() ย่อรูปเป็น JPEG base64 ≤ 700k ตัวอักษร (รูปขยะ + banner) + SAFE_IMAGE_DATA
   request-helpers.js      STATUS_LABEL / progressStepsHtml / detailUrl / chatUrl / deleteRequestWithPhotos (+ request-progress.css)
   request-code.js         รหัสคำขอ request_code รูปแบบ [ตัวย่อชื่อ 2 ตัว][ddmmyy เวลาไทย][ลำดับของวันทั้งระบบ] เช่น SJ09122601 — createPickupRequest() ออกรหัสใน transaction เดียวกับตัวนับ request_counters; requestCode(id, data) ใช้แสดงทุกฝั่ง (คำขอเก่าไม่มี field → #XXXXXX จาก doc id) — ต้องสร้างคำขอผ่าน createPickupRequest เท่านั้น ไม่งั้น rules ปฏิเสธ
@@ -75,7 +75,7 @@ webapp/
 
 | Collection ที่ implement แล้ว (ใช้จริงใน `webapp/`) | ตารางเทียบเท่าใน database-schema.md |
 |---|---|
-| `user_accounts` | `user_account` |
+| `user_accounts` | `user_account` (มี `points` แต้มสะสม: สมัครใหม่ = 0, rules ห้ามเจ้าของแก้เอง; บัญชีเก่าที่ไม่มี field นี้ หน้าเว็บแสดง 120 ตาม mockup เดิม — `LEGACY_POINTS` ใน dashboard/ และ profile/) |
 | `user_addresses` | `user_address` |
 | `admin_accounts` | `admin_account` |
 | `pickup_requests` | `pickup_request` |

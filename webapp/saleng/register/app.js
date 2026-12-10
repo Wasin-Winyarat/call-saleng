@@ -61,7 +61,7 @@ function selectedAreas() {
 const AUTH_ERROR_MESSAGE = {
   "auth/email-already-in-use": "เบอร์นี้สมัครเป็นซาเล้งไว้แล้ว — เข้าสู่ระบบแทน",
   "auth/weak-password": "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร",
-  "auth/operation-not-allowed": "ยังไม่ได้เปิด Email/Password provider ใน Firebase Console",
+  "auth/operation-not-allowed": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
 };
 
 form.addEventListener("submit", async (e) => {

@@ -67,7 +67,7 @@ function subscribeTypes() {
     renderTypes();
   }, (err) => {
     console.error(err);
-    typeList.innerHTML = `<div class="empty-note">โหลดไม่สำเร็จ (${err.code === "permission-denied" ? "ไม่มีสิทธิ์ตาม Security Rules" : "ลองรีเฟรชหน้าใหม่"})</div>`;
+    typeList.innerHTML = `<div class="empty-note">โหลดไม่สำเร็จ (${err.code === "permission-denied" ? "บัญชีนี้ไม่มีสิทธิ์ admin" : "ลองรีเฟรชหน้าใหม่"})</div>`;
   });
 }
 

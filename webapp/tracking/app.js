@@ -68,7 +68,7 @@ function subscribeMyRequests() {
       },
       (err) => {
         console.error(err);
-        requestList.innerHTML = `<div class="empty-note">โหลดรายการไม่สำเร็จ (${err.code === "permission-denied" ? "ตั้งค่า Firestore Security Rules ก่อน" : "ลองรีเฟรชหน้าใหม่"})</div>`;
+        requestList.innerHTML = `<div class="empty-note">โหลดรายการไม่สำเร็จ — ลองรีเฟรชหน้าใหม่</div>`;
       },
     );
 }
@@ -86,7 +86,7 @@ trackSearch.addEventListener("input", renderList);
 function matchesTrackSearch(r, query) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return matchesRequestCode(r.id, q, r.data) || (r.data.waste_types || []).join(" ").toLowerCase().includes(q);
+  return matchesRequestCode(r.id, q, r.data) || wasteTypesText(r.data, " ").toLowerCase().includes(q);
 }
 
 function renderList() {
@@ -127,7 +127,7 @@ function renderRequestCard(id, data) {
       <div class="request-card-thumb">♻️</div>
       <div class="request-card-body">
         <div class="request-card-code">${requestCodeHtml(id, data)}</div>
-        <div class="request-card-title">${escapeHtml((data.waste_types || []).join(", ") || "-")}</div>
+        <div class="request-card-title">${escapeHtml(wasteTypesText(data) || "-")}</div>
         <div class="request-card-meta">📍 ${escapeHtml(formatArea(data))} — ${escapeHtml(data.address_text || "-")}</div>
         <div class="request-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
         <div class="status-row">

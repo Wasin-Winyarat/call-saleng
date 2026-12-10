@@ -32,8 +32,8 @@ const AUTH_ERROR_MESSAGE = {
   "auth/wrong-password": "เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง",
   "auth/user-not-found": "ไม่พบบัญชีนี้ในระบบ กรุณาสมัครสมาชิกก่อน",
   "auth/too-many-requests": "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณาลองใหม่อีกครั้งในอีกสักครู่",
-  "auth/configuration-not-found": "ยังไม่ได้เปิดใช้งาน Firebase Authentication (Email/Password) ใน Firebase Console — ดู README",
-  "auth/operation-not-allowed": "ยังไม่ได้เปิด Email/Password provider ใน Firebase Console → Authentication → Sign-in method",
+  "auth/configuration-not-found": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+  "auth/operation-not-allowed": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
 };
 
 form.addEventListener("submit", async (e) => {

@@ -30,8 +30,8 @@ function showToast(message, isError = false) {
 const AUTH_ERROR_MESSAGE = {
   "auth/email-already-in-use": "เบอร์โทรนี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบแทน",
   "auth/weak-password": "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร",
-  "auth/configuration-not-found": "ยังไม่ได้เปิดใช้งาน Firebase Authentication (Email/Password) ใน Firebase Console — ดู README",
-  "auth/operation-not-allowed": "ยังไม่ได้เปิด Email/Password provider ใน Firebase Console → Authentication → Sign-in method",
+  "auth/configuration-not-found": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+  "auth/operation-not-allowed": "ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
 };
 
 form.addEventListener("submit", async (e) => {
@@ -62,6 +62,7 @@ form.addEventListener("submit", async (e) => {
       full_name: fullName,
       phone_number: normalizePhone(phone),
       status: "active",
+      points: 0, // แต้มสะสมเริ่มที่ 0 — rules ให้สร้างได้แค่ 0 และแก้เองไม่ได้
       created_at: firebase.firestore.FieldValue.serverTimestamp(),
     });
 

@@ -66,9 +66,10 @@ test('ลูกค้า: หน้าราคาและฟอร์มเร
 
   await loginUser(page, seed.users.A);
   await page.goto('/pickup-request/index.html');
+  // ประเภทที่เปิดใช้งาน 2 อย่าง + "อื่นๆ" — ในกล่องไม่แสดงราคา (ดูได้ที่หน้าราคา)
   const grid = page.locator('#wasteTypeGrid .checkbox-item');
-  await expect(grid).toHaveCount(2);
-  await expect(grid.first()).toContainText('3 บาท/กก.');
+  await expect(grid).toHaveText([/กระดาษ/, /พลาสติก/, /อื่นๆ/]);
+  await expect(page.locator('#wasteTypeGrid')).not.toContainText('บาท/กก.');
   await expect(page.locator('#feeBox')).toContainText('ไม่ต้องจ่ายล่วงหน้า');
 });
 
@@ -83,7 +84,7 @@ test('ลูกค้า: แก้ไขคำขอเดิมที่เล
 test('ยังไม่มีประเภทใน Firestore → ฟอร์มเรียกรถใช้ชุดเริ่มต้น 5 ประเภท', async ({ page, seed }) => {
   await loginUser(page, seed.users.A);
   await page.goto('/pickup-request/index.html');
-  await expect(page.locator('#wasteTypeGrid .checkbox-item')).toHaveCount(5);
+  await expect(page.locator('#wasteTypeGrid .checkbox-item')).toHaveCount(6); // 5 + อื่นๆ
 });
 
 test('Admin เห็นใบเสร็จในรายละเอียดคำขอที่เสร็จสิ้น / งานเก่าที่ไม่มีใบเสร็จแสดงข้อความแทน', async ({ page, seed }) => {
@@ -103,7 +104,7 @@ test('Admin เห็นใบเสร็จในรายละเอีย�
   await expect(card.locator('.receipt-net')).toContainText('135 บาท');
 
   const oldCard = await openAdminCard(page, { status: 'completed', text: seed.users.B.name });
-  await expect(oldCard).toContainText('ไม่มีใบเสร็จในระบบ');
+  await expect(oldCard).toContainText('ไม่มีใบเสร็จสำหรับงานนี้');
 });
 
 test('ซาเล้ง: ฟอร์มใบเสร็จเพิ่มได้ไม่เกิน 6 รายการ (ตรงกับ Security Rules)', async ({ page, seed }) => {

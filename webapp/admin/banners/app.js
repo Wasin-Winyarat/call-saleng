@@ -71,7 +71,7 @@ function subscribeBanners() {
       renderBannerList();
     }, (err) => {
       console.error(err);
-      bannerList.innerHTML = `<div class="empty-note">โหลด banner ไม่สำเร็จ (${err.code === "permission-denied" ? "บัญชีนี้ไม่มีสิทธิ์ admin ตาม Security Rules" : "ลองรีเฟรชหน้าใหม่"})</div>`;
+      bannerList.innerHTML = `<div class="empty-note">โหลด banner ไม่สำเร็จ (${err.code === "permission-denied" ? "บัญชีนี้ไม่มีสิทธิ์ admin" : "ลองรีเฟรชหน้าใหม่"})</div>`;
     });
 }
 
@@ -269,7 +269,7 @@ bannerForm.addEventListener("submit", async (e) => {
     resetForm();
   } catch (err) {
     console.error(err);
-    showToast(err.code === "permission-denied" ? "บันทึกไม่สำเร็จ: Firestore ปฏิเสธสิทธิ์" : "บันทึกไม่สำเร็จ กรุณาลองใหม่", true);
+    showToast(err.code === "permission-denied" ? "บันทึกไม่สำเร็จ: บัญชีนี้ไม่มีสิทธิ์แก้ไข" : "บันทึกไม่สำเร็จ กรุณาลองใหม่", true);
     validate();
   }
 });
