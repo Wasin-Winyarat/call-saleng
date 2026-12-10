@@ -45,6 +45,20 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#filterRow .chip[data-status="open_for_saleng"]')).toBeHidden();
   });
 
+  test('แท็บตาม flow ใหม่: งานเก่าที่ค้าง "เปิดให้สาเล้งรับงาน" รวมอยู่ในแท็บรอมอบหมายซาเล้ง และมอบหมายได้', async ({ page, seed }) => {
+    await createRequest(seed.users.A);
+    await createRequest(seed.users.B, { status: 'open_for_saleng' });
+    await loginAdmin(page, seed.admin);
+    const tab = page.locator('#filterRow .chip[data-status="pending_admin_review"]');
+    await expect(tab).toContainText('รอมอบหมายซาเล้ง');
+    await expect(page.locator('.chip-count[data-count="pending_admin_review"]')).toHaveText('2');
+    await expect(page.locator('#filterRow .chip[data-status="open_for_saleng"]')).toBeHidden();
+    await expect(page.locator('#filterRow .chip[data-status="pending_match_confirm"]')).toContainText('รอ Confirm');
+    const old = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.B.name });
+    await expect(old.locator('.status-pill')).toHaveText('รอมอบหมายซาเล้ง');
+    await expect(old.locator('.match-assign-btn')).toBeVisible();
+  });
+
   test('(self-pick เปิด) เปิดให้ซาเล้งรับเอง → สถานะเปลี่ยนเป็นเปิดให้ซาเล้งรับงาน', async ({ page, seed }) => {
     await enableSelfPick(page);
     const id = await createRequest(seed.users.A);
@@ -133,9 +147,9 @@ test.describe('ตรวจคำขอ', () => {
   });
 
   test('แก้ไขวัน-เวลานัดรับ โดยสถานะไม่เปลี่ยน', async ({ page, seed }) => {
-    const id = await createRequest(seed.users.A, { status: 'open_for_saleng', time_slot: '08:00-13:00' });
+    const id = await createRequest(seed.users.A, { status: 'pending_admin_review', time_slot: '08:00-13:00' });
     await loginAdmin(page, seed.admin);
-    const card = await openAdminCard(page, { status: 'open_for_saleng', text: seed.users.A.name });
+    const card = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
     await card.locator('.datetime-toggle').click();
     await card.locator('.dt-date').fill(futureDate(9));
     await card.locator('.dt-slot[value="13:00-18:00"]').check();
@@ -143,7 +157,7 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#toast')).toContainText('บันทึกวัน-เวลาใหม่แล้ว');
 
     const doc = await emu.getDoc(`pickup_requests/${id}`);
-    expect(doc).toMatchObject({ requested_date: futureDate(9), time_slot: '13:00-18:00', status: 'open_for_saleng' });
+    expect(doc).toMatchObject({ requested_date: futureDate(9), time_slot: '13:00-18:00', status: 'pending_admin_review' });
   });
 
   test('คำขอที่จบแล้วไม่มีปุ่ม Confirm/Reject และแก้วันเวลาไม่ได้', async ({ page, seed }) => {

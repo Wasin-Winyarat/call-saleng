@@ -2,18 +2,20 @@
 
 > เอกสารนี้อธิบาย non-functional requirement ในระดับแนวคิด (conceptual) เท่านั้น **ไม่ผูกมัดกับ technology stack ใดๆ** (เช่น ไม่ระบุ cloud provider, database engine, หรือ SLA เชิงสัญญาจริง) การเลือกเทคโนโลยีจริงจะอยู่ในเอกสารแยกต่างหากภายใต้โฟลเดอร์เดียวกันนี้เมื่อถึงขั้นตอนออกแบบเชิงเทคนิค ตัวเลข/เป้าหมายเชิงปริมาณในเอกสารนี้ถูกกำหนดโดยยึดสมมติฐานว่าโปรเจกต์นี้เป็น**งานต้นแบบ/งานศึกษาระดับ pilot** ตามที่ user ยืนยันเมื่อ 2026-08-26 (ดูรายละเอียดใน "สมมติฐานและข้อจำกัด") หากโปรเจกต์เปลี่ยนทิศทางไปสู่การเปิดใช้งานจริงกับผู้ใช้ทั่วไป ต้องทวนสอบตัวเลขเหล่านี้ใหม่ทั้งหมด
 
+> **ปรับปรุง 2026-12-10:** วิธีจับคู่เปลี่ยนเป็น **Admin-assign เป็นหลัก** ตาม [[../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] — Admin assign สาเล้งทันทีหลัง User ส่งคำขอ (ในตำบลก่อน แล้วจึงนอกตำบล), สาเล้งไม่ต้องตอบรับ, Admin กด "Confirm รายการนี้" และการยกเลิกการจับคู่คืนคำขอเป็น "รอ Admin ยืนยัน" ส่วน **self-pick พักไว้** ด้วยการตั้งค่าระบบ (ไม่ลบ) — ปรับเนื้อหาที่อ้างถึง self-pick ใน ภาพรวม, ตารางสรุป และ NFR #1, #7 ให้สอดคล้อง โดยคงข้อกำหนดเดิมของ self-pick ไว้เป็น "พักไว้" สำหรับวันที่เปิดใช้อีกครั้ง ตัวเลข NFR อื่นไม่เปลี่ยน
+
 ## ภาพรวม
 
 เอกสารนี้สกัด non-functional requirement (NFR) จากการอ่าน [[../../01-requirements/01-spec/20260819-001-saleng-pickup-request|Call-Saleng: ระบบเรียกรถซาเล้งมารับซื้อขยะ Recycle ที่บ้าน]], [[../../01-requirements/feature-list|feature-list]], [[high-level-architecture|High-Level Architecture (Conceptual)]], [[database-schema|Database Schema (Conceptual)]], [[api-spec|API Spec (Conceptual Data Contract)]], [[detailed-design/index|Detailed Design]] ทั้ง 5 journey และ [[../../03-testing/01-test-plan/index|test plan]] ฝั่ง User ร่วมกัน โดยแบ่งเป็น 2 กลุ่ม:
 
-1. **NFR ที่ผูกกับ business rule ที่ระบุไว้แน่นอนแล้วในเอกสารอื่น** (เช่น atomic self-pick, การเผยข้อมูลติดต่อเฉพาะคู่ที่จับคู่แล้ว) — เอกสารนี้เพียงยกระดับให้เป็นข้อกำหนดที่วัดผลได้ ไม่ใช่การตัดสินใจใหม่
+1. **NFR ที่ผูกกับ business rule ที่ระบุไว้แน่นอนแล้วในเอกสารอื่น** (เช่น การผูกคำขอกับสาเล้งแบบ atomic — ทั้งการ assign ของ Admin และ self-pick ที่พักไว้, การเผยข้อมูลติดต่อเฉพาะคู่ที่จับคู่แล้ว) — เอกสารนี้เพียงยกระดับให้เป็นข้อกำหนดที่วัดผลได้ ไม่ใช่การตัดสินใจใหม่
 2. **NFR ที่ต้องใช้ดุลยพินิจทางธุรกิจ** (เช่น scale, uptime, ความถี่ polling, ระดับ compliance) ซึ่งไม่มีตัวเลขระบุไว้ในเอกสารใดมาก่อน — ส่วนนี้ยืนยันกับ user แล้วผ่าน AskUserQuestion เมื่อ 2026-08-26 ก่อนเขียนเป็นตัวเลขในเอกสารนี้
 
 ## สรุป NFR ทั้งหมด (ตารางสรุป)
 
 | # | หมวด | ข้อกำหนดหลัก | ความสำคัญ |
 |---|---|---|---|
-| 1 | Concurrency / Data Consistency | self-pick ต้อง atomic ระดับข้อมูล ป้องกันรับงานซ้ำ | สูง |
+| 1 | Concurrency / Data Consistency | การผูก/ยกเลิกผูกคำขอกับสาเล้ง (Admin assign, สาเล้งยกเลิก) ต้อง atomic ระดับข้อมูล — 1 คำขอผูกสาเล้งได้ 1 คน (self-pick พักไว้ 2026-12-10) | สูง |
 | 2 | Access Control / Privacy | เบอร์โทร/ที่อยู่ เผยได้เฉพาะคู่ที่จับคู่แล้ว บังคับที่ชั้น API ไม่ใช่แค่ UI | สูง |
 | 3 | Financial Data Integrity | fee ledger/wallet balance ต้องสอดคล้อง ตรวจสอบย้อนหลังได้ | สูง |
 | 4 | Authentication Security | กรอก OTP ผิดได้ไม่เกิน 3 ครั้งก่อน lockout ชั่วคราว | สูง |
@@ -36,8 +38,8 @@
 
 | หัวข้อ | รายละเอียด |
 |---|---|
-| ข้อกำหนด | การ "self-pick" งานของสาเล้งต้องเป็น atomic operation ระดับข้อมูล (เช่น unique constraint หรือ conditional update) ไม่ใช่ตรวจสอบแล้วค่อยเขียนแยกเป็น 2 ขั้นตอนที่ระดับ application |
-| เหตุผล | [[high-level-architecture#ประเด็นข้ามระบบ (Cross-cutting Concerns)|high-level-architecture]] และ [[database-schema#request_match|database-schema]] ระบุตรงๆ ว่า "คำขอ 1 รายการผูกสาเล้งได้ 1 คน ต้องหายจากรายการทันทีที่มีคนรับ" — เป็น correctness requirement ที่ต้องป้องกัน race condition เมื่อหลายสาเล้งกดรับงานเดียวกันพร้อมกัน |
+| ข้อกำหนด | **(ปรับปรุง 2026-12-10)** การเปลี่ยนสถานะการจับคู่ของคำขอ — Admin assign สาเล้ง (จาก "รอ Admin ยืนยัน"), Admin ยกเลิกการจับคู่, สาเล้งยกเลิก/ปฏิเสธ (คืนเป็น "รอ Admin ยืนยัน") และ Admin กด "Confirm รายการนี้" — ต้องเป็น atomic operation ระดับข้อมูล (เช่น conditional update ที่เช็กสถานะปัจจุบันก่อนเขียน) ไม่ใช่ตรวจสอบแล้วค่อยเขียนแยกเป็น 2 ขั้นตอนที่ระดับ application · **พักไว้:** ข้อกำหนดเดิม "การ self-pick งานของสาเล้งต้องเป็น atomic operation ระดับข้อมูล (เช่น unique constraint หรือ conditional update)" ยังมีผลทันทีที่เปิด self-pick ผ่านการตั้งค่าระบบอีกครั้ง |
+| เหตุผล | [[high-level-architecture#ประเด็นข้ามระบบ (Cross-cutting Concerns)|high-level-architecture]] และ [[database-schema#request_match|database-schema]] ระบุตรงๆ ว่า "คำขอ 1 รายการผูกสาเล้งได้ 1 คน ต้องหายจากรายการทันทีที่มีคนรับ" — เป็น correctness requirement ที่ต้องป้องกัน race condition ขณะ self-pick พักไว้ จุดเสี่ยงคือ Admin assign/ยกเลิก/confirm ชนกับการที่สาเล้งยกเลิกงานเดียวกันในเวลาใกล้กัน (เช่น Admin confirm ขณะสาเล้งเพิ่งยกเลิก จนคำขอค้างสถานะ "ยืนยันแล้ว" โดยไม่มีสาเล้ง) และเมื่อเปิด self-pick อีกครั้ง จะกลับมามีความเสี่ยงที่หลายสาเล้งกดรับงานเดียวกันพร้อมกัน |
 | ทางเลือกอื่นที่พิจารณา | **App-level lock/queue** — ✅ เขียนง่ายกว่า ไม่ต้องพึ่งความสามารถของ data store ❌ เสี่ยง race condition ถ้ามีหลาย instance ของ application ทำงานพร้อมกันในอนาคต (ไม่ scale) |
 
 ### 2. Access Control / Privacy
@@ -86,7 +88,7 @@
 |---|---|
 | ข้อกำหนด | หน้าติดตามสถานะคำขอ/รายการงานของทั้ง 3 persona auto-refresh ทุก **15–30 วินาที** |
 | เหตุผล | ธุรกิจตัดสินใจแล้วว่า MVP ไม่ทำ real-time push notification ([[../../01-requirements/feature-list#User|feature-list]] ระบุเป็น "Won't have (this phase)") แต่ยังไม่มีการกำหนดความถี่ของ polling ไว้ที่ไหน — ค่านี้ยืนยันกับ user ผ่าน AskUserQuestion เมื่อ 2026-08-26 โดยเลือกจุดสมดุลระหว่างความสดของข้อมูลกับ load บน pilot scale ที่เล็ก |
-| ทางเลือกอื่นที่พิจารณา | **ทุก 60 วินาทีขึ้นไป** — ✅ ประหยัด load กว่า ❌ สถานะดูค้าง/ล่าช้าโดยเฉพาะช่วงแข่งกัน self-pick งาน · **ให้ผู้ใช้กด refresh เอง (manual)** — ✅ ไม่มี background load เลย ❌ UX แย่ ผู้ใช้ไม่รู้ว่ามีคนรับงานแล้วจนกว่าจะกดเอง |
+| ทางเลือกอื่นที่พิจารณา | **ทุก 60 วินาทีขึ้นไป** — ✅ ประหยัด load กว่า ❌ สถานะดูค้าง/ล่าช้า โดยเฉพาะตอนสาเล้งรอเห็นงานที่ Admin assign เข้ามาใน "งานของฉัน" และ User รอเห็นผลการจับคู่ (ปรับปรุง 2026-12-10 — เดิมยกตัวอย่างช่วงแข่งกัน self-pick ซึ่งพักไว้) · **ให้ผู้ใช้กด refresh เอง (manual)** — ✅ ไม่มี background load เลย ❌ UX แย่ ผู้ใช้ไม่รู้ว่ามีคนรับงานแล้วจนกว่าจะกดเอง |
 
 ### 8. Reliability (External OTP Dependency)
 
@@ -192,6 +194,7 @@
 
 - [[../../01-requirements/feature-list|feature-list]]
 - [[../../01-requirements/01-spec/20260819-001-saleng-pickup-request|Call-Saleng: ระบบเรียกรถซาเล้งมารับซื้อขยะ Recycle ที่บ้าน]]
+- [[../../01-requirements/01-spec/20260912-002-saleng-auto-matching|ระบบจับคู่งานสาเล้งตามพื้นที่ (ตำบล) + Admin-assign และการจัดการสาเล้ง]]
 - [[high-level-architecture|High-Level Architecture (Conceptual)]]
 - [[database-schema|Database Schema (Conceptual)]]
 - [[api-spec|API Spec (Conceptual Data Contract)]]

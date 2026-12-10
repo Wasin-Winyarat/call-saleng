@@ -1,8 +1,10 @@
+// ชื่อสถานะฝั่ง Admin ตาม flow ใหม่: คำขอใหม่ → มอบหมายซาเล้ง → กด Confirm (ฝั่งลูกค้าใช้ชื่อใน request-helpers.js)
+// ปิด self-pick: งานเก่าที่ค้างใน open_for_saleng มอบหมายได้เหมือนคำขอใหม่ จึงใช้ชื่อเดียวกันและรวมอยู่แท็บเดียวกัน
 const STATUS_LABEL = {
-  pending_admin_review: "รอตรวจสอบ",
+  pending_admin_review: "รอมอบหมายซาเล้ง",
   cancelled: "ยกเลิกแล้ว",
-  open_for_saleng: "เปิดให้สาเล้งรับงาน",
-  pending_match_confirm: "รอยืนยันการจับคู่",
+  open_for_saleng: SALENG_SELF_PICK_ENABLED ? "เปิดให้สาเล้งรับงาน" : "รอมอบหมายซาเล้ง",
+  pending_match_confirm: "รอ Confirm",
   confirmed: "ยืนยันแล้ว",
   completed: "เสร็จสิ้น",
 };
@@ -245,13 +247,19 @@ function subscribeRequests() {
   );
 }
 
+// สถานะที่อยู่ในแท็บนั้น — ปิด self-pick: แท็บ "รอมอบหมายซาเล้ง" รวมงานเก่าที่ค้างใน open_for_saleng ด้วย
+function tabStatuses(status) {
+  if (status === "pending_admin_review" && !SALENG_SELF_PICK_ENABLED) return ["pending_admin_review", "open_for_saleng"];
+  return [status];
+}
+
 function renderStatusCounts() {
   filterRow.querySelectorAll(".chip-count").forEach((el) => {
     const status = el.dataset.count;
-    const count = status ? allRequests.filter((r) => r.data.status === status).length : allRequests.length;
+    const count = status ? allRequests.filter((r) => tabStatuses(status).includes(r.data.status)).length : allRequests.length;
     el.textContent = count;
-    // ปิด self-pick แล้ว: ซ่อนแท็บ "เปิดให้สาเล้งรับงาน" เว้นแต่ยังมีงานค้างในสถานะนี้ (งานเก่า)
-    if (status === "open_for_saleng" && !SALENG_SELF_PICK_ENABLED) el.closest(".chip").hidden = count === 0;
+    // ปิด self-pick: ไม่มีแท็บ "เปิดให้สาเล้งรับงาน" (งานเก่าในสถานะนี้อยู่ในแท็บ "รอมอบหมายซาเล้ง")
+    if (status === "open_for_saleng") el.closest(".chip").hidden = !SALENG_SELF_PICK_ENABLED;
   });
 }
 
@@ -259,7 +267,7 @@ function renderRequestList() {
   const query = requestSearch.value.trim();
   const visible = query
     ? allRequests.filter((r) => matchesRequestSearch(r, query))
-    : (currentFilter ? allRequests.filter((r) => r.data.status === currentFilter) : allRequests);
+    : (currentFilter ? allRequests.filter((r) => tabStatuses(currentFilter).includes(r.data.status)) : allRequests);
   filterRow.classList.toggle("searching", !!query);
   searchNote.hidden = !query;
   searchNote.textContent = query ? `ผลการค้นหาจากทุกสถานะ: ${visible.length} รายการ — ลบคำค้นหรือกดแท็บสถานะเพื่อกลับ` : "";

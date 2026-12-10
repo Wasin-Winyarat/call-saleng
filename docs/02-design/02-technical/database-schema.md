@@ -8,6 +8,12 @@
 
 **อัปเดต 2026-11-07:** ต่อยอดตาม [[../../01-requirements/01-spec/20260912-002-saleng-auto-matching|ระบบจับคู่งานสาเล้งตามพื้นที่ (ตำบล) + Admin-assign และการจัดการสาเล้ง]] (spec 002 — หัวข้อ "ผลกระทบต่อเอกสารอื่น" ข้อ 7) ให้ตรงกับสิ่งที่พัฒนาจริงในรอบนี้แล้ว ได้แก่ การสมัคร/อนุมัติสาเล้งพร้อมเอกสาร (`saleng_account` + ตารางใหม่ `saleng_document`), ตำบลที่รับงานหลายค่า, field การจับคู่ที่ denormalize ไว้ใน `pickup_request`, ชุดสถานะใหม่ของ `request_match` (สาเล้งต้องตอบรับงานที่ Admin มอบหมาย, การยุติการจับคู่โดยสาเล้ง/Admin), และห้องแชท Admin–สาเล้ง (ตารางใหม่ `saleng_chat_message`)
 
+**ปรับปรุง 2026-12-10:** ปรับตาม block "ปรับปรุง 2026-12-10" ของ [[../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] (เปลี่ยนวิธีจับคู่เป็น Admin-assign เป็นหลัก) — ไม่มีตาราง/field ใหม่ เปลี่ยนเฉพาะ flow สถานะและความหมายของ field เดิม:
+- Admin มอบหมายสาเล้งได้ทันทีจาก `pending_admin_review` (ไม่ต้องผ่าน `open_for_saleng` ก่อน) → `pending_match_confirm` โดย `match_channel = admin_assign` และ **ถือว่าสาเล้งรับงานแล้วทันที** (`saleng_accepted = true`, `accepted_at = assigned_at`) แถว `request_match` สร้างเป็น `pending_admin_confirm_user` ทันที → Admin กด Confirm → `confirmed` (ไม่มีขั้นรอสาเล้งตอบรับ)
+- **Self-pick (`open_for_saleng` + `self_pick`) พักไว้** — ปิดด้วยการตั้งค่าระบบ แต่ค่า enum, field และกติกาสิทธิ์ทั้งหมดยังคงไว้รองรับการเปิดใช้อีกครั้ง
+- การยุติการจับคู่ (Admin ยกเลิกการจับคู่ / สาเล้งยกเลิกหรือปฏิเสธ) คืนคำขอเป็น `pending_admin_review` — หรือ `open_for_saleng` เมื่อเปิด self-pick
+- สถานะ `pending_saleng_accept` (สาเล้งต้องกดตอบรับ) คงไว้สำหรับงานที่ถูกมอบหมายก่อนการเปลี่ยนนี้ซึ่งยังมี `saleng_accepted = false` เท่านั้น
+
 แบ่งกลุ่มตารางออกเป็น 7 กลุ่มตามบทบาทและ business rule ของสเปก:
 
 1. **บัญชีผู้ใช้ทั้ง 3 บทบาท** — `user_account`, `user_address`, `saleng_account`, `saleng_document`, `admin_account`
@@ -321,43 +327,58 @@ Constraint: สาเล้ง 1 คนต้องมีเอกสาร `doc
 | time_slot | enum | ใช่ | `08:00-13:00` / `13:00-18:00` |
 | estimated_quantity_description | text | ใช่ | ปริมาณโดยประมาณ (เช่น น้อย/กลาง/มาก หรือประมาณกี่กิโลกรัม) |
 | status | enum | ใช่ | `pending_admin_review` / `open_for_saleng` / `pending_match_confirm` / `confirmed` / `completed` / `cancelled` — สถานะหลักที่ User/Saleng/Admin เห็นตรงกัน (single source of truth) ดู flow เต็มด้านล่าง |
-| admin_reviewed_at / admin_reviewed_by | datetime / reference → admin_account | ไม่ | เวลาและผู้ที่ confirm/cancel คำขอขั้นแรก |
-| opened_at | datetime | ไม่ | เวลาที่คำขอเข้าสู่ `open_for_saleng` **ครั้งล่าสุด** — ตั้งค่าตอน Admin อนุมัติคำขอขั้นแรก และตั้งใหม่ทุกครั้งที่งานกลับมาเปิดรับ (สาเล้งปฏิเสธ/ยกเลิก หรือ Admin ยุติการจับคู่) ใช้แสดงคำเตือน "งานค้างเปิดรับนานเกิน 2 ชั่วโมง" บน Admin dashboard |
-| **กลุ่ม field การจับคู่ (denormalize จาก `request_match` ที่ active)** | | | ค่าทุก field ในกลุ่มนี้ถูกตั้งพร้อมกันตอนเกิดการจับคู่ และ **ถูกล้างเป็น null ทั้งกลุ่ม** เมื่อการจับคู่ถูกยุติ (งานกลับเป็น `open_for_saleng`) — เก็บซ้ำไว้ในคำขอเพื่อให้ query สถานะปัจจุบัน/แสดงผลได้เร็วโดยไม่ต้อง join ประวัติการจับคู่ทุกรอบ |
-| assigned_saleng_id | reference → saleng_account | ไม่ | สาเล้งที่กำลังผูกกับคำขอนี้อยู่ ณ ปัจจุบัน — มีค่าตั้งแต่สาเล้งกดรับ (self-pick) หรือ Admin มอบหมาย (admin-assign) ใช้เป็นเงื่อนไขกันชน "คำขอ 1 รายการผูกกับสาเล้งได้ 1 คน" |
+| admin_reviewed_at / admin_reviewed_by | datetime / reference → admin_account | ไม่ | เวลาและผู้ที่ตรวจคำขอขั้นแรก — ตั้งแต่ 2026-12-10 ตั้งค่าตอน Admin มอบหมายสาเล้งจาก `pending_admin_review` ครั้งแรก (หรือตอนเปิดงานให้ self-pick / cancel คำขอ) |
+| opened_at | datetime | ไม่ | เวลาที่คำขอเข้าสู่ `open_for_saleng` **ครั้งล่าสุด** — ใช้แสดงคำเตือน "งานค้างเปิดรับนานเกิน 2 ชั่วโมง" บน Admin dashboard — **ปรับปรุง 2026-12-10:** มีค่าเฉพาะเมื่อเปิด self-pick (ตั้งตอน Admin เปิดงานให้รับเอง และตอนงานถูกคืนกลับเป็น `open_for_saleng`); ขณะปิด self-pick การยุติการจับคู่ตั้งค่านี้เป็น null |
+| **กลุ่ม field การจับคู่ (denormalize จาก `request_match` ที่ active)** | | | ค่าทุก field ในกลุ่มนี้ถูกตั้งพร้อมกันตอนเกิดการจับคู่ และ **ถูกล้างเป็น null ทั้งกลุ่ม** เมื่อการจับคู่ถูกยุติ (งานกลับเป็น `pending_admin_review` หรือ `open_for_saleng` เมื่อเปิด self-pick — ปรับปรุง 2026-12-10) — เก็บซ้ำไว้ในคำขอเพื่อให้ query สถานะปัจจุบัน/แสดงผลได้เร็วโดยไม่ต้อง join ประวัติการจับคู่ทุกรอบ |
+| assigned_saleng_id | reference → saleng_account | ไม่ | สาเล้งที่กำลังผูกกับคำขอนี้อยู่ ณ ปัจจุบัน — มีค่าตั้งแต่ Admin มอบหมาย (admin-assign — ช่องทางหลัก) หรือสาเล้งกดรับ (self-pick — พักไว้) ใช้เป็นเงื่อนไขกันชน "คำขอ 1 รายการผูกกับสาเล้งได้ 1 คน" |
 | assigned_saleng_name | text | ไม่ | ชื่อสาเล้ง (คัดลอกจาก `saleng_account.full_name`) |
 | assigned_saleng_phone | text | ไม่ | เบอร์โทรสาเล้ง (คัดลอกจาก `saleng_account.phone_number`) |
 | assigned_saleng_plate | text | ไม่ | ทะเบียนรถสาเล้ง (คัดลอกจาก `saleng_account.vehicle_plate`) — ชื่อ/เบอร์/ทะเบียน **แสดงให้ลูกค้าเห็นเฉพาะเมื่อ `status` เป็น `confirmed` ขึ้นไป** |
 | match_channel | enum | ไม่ | `self_pick` / `admin_assign` — ช่องทางของการจับคู่ปัจจุบัน (ค่าเดียวกับ `request_match.match_channel`) |
-| saleng_accepted | boolean | ไม่ | สาเล้งยอมรับงานแล้วหรือยัง — self-pick = `true` ทันที; admin-assign = `false` จนกว่าสาเล้งกด "ตอบรับ" Admin จะ confirm การจับคู่ได้ก็ต่อเมื่อค่านี้เป็น `true` |
-| assigned_at | datetime | ไม่ | เวลาที่เกิดการจับคู่ (สาเล้งกดรับ หรือ Admin มอบหมาย) |
-| accepted_at | datetime | ไม่ | เวลาที่สาเล้งกดรับ (self-pick) หรือกดตอบรับ (admin-assign) — เป็น "เวลาที่กดรับ" ในสูตรกำหนดเวลายกเลิกของสาเล้ง (ดู "สมมติฐานและข้อจำกัด") |
+| saleng_accepted | boolean | ไม่ | สาเล้งยอมรับงานแล้วหรือยัง — Admin จะ confirm การจับคู่ได้ก็ต่อเมื่อค่านี้เป็น `true` — **ปรับปรุง 2026-12-10:** ทั้ง admin-assign และ self-pick ตั้งเป็น `true` ทันทีตอนจับคู่ (admin-assign ไม่ต้องรอสาเล้งกดตอบรับแล้ว); ค่า `false` เหลือเฉพาะงานที่ถูกมอบหมายก่อนการเปลี่ยนนี้ ซึ่งยังรอสาเล้งกด "ตอบรับ" ตาม flow เดิม |
+| assigned_at | datetime | ไม่ | เวลาที่เกิดการจับคู่ (Admin มอบหมาย หรือสาเล้งกดรับ) |
+| accepted_at | datetime | ไม่ | "เวลาที่กดรับ" ในสูตรกำหนดเวลายกเลิกของสาเล้ง (ดู "สมมติฐานและข้อจำกัด") — admin-assign = เวลาที่ Admin มอบหมาย (เท่ากับ `assigned_at` — ปรับปรุง 2026-12-10); self-pick = เวลาที่สาเล้งกดรับ; งานเก่าที่ `saleng_accepted = false` = เวลาที่สาเล้งกดตอบรับ |
 | active_match_id | reference → request_match | ไม่ | แถว `request_match` ที่ active อยู่ของคำขอนี้ |
 | match_confirmed_at | datetime | ไม่ | เวลาที่ Admin confirm การจับคู่ขั้นสุดท้าย (`status` → `confirmed`) — **แทน `final_confirmed_at` / `final_confirmed_by` เดิม**: Admin ผู้ confirm บันทึกไว้ที่ `request_match.confirmed_by` แทน |
 | completed_at | datetime | ไม่ | เวลาที่สาเล้งกดปิดงาน |
 | cancelled_at | datetime | ไม่ | เวลาที่ยกเลิก |
-| cancelled_by | enum | ไม่ | `user` / `saleng` / `admin` — ผู้ที่ยกเลิกคำขอนี้ (หมายเหตุ: ตาม spec 002 การยกเลิกของสาเล้งไม่ทำให้คำขอเป็น `cancelled` แล้ว แต่คืนงานเป็น `open_for_saleng` และบันทึกที่ `request_match.ended_by` แทน ค่า `saleng` จึงไม่ถูกใช้ใน flow ปัจจุบัน — คงไว้เพื่อไม่ตัดความเป็นไปได้ในอนาคต) |
+| cancelled_by | enum | ไม่ | `user` / `saleng` / `admin` — ผู้ที่ยกเลิกคำขอนี้ (หมายเหตุ: ตาม spec 002 การยกเลิกของสาเล้งไม่ทำให้คำขอเป็น `cancelled` แล้ว แต่คืนงานเป็น `pending_admin_review` (หรือ `open_for_saleng` เมื่อเปิด self-pick — ปรับปรุง 2026-12-10) และบันทึกที่ `request_match.ended_by` แทน ค่า `saleng` จึงไม่ถูกใช้ใน flow ปัจจุบัน — คงไว้เพื่อไม่ตัดความเป็นไปได้ในอนาคต) |
 | cancel_reason | text | ไม่ | เหตุผลการยกเลิก (บังคับเมื่อ Admin เป็นผู้ยกเลิก ตาม spec หลัก) |
 | created_at | datetime | ใช่ | วันเวลาที่สร้างคำขอ |
 
-**Flow สถานะ (`status`) ตาม spec 002 ข้อ 2:**
+**Flow สถานะ (`status`) ตาม spec 002 ข้อ 2 (ปรับปรุง 2026-12-10):**
+
+Flow หลักที่ใช้งาน (Admin-assign):
+
+```
+pending_admin_review → pending_match_confirm → confirmed → completed
+        │    ▲                   │                 │
+        │    └───────────────────┴─────────────────┘
+        │      (Admin ยกเลิกการจับคู่ / สาเล้งยกเลิกหรือปฏิเสธ → กลับไปให้ Admin มอบหมายใหม่ + ล้าง field การจับคู่)
+        └→ cancelled
+```
+
+- `pending_admin_review` — สถานะเริ่มต้นตอน User ส่งคำขอ และสถานะที่งานกลับมาเมื่อการจับคู่ถูกยุติ (ขณะปิด self-pick); Admin มอบหมายสาเล้งได้ทันที → `pending_match_confirm` หรือ cancel พร้อมเหตุผล → `cancelled`
+- `pending_match_confirm` — มีสาเล้งผูกอยู่แล้ว: admin-assign ถือว่าสาเล้งรับงานแล้วทันที (`saleng_accepted = true`, `accepted_at = assigned_at`) — Admin กด Confirm ได้เลย ไม่มีขั้นรอสาเล้งตอบรับ
+- `confirmed` — Admin confirm การจับคู่ขั้นสุดท้าย (ได้เฉพาะเมื่อ `saleng_accepted = true`) ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนสาเล้ง และสาเล้งเห็นที่อยู่/เบอร์ลูกค้า
+- `completed` — สาเล้งกดปิดงาน
+- `cancelled` — User ยกเลิก หรือ Admin cancel/reject คำขอ (ต้องมีเหตุผล)
+- เมื่อสาเล้ง/Admin ยกเลิกหรือยุติการจับคู่ (จาก `pending_match_confirm` หรือ `confirmed`) คำขอ **กลับเป็น `pending_admin_review`** (ไม่ใช่ `cancelled`) — หรือ `open_for_saleng` (ตั้ง `opened_at` ใหม่) เมื่อเปิด self-pick — และล้างกลุ่ม field การจับคู่ทั้งหมดเป็น null
+- ความคืบหน้าที่ลูกค้าเห็น: ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → เสร็จสิ้น
+
+**Flow self-pick (พักไว้ 2026-12-10 — ปิดด้วยการตั้งค่าระบบ แต่สถานะ/field/กติกาสิทธิ์ยังคงอยู่ครบ):**
 
 ```
 pending_admin_review → open_for_saleng → pending_match_confirm → confirmed → completed
-        │                    ▲                    │                  │
-        └→ cancelled         └────────────────────┴──────────────────┘
-                              (สาเล้งปฏิเสธ/ยกเลิก หรือ Admin ยุติการจับคู่ → กลับไปเปิดรับ + ล้าง field การจับคู่)
+                              ▲                    │                  │
+                              └────────────────────┴──────────────────┘
+                              (ยุติการจับคู่ขณะเปิด self-pick → กลับไปเปิดรับ + ตั้ง opened_at ใหม่)
 ```
 
-- `pending_admin_review` — สถานะเริ่มต้นตอน User ส่งคำขอ; Admin confirm → `open_for_saleng` (ตั้ง `opened_at`) หรือ cancel พร้อมเหตุผล → `cancelled`
-- `open_for_saleng` — สาเล้ง (`approved` + `active`) ในตำบลตรงเห็นและกดรับได้
-- `pending_match_confirm` — มีสาเล้งผูกอยู่แล้ว: self-pick (`saleng_accepted = true`) หรือ admin-assign (`saleng_accepted = false` จนกว่าสาเล้งตอบรับ)
-- `confirmed` — Admin confirm การจับคู่ขั้นสุดท้าย (ได้เฉพาะเมื่อ `saleng_accepted = true`) ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนสาเล้ง
-- `completed` — สาเล้งกดปิดงาน
-- `cancelled` — User ยกเลิก หรือ Admin cancel/reject คำขอ (ต้องมีเหตุผล)
-- เมื่อสาเล้ง/Admin ยกเลิกหรือยุติการจับคู่ (จาก `pending_match_confirm` หรือ `confirmed`) คำขอ **กลับเป็น `open_for_saleng`** (ไม่ใช่ `cancelled`) ตั้ง `opened_at` ใหม่ และล้างกลุ่ม field การจับคู่ทั้งหมดเป็น null
+- `open_for_saleng` — Admin เปิดงานให้รับเอง (ตั้ง `opened_at`) สาเล้ง (`approved` + `active`) ในตำบลตรงเห็นและกดรับได้ (`self_pick`, `saleng_accepted = true`) — Admin มอบหมายจากสถานะนี้ได้เช่นกัน
+- ~~admin-assign แบบเดิม: `saleng_accepted = false` จนกว่าสาเล้งกด "ตอบรับ"~~ — ยกเลิก 2026-12-10 (เหลือเฉพาะงานเก่าที่มอบหมายก่อนวันที่นี้)
 
-หมายเหตุ business rule "no auto-expire": คำขอที่ `status = open_for_saleng` จะไม่ถูกเปลี่ยนสถานะโดยอัตโนมัติจาก timeout ใดๆ ต้องรอ action ของ User (ยกเลิก), Saleng (self-pick) หรือ Admin (assign) เท่านั้น — เช่นเดียวกับงานที่ Admin มอบหมายแต่สาเล้งยังไม่ตอบรับ (`saleng_accepted = false`) ซึ่งยังไม่มี timeout ในรอบนี้
+หมายเหตุ business rule "no auto-expire": คำขอที่ `status = pending_admin_review` หรือ `open_for_saleng` จะไม่ถูกเปลี่ยนสถานะโดยอัตโนมัติจาก timeout ใดๆ ต้องรอ action ของ User (ยกเลิก), Admin (มอบหมาย/cancel) หรือ Saleng (self-pick เมื่อเปิดใช้) เท่านั้น — เช่นเดียวกับงานเก่าที่ Admin มอบหมายแต่สาเล้งยังไม่ตอบรับ (`saleng_accepted = false`) ซึ่งไม่มี timeout
 
 ### pickup_request_waste_item
 
@@ -392,12 +413,12 @@ Constraint: จำนวนแถวของ `request_photo` ต่อ `request
 |---|---|---|---|
 | id | text | ใช่ | รหัสอ้างอิง |
 | request_id | reference → pickup_request | ใช่ | คำขอที่พยายามจับคู่ |
-| saleng_id | reference → saleng_account | ใช่ | สาเล้งที่ self-pick หรือถูก assign |
-| match_channel | enum | ใช่ | `self_pick` / `admin_assign` |
+| saleng_id | reference → saleng_account | ใช่ | สาเล้งที่ถูก assign หรือ self-pick |
+| match_channel | enum | ใช่ | `admin_assign` (ช่องทางหลัก) / `self_pick` (พักไว้ 2026-12-10 — คงค่าไว้รองรับการเปิดใช้อีกครั้ง) |
 | match_status | enum | ใช่ | ดูตารางความหมายสถานะด้านล่าง: `pending_saleng_accept` / `pending_admin_confirm_user` / `confirmed` / `rejected` / `cancelled` / `superseded` |
 | created_at | datetime | ใช่ | เวลาที่ self-pick/assign เกิดขึ้น |
 | created_by | reference → admin_account | ไม่ | Admin ผู้มอบหมาย — มีค่าเฉพาะ `match_channel = admin_assign` (กรณี self-pick ผู้สร้างคือ `saleng_id` เอง) |
-| accepted_at | datetime | ไม่ | เวลาที่สาเล้งกดรับ (self-pick — เท่ากับ `created_at`) หรือกดตอบรับ (admin-assign) |
+| accepted_at | datetime | ไม่ | เวลาที่ถือว่าสาเล้งรับงาน — admin-assign = เวลาที่ Admin มอบหมาย (เท่ากับ `created_at` — ปรับปรุง 2026-12-10); self-pick = เวลาที่กดรับ (เท่ากับ `created_at`); งานเก่าที่เริ่มเป็น `pending_saleng_accept` = เวลาที่สาเล้งกดตอบรับ |
 | confirmed_at / confirmed_by | datetime / reference → admin_account | ไม่ | เวลาและ Admin ที่ confirm การจับคู่ขั้นสุดท้าย |
 | ended_by | enum | ไม่ | `saleng` / `admin` — ฝ่ายที่ยุติการจับคู่นี้ (สาเล้งปฏิเสธ/ยกเลิกเอง หรือ Admin ยุติการจับคู่) |
 | end_reason | text | ไม่ | เหตุผลการยุติ — **บังคับกรอกทุกกรณี** (spec 002 ข้อ 5 "การยกเลิกทุกกรณีต้องระบุเหตุผล" และการปฏิเสธงานที่ถูก assign ต้องมีเหตุผล) |
@@ -410,19 +431,21 @@ Constraint: จำนวนแถวของ `request_photo` ต่อ `request
 
 | ค่า | กลุ่ม | ความหมาย |
 |---|---|---|
-| `pending_saleng_accept` | active | Admin มอบหมายงานแล้ว (admin-assign) รอสาเล้งกด "ตอบรับ"/"ปฏิเสธ" — **แทน `pending_admin_confirm_saleng` เดิม** เพราะ spec 002 เปลี่ยนขั้น "Admin confirm กับสาเล้งที่เลือก" ของ spec หลักให้เป็นการที่สาเล้งกดตอบรับในระบบเอง |
-| `pending_admin_confirm_user` | active | สาเล้งรับ (self-pick — มาถึงสถานะนี้ทันที) หรือตอบรับ (admin-assign) แล้ว รอ Admin confirm ขั้นสุดท้าย |
+| `pending_saleng_accept` | active | Admin มอบหมายงานแล้ว (admin-assign) รอสาเล้งกด "ตอบรับ"/"ปฏิเสธ" — **แทน `pending_admin_confirm_saleng` เดิม** เพราะ spec 002 เปลี่ยนขั้น "Admin confirm กับสาเล้งที่เลือก" ของ spec หลักให้เป็นการที่สาเล้งกดตอบรับในระบบเอง — **ปรับปรุง 2026-12-10:** การมอบหมายใหม่ไม่สร้างแถวในสถานะนี้แล้ว คงค่าไว้เฉพาะแถวเก่าที่มอบหมายก่อนการเปลี่ยน flow |
+| `pending_admin_confirm_user` | active | สาเล้งถือว่ารับงานแล้ว รอ Admin confirm ขั้นสุดท้าย — admin-assign มาถึงสถานะนี้ทันทีตอนมอบหมาย (ปรับปรุง 2026-12-10); self-pick (พักไว้) ก็มาถึงทันทีตอนกดรับ; แถวเก่ามาจาก `pending_saleng_accept` เมื่อสาเล้งตอบรับ |
 | `confirmed` | active | Admin confirm การจับคู่ขั้นสุดท้ายแล้ว |
-| `rejected` | สิ้นสุด | การจับคู่ถูกปฏิเสธก่อนเริ่มงานจริง — สาเล้งกด "ปฏิเสธ" งานที่ Admin มอบหมาย หรือ Admin ยุติการจับคู่ **ก่อน** confirm |
+| `rejected` | สิ้นสุด | การจับคู่ถูกปฏิเสธก่อนเริ่มงานจริง — สาเล้งกด "ปฏิเสธ" งานที่ Admin มอบหมาย (แถวเก่าที่ยัง `pending_saleng_accept`) หรือ Admin ยุติการจับคู่ **ก่อน** confirm |
 | `cancelled` | สิ้นสุด | การจับคู่ที่สาเล้งรับไว้แล้วถูกยกเลิก — สาเล้งยกเลิกงานเอง (ก่อน confirm ได้อิสระ / หลัง confirm ภายในกำหนดเวลา) หรือ Admin ยุติการจับคู่ **หลัง** confirm (เช่น ตามที่สาเล้งขอยกเลิกผ่านแชทเมื่อเลยกำหนดเวลา) — แยกว่าเกิดก่อนหรือหลัง confirm ได้จาก `cancelled_after_confirm` |
 | `superseded` | สิ้นสุด | สงวนไว้สำหรับกรณีถูกแทนที่ด้วยการจับคู่รอบใหม่โดยตรง — **ยังไม่มี flow ในรอบนี้ที่ใช้ค่านี้** (การจับคู่ใหม่ทุกครั้งเกิดหลังแถวเดิมถูกยุติเป็น `rejected`/`cancelled` แล้ว) คงไว้เผื่อรองรับการเปลี่ยนตัวสาเล้งแบบตรงในอนาคต |
 
 Business rule ที่ตารางนี้บังคับใช้:
-- คำขอ 1 รายการมี `request_match` ที่ `match_status` อยู่ในกลุ่ม "active" (`pending_saleng_accept`, `pending_admin_confirm_user`, `confirmed`) ได้ไม่เกิน 1 แถวพร้อมกันเสมอ (ป้องกันรับงานซ้ำ, first-come-first-served) — การสร้างแถวใหม่ต้องตรวจแบบ atomic ว่า `pickup_request.status = open_for_saleng` และยังไม่มี `assigned_saleng_id`
-- การสร้างแถว active ตั้งค่ากลุ่ม field การจับคู่ใน `pickup_request` พร้อมกัน (`status` → `pending_match_confirm`, `active_match_id` ชี้มาที่แถวนี้) และการยุติแถว active ล้างกลุ่ม field นั้นแล้วคืนคำขอเป็น `open_for_saleng`
-- เส้นทาง **self-pick**: สร้างแถวเป็น `pending_admin_confirm_user` ทันที → Admin confirm → `confirmed`
-- เส้นทาง **admin-assign**: สร้างแถวเป็น `pending_saleng_accept` (มี `created_by`) → สาเล้งตอบรับ → `pending_admin_confirm_user` (ตั้ง `accepted_at`) → Admin confirm → `confirmed` / หรือสาเล้งปฏิเสธพร้อมเหตุผล → `rejected` และงานกลับไปเปิดรับ
+- คำขอ 1 รายการมี `request_match` ที่ `match_status` อยู่ในกลุ่ม "active" (`pending_saleng_accept`, `pending_admin_confirm_user`, `confirmed`) ได้ไม่เกิน 1 แถวพร้อมกันเสมอ (ป้องกันรับงานซ้ำ, first-come-first-served) — การสร้างแถวใหม่ต้องตรวจแบบ atomic ว่ายังไม่มี `assigned_saleng_id` และ `pickup_request.status` อยู่ในสถานะที่ช่องทางนั้นเริ่มจับคู่ได้: admin-assign = `pending_admin_review` หรือ `open_for_saleng`; self-pick = `open_for_saleng` เท่านั้น (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng` อย่างเดียว)
+- การสร้างแถว active ตั้งค่ากลุ่ม field การจับคู่ใน `pickup_request` พร้อมกัน (`status` → `pending_match_confirm`, `active_match_id` ชี้มาที่แถวนี้) และการยุติแถว active ล้างกลุ่ม field นั้นแล้วคืนคำขอเป็น `pending_admin_review` (หรือ `open_for_saleng` เมื่อเปิด self-pick — ปรับปรุง 2026-12-10); การบันทึก `ended_by`/`end_reason`/`ended_at`/`cancelled_after_confirm` เหมือนเดิมทุกประการ
+- เส้นทาง **admin-assign** (ช่องทางหลัก — ปรับปรุง 2026-12-10): สร้างแถวเป็น `pending_admin_confirm_user` ทันที (มี `created_by`, `accepted_at = created_at`; คำขอตั้ง `saleng_accepted = true`) → Admin confirm → `confirmed` — ไม่มีขั้นรอสาเล้งตอบรับ; สาเล้งที่รับงานไม่ได้ใช้การยกเลิก (ยุติการจับคู่พร้อมเหตุผล) แทน
+- เส้นทาง **self-pick** (พักไว้ 2026-12-10 — ปิดด้วยการตั้งค่าระบบ): สร้างแถวเป็น `pending_admin_confirm_user` ทันที → Admin confirm → `confirmed`
+- ~~เส้นทาง admin-assign แบบเดิม: สร้างแถวเป็น `pending_saleng_accept` → สาเล้งตอบรับ → `pending_admin_confirm_user` (ตั้ง `accepted_at`) → Admin confirm → `confirmed` / หรือสาเล้งปฏิเสธพร้อมเหตุผล → `rejected`~~ — การมอบหมายใหม่ไม่ใช้เส้นทางนี้แล้ว (2026-12-10) แต่แถวเก่าที่ค้างอยู่ใน `pending_saleng_accept` ยังตอบรับ/ปฏิเสธได้ตามเดิม
 - Admin confirm ได้เฉพาะแถวที่อยู่ใน `pending_admin_confirm_user` (คือสาเล้งยอมรับงานแล้ว)
+- **สิทธิ์การยุติการจับคู่ของสาเล้ง (ปรับปรุง 2026-12-10)**: สาเล้งเจ้าของงานยุติการจับคู่ของตัวเอง (ยกเลิก/ปฏิเสธ) ได้ โดยคืนคำขอเป็น `pending_admin_review` หรือ `open_for_saleng` — กติกาสิทธิ์ของชั้นข้อมูลยอมทั้งสองปลายทาง (เดิมยอมเฉพาะ `open_for_saleng`) ส่วนการเลือกปลายทางขึ้นกับการตั้งค่าเปิด/ปิด self-pick
 - เมื่อ `pickup_request` ถูกปิดงาน (`completed`) แถว `confirmed` คงสถานะไว้เป็นประวัติ
 
 ### receipt
@@ -552,22 +575,23 @@ Business rule ที่ตารางนี้บังคับใช้:
 
 กติกาต่อไปนี้ไม่ได้เก็บเป็น field/ตารางเฉพาะ แต่คำนวณ/ตรวจจาก field ที่มีอยู่ — ระบุไว้เพื่อให้เห็นว่า schema รองรับครบ:
 
-- **การมองเห็นงานของสาเล้ง**: สาเล้งที่ `approved` + `active` เห็นเฉพาะ `pickup_request` ที่ `status = open_for_saleng` และ `sub_district` อยู่ใน `service_sub_districts` ของตน งานในตำบลอื่นไปถึงสาเล้งได้ทางเดียวคือ Admin มอบหมาย; ก่อน Admin confirm สาเล้งไม่เห็นที่อยู่/เบอร์ติดต่อลูกค้า (`address_text`, `contact_phone` ฯลฯ) — เห็นเมื่อ `status = confirmed` แล้วเท่านั้น
+- **การตั้งค่าเปิด/ปิด self-pick (เพิ่ม 2026-12-10)**: เป็นการตั้งค่าระดับระบบ ไม่ใช่ field ในตารางใด — ขณะปิด (ค่าปัจจุบัน) Admin ไม่มีทางเปิดงานเป็น `open_for_saleng`, สาเล้งไม่เห็นรายการงานเปิด และการยุติการจับคู่คืนงานเป็น `pending_admin_review`; ขณะเปิด กลับไปใช้กติกาเดิมทั้งหมด (กติกาสิทธิ์ของชั้นข้อมูลสำหรับ self-pick ยังคงไว้ครบไม่ว่าจะเปิดหรือปิด)
+- **การมองเห็นงานของสาเล้ง**: ขณะปิด self-pick (ตั้งแต่ 2026-12-10) สาเล้งเห็นเฉพาะงานที่ `assigned_saleng_id` = ตน — กติกาต่อไปนี้มีผลเมื่อเปิด self-pick (พักไว้): สาเล้งที่ `approved` + `active` เห็นเฉพาะ `pickup_request` ที่ `status = open_for_saleng` และ `sub_district` อยู่ใน `service_sub_districts` ของตน งานในตำบลอื่นไปถึงสาเล้งได้ทางเดียวคือ Admin มอบหมาย; ทุกกรณี ก่อน Admin confirm สาเล้งไม่เห็นที่อยู่/เบอร์ติดต่อลูกค้า (`address_text`, `contact_phone` ฯลฯ) — เห็นเมื่อ `status = confirmed` แล้วเท่านั้น
 - **โควตาคิวของสาเล้ง** (คำนวณจาก `pickup_request` ที่ `assigned_saleng_id` = สาเล้งคนนั้น):
   - ไม่เกิน **3 งานต่อรอบ** — "รอบ" = `requested_date` เดียวกัน + `time_slot` เดียวกัน
   - ไม่เกิน **6 งานค้างรวมทุกวัน** — นับงานที่ `status` เป็น `pending_match_confirm` หรือ `confirmed`
-  - งานที่ Admin มอบหมายแต่สาเล้งยังไม่ตอบรับ (`saleng_accepted = false`) **ถูกนับในโควตาแล้ว** และถูกกันไว้จากสาเล้งคนอื่น (เพราะมี `assigned_saleng_id` แล้ว จึงไม่อยู่ในรายการงานเปิด) — ยังไม่มี timeout ของการรอตอบรับในรอบนี้
-  - สาเล้งกดรับงาน (self-pick) ที่ทำให้เกินโควตาไม่ได้; Admin **override ได้** ตอนมอบหมายโดยมีคำเตือน
-- **ลำดับรายชื่อสาเล้งตอน Admin มอบหมาย**: (1) ตำบลที่ลงทะเบียนตรงกับ `sub_district` ของงานก่อน, (2) จำนวนงานในรอบเดียวกันน้อยไปมาก พร้อมแสดงโควตาในรอบนั้นและงานค้างรวม — เฉพาะสาเล้ง `approved` + `active`
+  - งานที่ Admin มอบหมาย **ถูกนับในโควตาทันที** และถูกกันไว้จากสาเล้งคนอื่น (เพราะมี `assigned_saleng_id` แล้ว) — รวมถึงงานเก่าที่ยังไม่ตอบรับ (`saleng_accepted = false`) ซึ่งไม่มี timeout
+  - สาเล้งกดรับงาน (self-pick — พักไว้) ที่ทำให้เกินโควตาไม่ได้; Admin **override ได้** ตอนมอบหมายโดยมีคำเตือน
+- **ลำดับรายชื่อสาเล้งตอน Admin มอบหมาย** (ปรับปรุง 2026-12-10): แบ่ง 2 กลุ่ม — (1) สาเล้งที่ตำบลที่ลงทะเบียนตรงกับ `sub_district` ของงาน แสดงก่อนและเป็นตัวเลือกเริ่มต้น (2) "นอกตำบล" สำรองไว้เมื่อสาเล้งในตำบลไม่ว่าง; ภายในกลุ่มเรียงตามจำนวนงานในรอบเดียวกันน้อยไปมาก แล้วตามงานค้างรวมน้อยไปมาก พร้อมแสดงโควตา — ถ้าไม่มีสาเล้งในตำบลนั้นเลยแสดงคำเตือนและเฉพาะกลุ่มนอกตำบล; เฉพาะสาเล้ง `approved` + `active`
 - **กำหนดเวลายกเลิกของสาเล้งหลัง Admin confirm**:
   ```
   กำหนดยกเลิกได้ = เวลาเริ่มรอบนัด − min(6 ชั่วโมง, (เวลาเริ่มรอบนัด − accepted_at) / 2)
   ```
   - เวลาเริ่มรอบนัด = 08:00 (`time_slot` 08:00-13:00) หรือ 13:00 (`time_slot` 13:00-18:00) ของ `requested_date`
-  - `accepted_at` = เวลาที่สาเล้งกดรับ (self-pick) หรือกดตอบรับ (admin-assign) — ปิดประเด็นติดตามของ spec 002 ว่า "เวลาที่กดรับ" ของงาน admin-assign ใช้เวลากดตอบรับ
+  - `accepted_at` = เวลาที่ Admin มอบหมาย (admin-assign — ปรับปรุง 2026-12-10 ตาม spec 002 ข้อ 5 "เวลาที่กดรับ" ของงานที่ Admin assign คือเวลาที่ Admin assign) หรือเวลาที่สาเล้งกดรับ (self-pick — พักไว้); ~~เดิม admin-assign ใช้เวลากดตอบรับ~~ (ยังใช้กับงานเก่าที่สาเล้งกดตอบรับเอง)
   - ก่อน Admin confirm สาเล้งยกเลิกได้อิสระ; เลยกำหนดแล้วต้องขอยกเลิกผ่าน Admin ทาง `saleng_chat_message` แล้ว Admin เป็นผู้ยุติการจับคู่; ทุกกรณีต้องมี `end_reason`
 - **สถิติการยกเลิกหลังยืนยัน**: นับจำนวน `request_match` ที่ `cancelled_after_confirm = true` ต่อ `saleng_id` ให้ Admin ใช้ประกอบการระงับบัญชี (ยังไม่มีเกณฑ์อัตโนมัติ)
-- **งานค้างนาน**: Admin dashboard เตือนงาน `open_for_saleng` ที่ `opened_at` เก่ากว่า 2 ชั่วโมง และงานในตำบลที่ไม่มีสาเล้ง `approved` + `active` ลงทะเบียนไว้
+- **งานค้างนาน**: Admin dashboard เตือนงานในตำบลที่ไม่มีสาเล้ง `approved` + `active` ลงทะเบียนไว้ และ (เมื่อเปิด self-pick) งาน `open_for_saleng` ที่ `opened_at` เก่ากว่า 2 ชั่วโมง — ขณะปิด self-pick งานที่รอมอบหมายอยู่ใน `pending_admin_review` ซึ่งไม่มี `opened_at` (ดูคำถามเปิดข้อ 13)
 - **การเข้าสู่ระบบของสาเล้ง**: MVP ใช้เบอร์โทร + รหัสผ่าน (pattern เดียวกับ User) ไม่ใช้ OTP — `otp_verification_status` จึงไม่ถูกใช้ (ดู `saleng_account`)
 - **ข้อจำกัดที่ทราบ**: การตรวจกำหนดเวลายกเลิกและโควตาคิวเป็นกติกาฝั่งการใช้งาน ยังไม่ได้บังคับที่ชั้นข้อมูลโดยตรง (ชั้นข้อมูลบังคับเฉพาะสิทธิ์ในการเปลี่ยนสถานะ/field ตามบทบาท และการกันชนของการจับคู่)
 
@@ -582,9 +606,11 @@ Business rule ที่ตารางนี้บังคับใช้:
 7. คำขอ 1 รายการเลือกได้หลายประเภทขยะพร้อมกันหรือไม่ (ตามที่ออกแบบไว้ในตาราง `pickup_request_waste_item`)
 8. (ใหม่ — จาก spec 002) ถ้า Admin เปลี่ยน `requested_date`/`time_slot` ของงานที่สาเล้งรับไว้แล้ว กำหนดเวลายกเลิกและการนับโควตาใช้รอบนัดใหม่ทันทีหรือไม่ (ปัจจุบันคำนวณจากค่าล่าสุดในคำขอเสมอ เพราะไม่ได้เก็บ snapshot รอบนัดไว้ใน `request_match`)
 9. (ใหม่ — จาก spec 002) นิยาม "การยกเลิกกระชั้นชิด" และเกณฑ์ระงับบัญชี — schema นับได้เพียง "ยกเลิกหลังยืนยัน" (`cancelled_after_confirm`) ยังแยกไม่ได้ว่ายกเลิกเองภายในกำหนดหรือขอผ่าน Admin หลังเลยกำหนด
-10. (ใหม่ — จาก spec 002) ควรมี timeout ของงานที่ Admin มอบหมายแต่สาเล้งยังไม่ตอบรับหรือไม่ (ปัจจุบันไม่มี งานถูกกันไว้จนกว่าสาเล้งตอบรับ/ปฏิเสธ หรือ Admin ยุติ)
+10. ~~(ใหม่ — จาก spec 002) ควรมี timeout ของงานที่ Admin มอบหมายแต่สาเล้งยังไม่ตอบรับหรือไม่~~ — **ไม่เกี่ยวกับงานใหม่แล้ว (2026-12-10)**: งานที่ Admin มอบหมายถือว่าสาเล้งรับทันที เหลือเฉพาะงานเก่าที่ `saleng_accepted = false` ซึ่ง Admin ยุติเองได้
 11. (ใหม่) ควรเก็บตัวตน Admin ที่ยุติการจับคู่ (`ended_by = admin`) แยกไว้หรือไม่ เพื่อ audit — ปัจจุบันเก็บเพียงบทบาท
-12. (ใหม่ — จาก spec 002) การแจ้งเตือนงานใหม่แบบ push/badge ให้สาเล้ง ยังไม่อยู่ใน schema (ขั้นต่ำคือรายการงานเปิดที่กรองตามตำบล)
+12. (ใหม่ — จาก spec 002) การแจ้งเตือนงานใหม่แบบ push/badge ให้สาเล้ง ยังไม่อยู่ใน schema (ขั้นต่ำคือรายการงานเปิดที่กรองตามตำบล — ขณะปิด self-pick คือรายการ "งานของฉัน")
+13. (ใหม่ 2026-12-10) ขณะปิด self-pick คำเตือน "งานค้างนาน" ควรวัดจากเวลาใด (เช่น `created_at` ของคำขอ หรือ `ended_at` ของการจับคู่ล่าสุดเมื่องานถูกคืนกลับ) เพราะ `opened_at` ไม่ถูกตั้งแล้ว — ยังไม่มีข้อกำหนดใน spec
+14. (ใหม่ 2026-12-10) การตั้งค่าเปิด/ปิด self-pick ปัจจุบันเป็นการตั้งค่าระดับระบบที่ไม่ได้เก็บเป็นข้อมูล ถ้าต้องการให้ Admin เปิด/ปิดเองผ่านหน้าจอ อาจต้องมีตารางการตั้งค่าระบบเพิ่ม
 
 ## Reference
 
