@@ -145,7 +145,7 @@ function renderActiveRequest(data, othersCount) {
         ${statusPillHtml(data.status)}
       </div>
       ${progressStepsHtml(data.status)}
-      <div class="active-card-hint">${escapeHtml(STATUS_HINT[data.status] || "")}</div>
+      <div class="active-card-hint">${escapeHtml(statusHint(data))}</div>
       <div class="active-card-actions">
         <a class="btn-outline" id="activeChatBtn" href="${chatUrl(data.id)}">
           <span class="btn-icon" aria-hidden="true">💬<span class="unread-dot" id="activeChatBadge" hidden></span></span>

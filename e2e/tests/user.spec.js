@@ -281,6 +281,18 @@ test.describe('รายละเอียดคำขอ / แก้ไข / �
     expect((await emu.getDoc(`pickup_requests/${id}`)).notes).toBe('แก้ใหม่แล้ว');
   });
 
+  test('การจับคู่ถูกยกเลิก (งานกลับมารอมอบหมาย) → ลูกค้าเห็นข้อความ "กำลังหาซาเล้งใหม่"', async ({ page, seed }) => {
+    const fresh = await createRequest(seed.users.A, { time_slot: '08:00-13:00' });
+    const released = await createRequest(seed.users.A, { time_slot: '13:00-18:00', created_at: new Date(), admin_reviewed_at: new Date(), admin_reviewed_by: seed.admin.uid, assigned_saleng_id: null, active_match_id: null });
+    await loginUser(page, seed.users.A);
+    await page.goto(`/request-detail/index.html?id=${released}`);
+    await expect(page.locator('.detail-hint')).toContainText('กำลังหาซาเล้งใหม่');
+    await page.goto(`/request-detail/index.html?id=${fresh}`);
+    await expect(page.locator('.detail-hint')).toHaveText('Admin กำลังตรวจสอบคำขอของคุณ');
+    await page.goto('/dashboard/index.html');
+    await expect(page.locator('.active-card-hint')).toContainText('กำลังหาซาเล้งใหม่'); // หน้าหลักแสดงคำขอล่าสุด
+  });
+
   test('ลบคำขอที่ยังรอตรวจสอบได้ (พร้อมรูปที่แนบ)', async ({ page, seed }) => {
     const id = await createRequest(seed.users.A);
     await emu.setDoc('request_photos/p1', { request_id: id, user_id: seed.users.A.uid, image_data: 'data:image/jpeg;base64,AAAA', display_order: 0 });

@@ -28,6 +28,17 @@ const STATUS_HINT = {
   completed: "เข้ารับขยะเรียบร้อยแล้ว ขอบคุณที่ช่วยรีไซเคิล",
 };
 
+// คำขอที่ Admin เคยมอบหมายซาเล้งแล้ว (admin_reviewed_at มีค่า) แต่การจับคู่ถูกยกเลิก (Admin ยกเลิก / ซาเล้งยกเลิกหรือปฏิเสธ)
+// งานจะกลับมาเป็น pending_admin_review — บอกลูกค้าว่ากำลังหาซาเล้งใหม่ แทนข้อความของคำขอใหม่
+function isRematching(data) {
+  return !!data && data.status === "pending_admin_review" && !!data.admin_reviewed_at;
+}
+
+function statusHint(data) {
+  if (isRematching(data)) return "กำลังหาซาเล้งใหม่ให้คุณ — Admin จะมอบหมายซาเล้งคนใหม่โดยเร็ว";
+  return STATUS_HINT[data && data.status] || "";
+}
+
 const FINISHED_STATUSES = ["cancelled", "completed"];
 
 function escapeHtml(str) {

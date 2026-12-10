@@ -111,7 +111,7 @@ function render() {
 
   const hint = isCancelled
     ? `<div class="detail-hint cancelled"><b>คำขอนี้ถูกยกเลิก</b>${data.cancel_reason ? `<br>เหตุผล: ${escapeHtml(data.cancel_reason)}` : ""}</div>`
-    : `<div class="detail-hint">${escapeHtml(STATUS_HINT[data.status] || "")}</div>`;
+    : `<div class="detail-hint">${escapeHtml(statusHint(data))}</div>`;
 
   const address = [data.address_text, data.landmark ? `(${data.landmark})` : ""].filter(Boolean).join(" ");
 
