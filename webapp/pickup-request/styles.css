@@ -207,5 +207,6 @@ h1.h1 { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
 .field-inline > label { margin-bottom: 0; }
 .field-inline > .error-text { grid-column: 2; }
 .field-inline .radio-row { gap: 6px; }
-.field-inline .radio-item { min-width: 0; padding: 12px 4px; white-space: nowrap; font-size: 13px; }
+/* .field label { display:block } ทับ display:flex ของ .radio-item → ข้อความไม่อยู่กลาง จึงกำหนดซ้ำ */
+.field-inline .radio-item { display: flex; justify-content: center; text-align: center; min-width: 0; padding: 12px 4px; white-space: nowrap; font-size: 13px; }
 @media (max-width: 340px) { .field-inline .radio-item { white-space: normal; } }
