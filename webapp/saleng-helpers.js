@@ -13,6 +13,17 @@ const MAX_ACTIVE_JOBS = 6; // รับแล้วยังไม่เสร�
 // ยกเลิกเองได้ถึง = เวลาเริ่มรอบนัด − min(6 ชม., ครึ่งหนึ่งของเวลาตั้งแต่กดรับถึงเวลาเริ่มรอบนัด)
 const CANCEL_LEAD_MAX_MS = 6 * 60 * 60 * 1000;
 
+// ซาเล้งกดรับงานเองจากแท็บ "งานใหม่" (self-pick) — ปิดไว้: Admin มอบหมายงานให้ซาเล้งเองทุกงาน
+// (ตั้งแต่คำขอยัง "รอตรวจสอบ" แล้วกด Confirm หลังจับคู่) โค้ด self-pick ยังเก็บไว้ครบ เปิดกลับได้ด้วยค่านี้
+// เปิดแล้ว: Admin มีปุ่ม "เปิดให้ซาเล้งรับเอง" อีกทาง, ซาเล้งเห็นแท็บงานใหม่ในตำบล, งานที่ถูกยกเลิกการจับคู่กลับไปเปิดรับ
+// (window.__SALENG_SELF_PICK__ ใช้ใน e2e เพื่อทดสอบ flow self-pick ที่เก็บไว้ — ไม่ได้เพิ่มสิทธิ์ใดๆ เพราะ rules บังคับเหมือนเดิม)
+const SALENG_SELF_PICK_ENABLED = window.__SALENG_SELF_PICK__ === true;
+
+// สถานะที่งานกลับไปเมื่อยกเลิกการจับคู่ (ซาเล้งปฏิเสธ/ยกเลิก หรือ Admin ยกเลิก)
+function releasedStatus() {
+  return SALENG_SELF_PICK_ENABLED ? "open_for_saleng" : "pending_admin_review";
+}
+
 // สถานะที่ถือว่า "ซาเล้งถืองานนี้อยู่" (นับโควตา)
 const SALENG_ACTIVE_STATUSES = ["pending_match_confirm", "confirmed"];
 

@@ -1,6 +1,7 @@
 // ฝั่งซาเล้ง + การจับคู่: สมัคร → Admin อนุมัติ/ไม่อนุมัติ/ระงับ, งานตามตำบล, โควตา,
-// กดรับเอง → Admin ยืนยัน → ปิดงาน, Admin มอบหมาย → ตอบรับ/ปฏิเสธ, Admin ยกเลิกการจับคู่, แชท Admin↔ซาเล้ง
-const { test, expect, loginUser, loginAdmin, loginSaleng, openAdminCard, pngFile } = require('../lib/fixtures');
+// Admin มอบหมาย (ตำบลเดียวกันก่อน) → Confirm ทันที, ปฏิเสธ/ยกเลิก → กลับไปรอมอบหมาย, Admin ยกเลิกการจับคู่,
+// แชท Admin↔ซาเล้ง + (self-pick ที่ปิดไว้ — เปิดด้วย enableSelfPick) กดรับเอง → Admin ยืนยัน → ปิดงาน
+const { test, expect, loginUser, loginAdmin, loginSaleng, openAdminCard, pngFile, enableSelfPick } = require('../lib/fixtures');
 const { createRequest, matchedTo, futureDate, PASSWORD } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
@@ -98,7 +99,10 @@ test.describe('สมัครและอนุมัติซาเล้ง',
   });
 });
 
-test.describe('งานใหม่ของซาเล้ง', () => {
+// flow self-pick ปิดไว้ (SALENG_SELF_PICK_ENABLED) แต่ยังเก็บโค้ดไว้ — เปิดเฉพาะในเทสต์กลุ่มนี้
+test.describe('(self-pick เปิด) งานใหม่ของซาเล้ง', () => {
+  test.beforeEach(async ({ page }) => { await enableSelfPick(page); });
+
   test('เห็นเฉพาะงานเปิดในตำบลที่ลงทะเบียน', async ({ page, seed }) => {
     await createRequest(seed.users.A, { status: 'open_for_saleng', waste_types: ['กระดาษ'] }); // เวียง
     await createRequest(seed.users.B, { status: 'open_for_saleng', waste_types: ['พลาสติก'] }); // รอบเวียง
@@ -148,13 +152,14 @@ test.describe('งานใหม่ของซาเล้ง', () => {
 });
 
 test.describe('การจับคู่', () => {
-  test('ซาเล้งกดรับเอง → Admin ยืนยัน → ลูกค้าเห็นซาเล้ง → ซาเล้งปิดงาน', async ({ page, newPage, seed }) => {
+  test('(self-pick เปิด) ซาเล้งกดรับเอง → Admin ยืนยัน → ลูกค้าเห็นซาเล้ง → ซาเล้งปิดงาน', async ({ page, newPage, seed }) => {
     const s1 = seed.salengs.S1;
     const a = seed.users.A;
     const id = await createRequest(a, { status: 'open_for_saleng', notes: 'โทรก่อนมา' });
     await emu.setDoc('waste_types/paper', { name: 'กระดาษ', is_active: true, price_per_kg: 3, display_order: 0 });
 
     const salengPage = await newPage();
+    await enableSelfPick(salengPage);
     await loginSaleng(salengPage, s1);
     await salengPage.locator('#openList .job button', { hasText: 'รับงานนี้' }).click();
     await expect(salengPage.locator('#toast')).toContainText('รับงานแล้ว');
@@ -166,9 +171,9 @@ test.describe('การจับคู่', () => {
 
     await loginAdmin(page, seed.admin);
     const card = await openAdminCard(page, { status: 'pending_match_confirm', text: a.name });
-    await expect(card).toContainText('ซาเล้งรับงานแล้ว — รอคุณยืนยัน');
+    await expect(card).toContainText('จับคู่แล้ว — รอคุณกด Confirm');
     await card.locator('[data-act="confirm-match"]').click();
-    await expect(page.locator('#toast')).toContainText('ยืนยันการจับคู่แล้ว');
+    await expect(page.locator('#toast')).toContainText('สำเร็จ — ลูกค้าเห็นข้อมูลซาเล้งแล้ว');
     expect((await emu.getDoc(`pickup_requests/${id}`)).status).toBe('confirmed');
     expect((await emu.getDoc(`request_matches/${doc.active_match_id}`)).match_status).toBe('confirmed');
 
@@ -221,36 +226,72 @@ test.describe('การจับคู่', () => {
     await expect(userReceipt).toContainText('ไม่ต้องจ่ายล่วงหน้า');
   });
 
-  test('Admin มอบหมาย → ปุ่มยืนยันกดไม่ได้จนซาเล้งตอบรับ → ซาเล้งตอบรับ → ยืนยันได้', async ({ page, newPage, seed }) => {
-    const s1 = seed.salengs.S1;
-    const id = await createRequest(seed.users.A, { status: 'open_for_saleng' });
+  test('คำขอใหม่ → Admin มอบหมายซาเล้ง (ตำบลเดียวกันขึ้นก่อน) → Confirm ได้ทันที → ลูกค้า/ซาเล้งเห็นกัน', async ({ page, newPage, seed }) => {
+    const { S1, S2 } = seed.salengs;
+    const a = seed.users.A; // ตำบลเวียง — S1 รับเวียง, S2 รับสันทราย
+    const id = await createRequest(a, { notes: 'โทรก่อนมา' });
 
     await loginAdmin(page, seed.admin);
-    let card = await openAdminCard(page, { status: 'open_for_saleng', text: seed.users.A.name });
-    // ซาเล้งตำบลตรงต้องอยู่บนสุด
-    await expect(card.locator('.match-select option').first()).toContainText(`${s1.name} · ตำบลตรง`);
-    await card.locator('.match-select').selectOption({ label: await card.locator('.match-select option', { hasText: s1.name }).textContent() });
+    let card = await openAdminCard(page, { status: 'pending_admin_review', text: a.name });
+    // กลุ่มตำบลเดียวกับลูกค้าอยู่ก่อน แล้วตามด้วยนอกตำบล
+    const groups = card.locator('.match-select optgroup');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(0)).toHaveAttribute('label', 'ตำบลเดียวกับลูกค้า (เวียง)');
+    await expect(groups.nth(0).locator('option')).toHaveText([new RegExp(S1.name)]);
+    await expect(groups.nth(1)).toHaveAttribute('label', 'นอกตำบล');
+    await expect(groups.nth(1).locator('option')).toHaveText([new RegExp(`${S2.name}.*รับ สันทราย`)]);
+    await expect(card.locator('.match-select')).toHaveValue(await groups.nth(0).locator('option').getAttribute('value'));
+
+    // ในตำบลไม่ว่าง → เลือกซาเล้งนอกตำบลแทนได้
+    await card.locator('.match-select').selectOption({ label: await groups.nth(1).locator('option').textContent() });
     await card.locator('.match-assign-btn').click();
-    await expect(page.locator('#toast')).toContainText('รอซาเล้งตอบรับ');
+    await expect(page.locator('#toast')).toContainText('กด Confirm');
 
-    const doc = await emu.getDoc(`pickup_requests/${id}`);
-    expect(doc).toMatchObject({ status: 'pending_match_confirm', match_channel: 'admin_assign', saleng_accepted: false, assigned_saleng_id: s1.uid });
+    let doc = await emu.getDoc(`pickup_requests/${id}`);
+    expect(doc).toMatchObject({ status: 'pending_match_confirm', match_channel: 'admin_assign', saleng_accepted: true, assigned_saleng_id: S2.uid, admin_reviewed_by: seed.admin.uid });
+    expect(await emu.getDoc(`request_matches/${doc.active_match_id}`)).toMatchObject({ saleng_id: S2.uid, match_status: 'pending_admin_confirm_user' });
 
-    card = await openAdminCard(page, { status: 'pending_match_confirm', text: seed.users.A.name });
-    await expect(card.locator('[data-act="confirm-match"]')).toBeDisabled();
-
+    // ซาเล้งไม่มีแท็บงานใหม่ (ปิด self-pick) — เห็นงานที่ถูกมอบหมายในรายการงานของฉันเลย ยังไม่เห็นที่อยู่ลูกค้า
     const salengPage = await newPage();
-    await loginSaleng(salengPage, s1);
-    const assigned = salengPage.locator('#assignedList .job.assigned');
-    await expect(assigned).toHaveCount(1);
-    await assigned.locator('[data-act="accept"]').click();
-    await expect(salengPage.locator('#toast')).toContainText('ตอบรับงานแล้ว');
+    await loginSaleng(salengPage, S2);
+    await expect(salengPage.locator('#jobTabs')).toBeHidden();
+    await expect(salengPage.locator('#openList')).toBeHidden();
+    const mine = salengPage.locator('#mineList .job').first();
+    await expect(mine).toContainText('รอ Admin ยืนยัน');
+    await expect(mine).not.toContainText(a.address.address_text);
+    await expect(salengPage.locator('#assignedList .job')).toHaveCount(0); // ไม่ต้องกดตอบรับ
 
-    await expect(card.locator('[data-act="confirm-match"]')).toBeEnabled();
-    expect((await emu.getDoc(`request_matches/${doc.active_match_id}`)).match_status).toBe('pending_admin_confirm_user');
+    // Confirm ได้ทันทีโดยไม่ต้องรอซาเล้งตอบรับ
+    card = await openAdminCard(page, { status: 'pending_match_confirm', text: a.name });
+    await expect(card).toContainText('จับคู่แล้ว — รอคุณกด Confirm');
+    await card.locator('[data-act="confirm-match"]').click();
+    await expect(page.locator('#toast')).toContainText('สำเร็จ — ลูกค้าเห็นข้อมูลซาเล้งแล้ว');
+    doc = await emu.getDoc(`pickup_requests/${id}`);
+    expect(doc.status).toBe('confirmed');
+    expect((await emu.getDoc(`request_matches/${doc.active_match_id}`)).match_status).toBe('confirmed');
+
+    await expect(mine).toContainText('ยืนยันแล้ว');
+    await expect(mine).toContainText(a.address.address_text);
+    await expect(mine).toContainText('โทรก่อนมา');
+
+    const userPage = await newPage();
+    await loginUser(userPage, a);
+    await userPage.goto(`/request-detail/index.html?id=${id}`);
+    await expect(userPage.locator('.saleng-card')).toContainText(S2.name);
+    await expect(userPage.locator('.progress-step.current')).toContainText('ยืนยันแล้ว');
   });
 
-  test('ซาเล้งปฏิเสธงานที่มอบหมาย → งานกลับไปเปิดรับ', async ({ page, seed }) => {
+  test('ไม่มีซาเล้งในตำบลของลูกค้า → แสดงเตือน และเลือกได้เฉพาะนอกตำบล', async ({ page, seed }) => {
+    await createRequest(seed.users.A, { sub_district: 'ริมกก', village_no: '3' });
+    await loginAdmin(page, seed.admin);
+    const card = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
+    await expect(card).toContainText('ไม่มีซาเล้งในตำบลนี้');
+    await expect(card.locator('.match-note').first()).toContainText('ยังไม่มีซาเล้งในตำบล ริมกก');
+    await expect(card.locator('.match-select optgroup')).toHaveCount(1);
+    await expect(card.locator('.match-select optgroup')).toHaveAttribute('label', 'นอกตำบล');
+  });
+
+  test('ซาเล้งปฏิเสธงานที่มอบหมาย (งานเก่าที่ยังรอตอบรับ) → งานกลับไปรอ Admin มอบหมายใหม่', async ({ page, seed }) => {
     const s1 = seed.salengs.S1;
     await emu.setDoc('request_matches/m1', { request_id: 'r1', saleng_id: s1.uid, match_channel: 'admin_assign', match_status: 'pending_saleng_accept' });
     const id = await createRequest(seed.users.A, {
@@ -265,13 +306,23 @@ test.describe('การจับคู่', () => {
     await expect(page.locator('#toast')).toContainText('ปฏิเสธงานแล้ว');
 
     const doc = await emu.getDoc(`pickup_requests/${id}`);
-    expect(doc).toMatchObject({ status: 'open_for_saleng', assigned_saleng_id: null, saleng_accepted: null });
+    expect(doc).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null, saleng_accepted: null });
     expect(await emu.getDoc('request_matches/m1')).toMatchObject({ match_status: 'rejected', ended_by: 'saleng', end_reason: 'อยู่ไกลเกินไป' });
-    // งานกลับมาอยู่ในรายการงานเปิดของตำบลนี้
-    await expect(page.locator('#openList .job')).toHaveCount(1);
+    await expect(page.locator('#assignedList .job')).toHaveCount(0);
   });
 
-  test('Admin ยกเลิกการจับคู่หลังยืนยัน → นับเป็นยกเลิกหลังยืนยัน', async ({ page, seed }) => {
+  test('ซาเล้งยกเลิกงานที่ยังไม่ยืนยัน → งานกลับไปรอ Admin มอบหมายใหม่', async ({ page, seed }) => {
+    const s1 = seed.salengs.S1;
+    const id = await createRequest(seed.users.A, { status: 'pending_match_confirm', requested_date: futureDate(5), ...matchedTo(s1, { channel: 'admin_assign' }) });
+    await loginSaleng(page, s1);
+    await page.locator('#mineList [data-act="cancel"]').click();
+    await expect(page.locator('#reasonDesc')).toContainText('Admin มอบหมายคนอื่น');
+    await page.locator('#reasonSubmitBtn').click();
+    await expect(page.locator('#toast')).toContainText('Admin จะมอบหมายคนอื่น');
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null });
+  });
+
+  test('Admin ยกเลิกการจับคู่หลังยืนยัน → นับเป็นยกเลิกหลังยืนยัน และกลับไปเลือกซาเล้งใหม่', async ({ page, seed }) => {
     const s1 = seed.salengs.S1;
     await emu.setDoc('request_matches/m2', { request_id: 'r2', saleng_id: s1.uid, match_channel: 'self_pick', match_status: 'confirmed' });
     const id = await createRequest(seed.users.A, { id: 'r2', status: 'confirmed', active_match_id: 'm2', ...matchedTo(s1) });
@@ -285,10 +336,12 @@ test.describe('การจับคู่', () => {
 
     await card.locator('.match-reason').fill('ซาเล้งรถเสีย');
     await card.locator('[data-act="release-confirm"]').click();
-    await expect(page.locator('#toast')).toContainText('ยกเลิกการจับคู่แล้ว');
+    await expect(page.locator('#toast')).toContainText('เลือกซาเล้งคนใหม่ได้เลย');
 
-    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'open_for_saleng', assigned_saleng_id: null });
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null });
     expect(await emu.getDoc('request_matches/m2')).toMatchObject({ match_status: 'cancelled', cancelled_after_confirm: true, ended_by: 'admin' });
+    const again = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
+    await expect(again.locator('.match-assign-btn')).toBeVisible();
   });
 
   test('แชท Admin ↔ ซาเล้ง ต่องาน', async ({ page, newPage, seed }) => {

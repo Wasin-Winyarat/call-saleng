@@ -227,6 +227,7 @@ test.describe('ซาเล้ง', () => {
     const othersJob = await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(S2) });
     expectDenied(await asUser.update(S1.idToken, `pickup_requests/${othersJob}`, { status: 'completed' }));
     expectDenied(await asUser.update(S1.idToken, `pickup_requests/${othersJob}`, { status: 'open_for_saleng', assigned_saleng_id: null }));
+    expectDenied(await asUser.update(S1.idToken, `pickup_requests/${othersJob}`, { status: 'pending_admin_review', assigned_saleng_id: null }));
 
     const notConfirmed = await createRequest(seed.users.A, { status: 'pending_match_confirm', ...matchedTo(S1) });
     expectDenied(await asUser.update(S1.idToken, `pickup_requests/${notConfirmed}`, { status: 'completed' }));

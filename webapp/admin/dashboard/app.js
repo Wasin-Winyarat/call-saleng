@@ -250,6 +250,8 @@ function renderStatusCounts() {
     const status = el.dataset.count;
     const count = status ? allRequests.filter((r) => r.data.status === status).length : allRequests.length;
     el.textContent = count;
+    // ปิด self-pick แล้ว: ซ่อนแท็บ "เปิดให้สาเล้งรับงาน" เว้นแต่ยังมีงานค้างในสถานะนี้ (งานเก่า)
+    if (status === "open_for_saleng" && !SALENG_SELF_PICK_ENABLED) el.closest(".chip").hidden = count === 0;
   });
 }
 
@@ -357,16 +359,19 @@ function buildDetail(id, data) {
 
   detail.appendChild(buildSummarizeOne(id, data));
 
+  // คำขอใหม่: เลือกซาเล้งในส่วน "มอบหมายซาเล้ง" (matching.js) แล้วกด Confirm หลังจับคู่ — ปุ่มที่นี่เหลือ Reject
+  // ("เปิดให้ซาเล้งรับเอง" แสดงเฉพาะเมื่อเปิด SALENG_SELF_PICK_ENABLED ใน saleng-helpers.js)
+  let rejectRow = null;
   if (data.status === "pending_admin_review") {
-    const actionRow = document.createElement("div");
-    actionRow.className = "action-row";
-    actionRow.innerHTML = `
-      <button type="button" class="btn btn-primary" data-action="confirm">Confirm</button>
+    rejectRow = document.createElement("div");
+    rejectRow.className = "action-row";
+    rejectRow.innerHTML = `
+      ${SALENG_SELF_PICK_ENABLED ? '<button type="button" class="btn btn-secondary" data-action="confirm">เปิดให้ซาเล้งรับเอง</button>' : ""}
       <button type="button" class="btn btn-danger" data-action="reject">ปฏิเสธคำขอ (Reject)</button>
     `;
-    actionRow.querySelector('[data-action="confirm"]').addEventListener("click", () => openActionModal(id, "confirm", data));
-    actionRow.querySelector('[data-action="reject"]').addEventListener("click", () => openActionModal(id, "reject", data));
-    detail.appendChild(actionRow);
+    const openBtn = rejectRow.querySelector('[data-action="confirm"]');
+    if (openBtn) openBtn.addEventListener("click", () => openActionModal(id, "confirm", data));
+    rejectRow.querySelector('[data-action="reject"]').addEventListener("click", () => openActionModal(id, "reject", data));
   }
 
   // แก้ไขวัน-เวลานัดรับ: admin ทำได้ทันทีโดยไม่เปลี่ยน status ตาม business rule (ยกเว้นงานที่จบไปแล้ว)
@@ -375,6 +380,7 @@ function buildDetail(id, data) {
   }
 
   detail.appendChild(buildMatchSection(id, data)); // matching.js
+  if (rejectRow) detail.appendChild(rejectRow);
   detail.appendChild(buildChatSection(id));
   return detail;
 }

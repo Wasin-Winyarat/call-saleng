@@ -266,3 +266,5 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 .cancel-box-title { font-weight: 700; color: var(--color-danger); margin-bottom: 4px; }
 .cancel-box-meta { font-size: 12px; color: var(--color-text-secondary); margin-top: 4px; }
 .cancel-preview { font-size: 12px; color: var(--color-danger); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.chip[hidden] { display: none; }

@@ -97,10 +97,10 @@ Collection อื่นที่มีอยู่ใน `database-schema.md` �
 
 ใช้ครบทั้ง 6 ค่าตาม `database-schema.md` แล้ว (กติกาเต็มอยู่ใน [docs/01-requirements/01-spec/20260912-002-saleng-auto-matching.md](docs/01-requirements/01-spec/20260912-002-saleng-auto-matching.md)):
 
-- `pending_admin_review` — สถานะเริ่มต้นตอน user ส่งคำขอ ([webapp/pickup-request/app.js](webapp/pickup-request/app.js))
-- `open_for_saleng` — admin กด "Confirm" (เขียน `opened_at`) หรือซาเล้ง/admin ปฏิเสธ-ยกเลิกการจับคู่ (ล้าง field `assigned_saleng_*` เป็น `null`)
-- `pending_match_confirm` — ซาเล้งกดรับเอง (`match_channel: self_pick`, `saleng_accepted: true`) หรือ admin มอบหมาย (`admin_assign`, รอซาเล้งกดตอบรับ → `saleng_accepted: true`)
-- `confirmed` — admin กด "ยืนยันการจับคู่" (ได้เฉพาะเมื่อ `saleng_accepted`) — ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง
+- `pending_admin_review` — สถานะเริ่มต้นตอน user ส่งคำขอ ([webapp/pickup-request/app.js](webapp/pickup-request/app.js)) — admin มอบหมายซาเล้งได้จากสถานะนี้เลย ([webapp/admin/dashboard/matching.js](webapp/admin/dashboard/matching.js) เรียงซาเล้งตำบลเดียวกับลูกค้าก่อน แล้วนอกตำบล) และเป็นสถานะที่งานกลับมาเมื่อยกเลิกการจับคู่ (`releasedStatus()`)
+- `open_for_saleng` — ใช้เฉพาะเมื่อเปิด self-pick (`SALENG_SELF_PICK_ENABLED` ใน [webapp/saleng-helpers.js](webapp/saleng-helpers.js) — **ปิดอยู่** แต่เก็บโค้ดไว้ทั้ง admin/ซาเล้ง/rules; e2e เปิดด้วย `enableSelfPick(page)`): admin กด "เปิดให้ซาเล้งรับเอง" (เขียน `opened_at`) หรือยกเลิกการจับคู่ (ล้าง field `assigned_saleng_*` เป็น `null`)
+- `pending_match_confirm` — admin มอบหมาย (`match_channel: admin_assign`, `saleng_accepted: true` ทันที — ไม่ต้องรอซาเล้งตอบรับ) หรือซาเล้งกดรับเอง (`self_pick`, เมื่อเปิด self-pick) — งานเก่าที่ `saleng_accepted: false` ซาเล้งยังกดตอบรับ/ปฏิเสธได้
+- `confirmed` — admin กด "✅ Confirm รายการนี้" (ได้เฉพาะเมื่อ `saleng_accepted`) — ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง
 - `completed` — ซาเล้งกด "ปิดงาน" พร้อมส่งใบเสร็จ (`receipts/{id}`) ใน batch เดียว — rules ไม่ให้ปิดงานโดยไม่มีใบเสร็จ
 - `cancelled` — admin กด "Reject" พร้อม `cancel_reason`
 

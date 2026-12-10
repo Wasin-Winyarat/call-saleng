@@ -112,7 +112,6 @@ test('ซาเล้ง: ฟอร์มใบเสร็จเพิ่มไ
   const s1 = seed.salengs.S1;
   await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(s1) });
   await loginSaleng(page, s1);
-  await page.locator('.tab[data-tab="mine"]').click();
   await page.locator('#mineList [data-act="complete"]').first().click();
   const add = page.locator('#receiptAddBtn');
   for (let i = 1; i < 6; i += 1) await add.click();

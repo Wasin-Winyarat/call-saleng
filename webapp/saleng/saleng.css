@@ -162,3 +162,5 @@ body {
 }
 .toast.show { opacity: .95; }
 .toast.error { background: var(--color-danger); }
+
+.tabs[hidden], .list-title[hidden], #openList[hidden] { display: none; }

@@ -1,4 +1,5 @@
-// หน้าหลักของซาเล้ง — ตรวจสถานะบัญชี (รออนุมัติ/ถูกปฏิเสธ/ระงับ) แล้วแสดง 2 แท็บ:
+// หน้าหลักของซาเล้ง — ตรวจสถานะบัญชี (รออนุมัติ/ถูกปฏิเสธ/ระงับ) แล้วแสดง 2 แท็บ
+// (ปิด self-pick — SALENG_SELF_PICK_ENABLED = false: ไม่มีแท็บ แสดงเฉพาะงานที่ Admin มอบหมายให้):
 //   งานใหม่  = งานที่ Admin มอบหมายให้ (รอตอบรับ) + งาน open_for_saleng ในตำบลที่ลงทะเบียน (กดรับเอง)
 //   งานของฉัน = งานที่รับแล้ว (รอ Admin ยืนยัน / ยืนยันแล้ว) — ยกเลิก, ปิดงาน, แชทกับ Admin
 // กติกาโควตาและกำหนดเวลายกเลิกอยู่ใน saleng-helpers.js
@@ -107,7 +108,7 @@ function subscribeJobs() {
   }, (err) => console.error("โหลดงานของฉันไม่สำเร็จ", err));
 
   const areas = (profile.service_sub_districts || []).slice(0, 30); // where-in รับได้ไม่เกิน 30 ค่า
-  if (areas.length) {
+  if (SALENG_SELF_PICK_ENABLED && areas.length) {
     db.collection("pickup_requests")
       .where("status", "==", "open_for_saleng")
       .where("sub_district", "in", areas)
@@ -152,7 +153,9 @@ function render() {
   openList.innerHTML = open.length ? "" : '<div class="empty-note">ยังไม่มีงานใหม่ในตำบลของคุณ — งานใหม่จะเด้งขึ้นมาที่นี่ทันที</div>';
   open.forEach((job) => openList.appendChild(openCard(job, load)));
 
-  mineList.innerHTML = holding.length ? "" : '<div class="empty-note">ยังไม่มีงานที่รับไว้ — ไปที่แท็บ "งานใหม่" เพื่อรับงาน</div>';
+  mineList.innerHTML = holding.length ? "" : (SALENG_SELF_PICK_ENABLED
+    ? '<div class="empty-note">ยังไม่มีงานที่รับไว้ — ไปที่แท็บ "งานใหม่" เพื่อรับงาน</div>'
+    : '<div class="empty-note">ยังไม่มีงาน — เมื่อ Admin มอบหมายงานให้ งานจะขึ้นที่นี่ทันที</div>');
   holding.forEach((job) => mineList.appendChild(mineCard(job)));
 
   setCount("countNew", awaitingMe.length + open.length);
@@ -263,6 +266,13 @@ function mineCard(job) {
 }
 
 // ---------- แท็บ ----------
+// ปิด self-pick: ไม่มีงานเปิดให้กดรับ → ซ่อนแท็บ แสดงงานของฉันเลย (งานเก่าที่รอตอบรับยังขึ้นด้านบน)
+if (!SALENG_SELF_PICK_ENABLED) {
+  document.getElementById("jobTabs").hidden = true;
+  document.getElementById("openTitle").hidden = true;
+  openList.hidden = true;
+  document.getElementById("tab-mine").hidden = false;
+}
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((t) => {
@@ -349,12 +359,12 @@ async function acceptAssigned(job, button) {
   }
 }
 
-// ปฏิเสธงานที่มอบหมาย / ยกเลิกงานที่รับไว้ → งานกลับเป็น open_for_saleng ให้คนอื่นรับ
+// ปฏิเสธงานที่มอบหมาย / ยกเลิกงานที่รับไว้ → งานกลับไปให้ Admin เลือกซาเล้งใหม่ (หรือเปิดรับ ถ้าเปิด self-pick)
 async function releaseJob(job, kind, reason) {
   const afterConfirm = job.status === "confirmed";
   const batch = db.batch();
   batch.update(db.collection("pickup_requests").doc(job.id), {
-    status: "open_for_saleng",
+    status: releasedStatus(),
     assigned_saleng_id: null,
     assigned_saleng_name: null,
     assigned_saleng_phone: null,
@@ -364,7 +374,7 @@ async function releaseJob(job, kind, reason) {
     assigned_at: null,
     accepted_at: null,
     active_match_id: null,
-    opened_at: serverTime(),
+    opened_at: SALENG_SELF_PICK_ENABLED ? serverTime() : null,
   });
   if (job.active_match_id) {
     batch.update(db.collection("request_matches").doc(job.active_match_id), {
@@ -518,7 +528,7 @@ function openReasonModal(kind, job) {
   const deadline = job.status === "confirmed" ? cancelDeadline(job) : null;
   reasonDesc.textContent = kind === "decline"
     ? "งานจะกลับไปให้ Admin มอบหมายคนอื่น"
-    : `งานจะกลับไปเปิดให้ซาเล้งคนอื่นรับ${deadline ? ` (ยกเลิกเองได้ถึง ${formatDateTime(deadline)})` : ""}${job.status === "confirmed" ? " — การยกเลิกหลัง Admin ยืนยันจะถูกนับในสถิติ" : ""}`;
+    : `${SALENG_SELF_PICK_ENABLED ? "งานจะกลับไปเปิดให้ซาเล้งคนอื่นรับ" : "งานจะกลับไปให้ Admin มอบหมายคนอื่น"}${deadline ? ` (ยกเลิกเองได้ถึง ${formatDateTime(deadline)})` : ""}${job.status === "confirmed" ? " — การยกเลิกหลัง Admin ยืนยันจะถูกนับในสถิติ" : ""}`;
   reasonList.innerHTML = REASONS[kind].map((r, i) =>
     `<label class="reason-item"><input type="radio" name="reason" value="${escapeHtml(r)}" ${i === 0 ? "checked" : ""}> ${escapeHtml(r)}</label>`).join("");
   reasonOther.value = "";
@@ -558,7 +568,7 @@ reasonForm.addEventListener("submit", async (e) => {
   try {
     await releaseJob(job, kind, reason);
     closeReasonModal();
-    showToast(kind === "decline" ? "ปฏิเสธงานแล้ว" : "ยกเลิกงานแล้ว — งานกลับไปเปิดให้คนอื่นรับ");
+    showToast(kind === "decline" ? "ปฏิเสธงานแล้ว" : (SALENG_SELF_PICK_ENABLED ? "ยกเลิกงานแล้ว — งานกลับไปเปิดให้คนอื่นรับ" : "ยกเลิกงานแล้ว — Admin จะมอบหมายคนอื่น"));
   } catch (err) {
     console.error(err);
     showToast("ทำรายการไม่สำเร็จ กรุณาลองใหม่", true);

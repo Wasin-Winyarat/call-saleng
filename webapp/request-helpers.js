@@ -11,17 +11,19 @@ const STATUS_LABEL = {
   completed: "เสร็จสิ้น",
 };
 
+// Admin จับคู่ซาเล้งให้ (pending_match_confirm; open_for_saleng = งานเปิดให้ซาเล้งรับเอง ถ้าเปิด self-pick)
+// แล้วกด Confirm → ยืนยันแล้ว (ลูกค้าเห็นข้อมูลซาเล้ง)
 const PROGRESS_STEPS = [
   { label: "ส่งคำขอ", statuses: ["pending_admin_review"] },
-  { label: "Admin ยืนยัน", statuses: ["open_for_saleng"] },
-  { label: "สาเล้งรับงาน", statuses: ["pending_match_confirm", "confirmed"] },
+  { label: "จับคู่ซาเล้ง", statuses: ["open_for_saleng", "pending_match_confirm"] },
+  { label: "ยืนยันแล้ว", statuses: ["confirmed"] },
   { label: "เสร็จสิ้น", statuses: ["completed"] },
 ];
 
 const STATUS_HINT = {
   pending_admin_review: "Admin กำลังตรวจสอบคำขอของคุณ",
   open_for_saleng: "Admin ยืนยันแล้ว กำลังหาสาเล้งมารับงาน",
-  pending_match_confirm: "มีสาเล้งรับงานแล้ว รอยืนยันการจับคู่",
+  pending_match_confirm: "Admin จับคู่สาเล้งให้แล้ว รอยืนยันรายการ",
   confirmed: "สาเล้งจะเข้ารับตามวันเวลาที่นัดไว้",
   completed: "เข้ารับขยะเรียบร้อยแล้ว ขอบคุณที่ช่วยรีไซเคิล",
 };

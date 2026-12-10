@@ -73,4 +73,9 @@ const TINY_PNG = Buffer.from(
 );
 const pngFile = (name) => ({ name, mimeType: 'image/png', buffer: TINY_PNG });
 
-module.exports = { test, expect: base.expect, loginUser, loginAdmin, loginSaleng, openAdminCard, pngFile };
+// เปิด flow self-pick ที่ปิดไว้ (SALENG_SELF_PICK_ENABLED ใน saleng-helpers.js) ให้หน้านี้ — เรียกก่อน goto/login
+async function enableSelfPick(page) {
+  await page.addInitScript(() => { window.__SALENG_SELF_PICK__ = true; });
+}
+
+module.exports = { test, expect: base.expect, loginUser, loginAdmin, loginSaleng, openAdminCard, pngFile, enableSelfPick };

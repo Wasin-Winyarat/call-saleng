@@ -191,7 +191,8 @@ service cloud.firestore {
       // ซาเล้ง: แก้ได้เฉพาะ field การจับคู่ และเฉพาะการเปลี่ยนสถานะที่กำหนด
       //   รับงานเอง (self-pick): open_for_saleng → pending_match_confirm โดยผูกกับตัวเอง
       //   งานของตัวเอง: ตอบรับงานที่ admin มอบหมาย (คง pending_match_confirm), ปฏิเสธ/ยกเลิก (→ open_for_saleng
-      //   และล้าง assigned_saleng_id เป็น null), ปิดงาน (confirmed → completed)
+      //   หรือ pending_admin_review เมื่อปิด self-pick ให้ Admin มอบหมายใหม่ — ล้าง assigned_saleng_id เป็น null),
+      //   ปิดงาน (confirmed → completed)
       // ข้อจำกัด: กำหนดเวลายกเลิกหลัง Admin ยืนยัน และโควตาคิว ตรวจฝั่ง client เท่านั้น (rules คำนวณจากวัน/รอบนัดไม่ได้สะดวก)
       allow update: if isAdmin() ||
         (isOwner(resource.data.user_id) &&
@@ -212,7 +213,7 @@ service cloud.firestore {
                request.resource.data.status == 'pending_match_confirm' &&
                request.resource.data.assigned_saleng_id == request.auth.uid) ||
               (resource.data.status in ['pending_match_confirm', 'confirmed'] &&
-               request.resource.data.status == 'open_for_saleng' &&
+               request.resource.data.status in ['open_for_saleng', 'pending_admin_review'] &&
                request.resource.data.assigned_saleng_id == null) ||
               (resource.data.status == 'confirmed' &&
                request.resource.data.status == 'completed' &&

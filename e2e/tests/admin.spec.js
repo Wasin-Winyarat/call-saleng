@@ -1,5 +1,5 @@
 // ฝั่ง Admin: login / Confirm / Reject (ต้องมีเหตุผล) / แก้วัน-เวลานัด / แชทกับลูกค้า
-const { test, expect, loginUser, loginAdmin, openAdminCard } = require('../lib/fixtures');
+const { test, expect, loginUser, loginAdmin, openAdminCard, enableSelfPick } = require('../lib/fixtures');
 const { createRequest, futureDate, PASSWORD } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
@@ -35,7 +35,18 @@ test.describe('Admin login', () => {
 });
 
 test.describe('ตรวจคำขอ', () => {
-  test('Confirm → สถานะเปลี่ยนเป็นเปิดให้ซาเล้งรับงาน', async ({ page, seed }) => {
+  test('คำขอใหม่: ไม่มีปุ่มเปิดให้ซาเล้งรับเอง (ปิด self-pick) — มีส่วนมอบหมายซาเล้ง + Reject / ซ่อนแท็บเปิดรับ', async ({ page, seed }) => {
+    await createRequest(seed.users.A);
+    await loginAdmin(page, seed.admin);
+    const card = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
+    await expect(card.locator('[data-action="confirm"]')).toHaveCount(0);
+    await expect(card.locator('.match-assign-btn')).toBeVisible();
+    await expect(card.locator('[data-action="reject"]')).toBeVisible();
+    await expect(page.locator('#filterRow .chip[data-status="open_for_saleng"]')).toBeHidden();
+  });
+
+  test('(self-pick เปิด) เปิดให้ซาเล้งรับเอง → สถานะเปลี่ยนเป็นเปิดให้ซาเล้งรับงาน', async ({ page, seed }) => {
+    await enableSelfPick(page);
     const id = await createRequest(seed.users.A);
     await loginAdmin(page, seed.admin);
     const card = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
@@ -115,7 +126,7 @@ test.describe('ตรวจคำขอ', () => {
     const id = await createRequest(seed.users.A);
     await loginAdmin(page, seed.admin);
     const card = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
-    await card.locator('[data-action="confirm"]').click();
+    await card.locator('[data-action="reject"]').click();
     await page.locator('#modalCancelBtn').click();
     await expect(page.locator('#confirmModal')).not.toHaveClass(/open/);
     expect((await emu.getDoc(`pickup_requests/${id}`)).status).toBe('pending_admin_review');

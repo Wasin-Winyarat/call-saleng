@@ -172,25 +172,23 @@ async function seedDemo(browser) {
   // ---- คำขอของลูกค้า B (สมชาย) ----
   await createRequest(B, {
     id: 'demo_b1_open', waste_types: ['พลาสติก', 'กระดาษ'], estimated_quantity_description: 'กลาง (5–15 กก.)',
-    requested_date: futureDate(4), time_slot: '08:00-13:00', status: 'open_for_saleng', opened_at: new Date(now - 3 * HOUR),
-    created_at: new Date(now - 4 * HOUR),
+    requested_date: futureDate(4), time_slot: '08:00-13:00', created_at: new Date(now - 4 * HOUR),
   });
   await createRequest(B, {
     id: 'demo_b2_assigned', waste_types: ['อลูมิเนียม'], requested_date: futureDate(5), time_slot: '13:00-18:00',
-    status: 'pending_match_confirm', ...matchedTo(S1, { channel: 'admin_assign', accepted: false }), active_match_id: 'demo_mb2',
+    status: 'pending_match_confirm', ...matchedTo(S1, { channel: 'admin_assign' }), active_match_id: 'demo_mb2',
     created_at: new Date(now - 5 * HOUR),
   });
-  await emu.setDoc('request_matches/demo_mb2', { request_id: 'demo_b2_assigned', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'pending_saleng_accept', created_at: new Date(now - HOUR) });
+  await emu.setDoc('request_matches/demo_mb2', { request_id: 'demo_b2_assigned', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'pending_admin_confirm_user', created_at: new Date(now - HOUR) });
   await createRequest(B, {
     id: 'demo_b3_picked', waste_types: ['ขวดแก้ว'], estimated_quantity_description: 'น้อย (<5 กก.)',
-    requested_date: futureDate(6), time_slot: '08:00-13:00', status: 'pending_match_confirm', ...matchedTo(S1),
+    requested_date: futureDate(6), time_slot: '08:00-13:00', status: 'pending_match_confirm', ...matchedTo(S1, { channel: 'admin_assign' }),
     accepted_at: new Date(now - 30 * 60 * 1000), active_match_id: 'demo_mb3', created_at: new Date(now - 6 * HOUR),
   });
-  await emu.setDoc('request_matches/demo_mb3', { request_id: 'demo_b3_picked', saleng_id: S1.uid, match_channel: 'self_pick', match_status: 'pending_admin_confirm', created_at: new Date(now - HOUR / 2) });
+  await emu.setDoc('request_matches/demo_mb3', { request_id: 'demo_b3_picked', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'pending_admin_confirm_user', created_at: new Date(now - HOUR / 2) });
   await createRequest(B, {
     id: 'demo_b4_nosaleng', waste_types: ['กระดาษ'], sub_district: 'ริมกก', village_no: '2', address_text: '45 ซ.2', landmark: 'ข้างวัด',
-    requested_date: futureDate(4), time_slot: '13:00-18:00', status: 'open_for_saleng', opened_at: new Date(now - 30 * 60 * 1000),
-    created_at: new Date(now - 7 * HOUR),
+    requested_date: futureDate(4), time_slot: '13:00-18:00', created_at: new Date(now - 7 * HOUR),
   });
   await createRequest(B, {
     id: 'demo_b5_pending', waste_types: ['เหล็ก'], requested_date: futureDate(7), time_slot: '13:00-18:00', created_at: new Date(now - 20 * 60 * 1000),
@@ -261,7 +259,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await shot(page, 'user-07-request-form', { fullPage: true });
 
     await page.goto('/tracking/index.html');
-    await page.locator('#requestList .request-card').nth(3).waitFor();
+    await page.locator('#requestList .request-card').first().waitFor(); // แท็บเริ่มต้น = กำลังดำเนินการ
     await shot(page, 'user-08-tracking', { fullPage: true });
 
     await page.goto('/request-detail/index.html?id=demo_r1_pending');
@@ -316,7 +314,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await shotAround(page.locator('#confirmModal .modal-box'), 'admin-04-reject-modal', 140);
     await page.locator('#modalCancelBtn').click();
 
-    card = await openAdminCard(page, { status: 'open_for_saleng', text: 'รอบเวียง' });
+    card = await openAdminCard(page, { status: 'pending_admin_review', text: 'พลาสติก, กระดาษ' });
     await shotEl(card, 'admin-06-assign');
 
     card = await openAdminCard(page, { status: 'pending_match_confirm', text: 'ขวดแก้ว' });
@@ -403,10 +401,7 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     }
 
     await loginSaleng(page, S1);
-    await page.locator('#openList .btn-primary').first().waitFor();
-    await shot(page, 'saleng-05-new-jobs', { fullPage: true });
-
-    await page.locator('.tab[data-tab="mine"]').click();
+    // ปิด self-pick: ไม่มีแท็บงานใหม่ — หน้างานแสดงงานที่ Admin มอบหมายให้เลย
     await page.locator('#mineList [data-act="complete"]').first().waitFor();
     await shot(page, 'saleng-06-my-jobs', { fullPage: true });
 
