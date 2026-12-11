@@ -8,7 +8,9 @@
 const ADMIN_REQUEST_TABS = [
   { status: "pending_admin_review", label: "รอมอบหมายซาเล้ง" },
   { status: "open_for_saleng", label: "เปิดให้สาเล้งรับงาน", selfPickOnly: true },
-  { status: "pending_match_confirm", label: "รอ Confirm" },
+  // งานใหม่ไม่ผ่าน "รอ Confirm" แล้ว (มอบหมาย = ยืนยันทันที) — หน้าอื่นไม่นับจำนวน จึงซ่อนลิงก์นี้เว้นแต่เปิด self-pick;
+  // งานเก่าที่ค้างยังเห็นได้จากแท็บในหน้าคำขอ (ขึ้นเองเมื่อมีงาน) หรือ "ทั้งหมด"
+  { status: "pending_match_confirm", label: "รอ Confirm", selfPickOnly: true },
   { status: "confirmed", label: "ยืนยันแล้ว" },
   { status: "completed", label: "เสร็จสิ้น" },
   { status: "cancelled", label: "ยกเลิกแล้ว" },

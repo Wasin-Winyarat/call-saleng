@@ -61,6 +61,7 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page).toHaveURL(/\/admin\/salengs\//);
     await expect(page.locator('#adminMenu summary')).toContainText('ซาเล้ง');
     // หน้าอื่น: แท็บสถานะเป็นลิงก์กลับไปหน้าคำขอที่แท็บนั้น
+    await expect(page.locator('#adminTabs a.chip')).toHaveText(['รอมอบหมายซาเล้ง', 'ยืนยันแล้ว', 'เสร็จสิ้น', 'ยกเลิกแล้ว', 'ทั้งหมด']); // ไม่มี "รอ Confirm" / "เปิดให้สาเล้งรับงาน" เมื่อปิด self-pick
     await page.locator('#adminTabs a.chip', { hasText: 'เสร็จสิ้น' }).click();
     await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html\?status=completed/);
     await expect(page.locator('#filterRow .chip.active')).toHaveAttribute('data-status', 'completed');
