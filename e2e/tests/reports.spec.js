@@ -10,6 +10,7 @@ const statValue = (scope, label) => scope.locator('.stat-card', { has: scope.pag
 
 async function openReports(page, admin) {
   await loginAdmin(page, admin);
+  await page.locator('#adminMenu summary').click();
   await page.locator('.admin-nav-item', { hasText: 'รายงาน' }).click();
   await expect(page).toHaveURL(/\/admin\/reports\/index\.html/);
   await expect(page.locator('#loadState')).toBeHidden();

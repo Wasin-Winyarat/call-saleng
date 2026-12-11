@@ -17,17 +17,42 @@
   background: var(--color-primary-100); color: var(--color-primary-700);
 }
 
-.admin-nav { display: flex; align-self: stretch; gap: 4px; }
+/* เมนู "จัดการ" (dropdown) — ซาเล้ง / ราคากลาง / Banner / รายงาน */
+.admin-menu { position: relative; }
+.admin-menu-btn {
+  list-style: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  border: 1px solid var(--color-neutral-300); border-radius: var(--radius-full); cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; user-select: none;
+}
+.admin-menu-btn::-webkit-details-marker { display: none; }
+.admin-menu-btn:hover, .admin-menu[open] .admin-menu-btn { border-color: var(--color-primary-600); }
+.admin-menu.active .admin-menu-btn { background: var(--color-primary-100); border-color: var(--color-primary-600); color: var(--color-primary-700); }
+.admin-menu-caret { font-size: 11px; color: var(--color-text-secondary); }
+.admin-menu-list {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 180px; padding: 6px;
+  display: flex; flex-direction: column; background: var(--color-neutral-card);
+  border: 1px solid var(--color-neutral-300); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+}
 .admin-nav-item {
-  position: relative; display: flex; align-items: center; gap: 6px; padding: 0 14px;
-  font-size: 14px; font-weight: 600; color: var(--color-text-secondary); text-decoration: none;
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px;
+  font-size: 14px; font-weight: 600; color: var(--color-text-primary); text-decoration: none;
 }
-.admin-nav-item:hover { color: var(--color-text-primary); }
-.admin-nav-item.active { color: var(--color-primary-700); }
-.admin-nav-item.active::after {
-  content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
-  border-radius: 3px 3px 0 0; background: var(--color-primary-600);
+.admin-nav-item:hover { background: var(--color-neutral-100, #f3f4f1); }
+.admin-nav-item.active { color: var(--color-primary-700); background: var(--color-primary-100); }
+
+/* แถวล่าง: แท็บสถานะคำขอ (เมนูหลัก) */
+.admin-tabs { border-top: 1px solid var(--color-neutral-300); }
+.admin-tabs-inner { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+.admin-tabs .chip-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: none; margin: 0; }
+.admin-tabs .chip-row::-webkit-scrollbar { display: none; }
+.admin-tabs .chip {
+  flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; margin-bottom: 0;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--color-text-secondary); white-space: nowrap;
+  background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; text-decoration: none;
 }
+.admin-tabs .chip:hover { color: var(--color-text-primary); }
+.admin-tabs .chip.active { color: var(--color-primary-700); border-bottom-color: var(--color-primary-600); }
+.admin-tabs .chip[hidden] { display: none; }
 
 .admin-account { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .admin-nav-item, .admin-icon-btn, .admin-logout, .admin-user-name { white-space: nowrap; }
@@ -64,15 +89,16 @@
 
 /* ---------- มือถือ/จอแคบ: แถวบน = แบรนด์ + บัญชี, แถวล่าง = เมนู ---------- */
 @media (max-width: 720px) {
-  .admin-header-inner { height: auto; flex-wrap: wrap; gap: 0 12px; padding: 10px 16px 0; }
-  .admin-nav { order: 3; width: 100%; height: 44px; margin-top: 6px; }
-  .admin-nav-item { flex: 1; justify-content: center; }
-  .admin-brand-name { font-size: 15px; }
+  .admin-header-inner { gap: 10px; padding: 0 12px; height: 56px; }
+  .admin-tabs-inner { padding: 0 8px; }
+  .admin-tabs .chip { padding: 10px 10px; font-size: 13px; }
+  .admin-brand-name { display: none; }
   .admin-icon-btn-label, .admin-user-name { display: none; }
   .admin-icon-btn { padding: 0 10px; }
   .admin-user { border-left: none; padding-left: 0; }
   .admin-account { gap: 6px; }
   .admin-brand-logo { width: 30px; height: 30px; }
+  .admin-menu-btn { padding: 0 10px; }
 }
 
 @media (max-width: 420px) {
@@ -80,3 +106,5 @@
   .page-head { flex-direction: column; align-items: stretch; }
   .page-head-actions .btn { flex: 1; }
 }
+
+.admin-tabs .chip-row.searching .chip.active { color: var(--color-text-secondary); border-bottom-color: transparent; }

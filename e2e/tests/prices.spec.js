@@ -22,6 +22,7 @@ test('ค่าเรียกเก็บขยะตามน้ำหนั�
 
 test('Admin: ยังไม่มีประเภท → เพิ่มชุดเริ่มต้น → ตั้งราคา → เพิ่มประเภทใหม่ → ปิดใช้งาน', async ({ page, seed }) => {
   await loginAdmin(page, seed.admin);
+  await page.locator('#adminMenu summary').click();
   await page.locator('.admin-nav-item', { hasText: 'ราคากลาง' }).click();
   await expect(page).toHaveURL(/\/admin\/prices\/index\.html/);
 

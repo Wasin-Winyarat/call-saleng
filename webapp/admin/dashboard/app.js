@@ -28,7 +28,9 @@ const searchNote = document.getElementById("searchNote");
 
 let currentAdminUid = null;
 let currentAdminName = "";
-let currentFilter = "pending_admin_review";
+// ?status= มาจากแท็บสถานะในหัวของหน้า admin อื่น (admin-shell.js) — "all" = ทั้งหมด
+const statusParam = new URLSearchParams(window.location.search).get("status");
+let currentFilter = statusParam === "all" ? "" : (statusParam && document.querySelector(`#filterRow .chip[data-status="${CSS.escape(statusParam)}"]`) ? statusParam : "pending_admin_review");
 let unsubscribeRequests = null;
 let pendingAction = null;
 let lastLoadedRequests = [];

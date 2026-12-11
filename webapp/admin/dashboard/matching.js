@@ -106,7 +106,7 @@ function buildAssignForm(wrap, id, data) {
 
   wrap.innerHTML = `<div class="match-title">🛺 มอบหมายซาเล้ง</div>`;
   if (!candidates.length) {
-    wrap.innerHTML += '<div class="match-note">ยังไม่มีซาเล้งที่อนุมัติแล้ว — อนุมัติได้ที่เมนู "ซาเล้ง" ด้านบน</div>';
+    wrap.innerHTML += '<div class="match-note">ยังไม่มีซาเล้งที่อนุมัติแล้ว — อนุมัติได้ที่ "จัดการ → ซาเล้ง" ด้านบน</div>';
     return;
   }
 

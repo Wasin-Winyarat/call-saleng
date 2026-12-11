@@ -45,6 +45,28 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#filterRow .chip[data-status="open_for_saleng"]')).toBeHidden();
   });
 
+  test('หัวหน้า admin: แท็บสถานะคำขอเป็นเมนูหลัก + เมนู "จัดการ" รวมซาเล้ง/ราคากลาง/Banner/รายงาน', async ({ page, seed }) => {
+    await createRequest(seed.users.A);
+    await createRequest(seed.users.B, { status: 'completed' });
+    await loginAdmin(page, seed.admin);
+    // แท็บสถานะอยู่ในหัว (ย้ายจากเนื้อหา) และยังกรองได้
+    await expect(page.locator('#adminHeader #filterRow .chip[data-status="pending_admin_review"]')).toBeVisible();
+    await page.locator('#adminHeader #filterRow .chip[data-status="completed"]').click();
+    await expect(page.locator('.request-card')).toHaveCount(1);
+    // เมนูจัดการ: ปิดอยู่ → เปิดแล้วเห็น 4 หน้า
+    await expect(page.locator('.admin-nav-item', { hasText: 'ซาเล้ง' })).toBeHidden();
+    await page.locator('#adminMenu summary').click();
+    await expect(page.locator('#adminMenu .admin-nav-item')).toHaveText([/ซาเล้ง/, /ราคากลาง/, /Banner/, /รายงาน/]);
+    await page.locator('.admin-nav-item', { hasText: 'ซาเล้ง' }).click();
+    await expect(page).toHaveURL(/\/admin\/salengs\//);
+    await expect(page.locator('#adminMenu summary')).toContainText('ซาเล้ง');
+    // หน้าอื่น: แท็บสถานะเป็นลิงก์กลับไปหน้าคำขอที่แท็บนั้น
+    await page.locator('#adminTabs a.chip', { hasText: 'เสร็จสิ้น' }).click();
+    await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html\?status=completed/);
+    await expect(page.locator('#filterRow .chip.active')).toHaveAttribute('data-status', 'completed');
+    await expect(page.locator('.request-card')).toHaveCount(1);
+  });
+
   test('แท็บตาม flow ใหม่: งานเก่าที่ค้าง "เปิดให้สาเล้งรับงาน" รวมอยู่ในแท็บรอมอบหมายซาเล้ง และมอบหมายได้', async ({ page, seed }) => {
     await createRequest(seed.users.A);
     await createRequest(seed.users.B, { status: 'open_for_saleng' });

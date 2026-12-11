@@ -268,3 +268,7 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 .cancel-preview { font-size: 12px; color: var(--color-danger); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .chip[hidden] { display: none; }
+
+/* แท็บสถานะ (#filterRow) ถูกย้ายขึ้นไปในหัวของหน้าโดย admin-shell.js — ซ่อนไว้ก่อนย้าย (ระหว่างรอ login) กันแท็บกระพริบในเนื้อหา */
+.request-status-tabs { display: none; }
+.admin-tabs .request-status-tabs { display: flex; }
