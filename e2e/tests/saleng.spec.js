@@ -307,6 +307,14 @@ test.describe('การจับคู่', () => {
     await loginUser(userPage, seed.users.A);
     await userPage.goto(`/request-detail/index.html?id=${id}`);
     await expect(userPage.locator('.saleng-card')).toContainText(S2.name);
+
+    // ข้อความอัตโนมัติถึงลูกค้าในแชทของคำขอ: ชื่อ + เบอร์ (+ ทะเบียน) ของซาเล้งคนใหม่
+    const autoMsgs = (await emu.listDocs('chat_messages')).filter((m) => m.request_id === id && m.auto_message === 'saleng_changed');
+    expect(autoMsgs).toHaveLength(1);
+    expect(autoMsgs[0]).toMatchObject({ sender_role: 'admin' });
+    for (const part of [S2.name, doc.assigned_saleng_phone, S2.plate]) expect(autoMsgs[0].message_text).toContain(part);
+    await userPage.goto(`/chat/index.html?id=${id}`);
+    await expect(userPage.locator('.chat-bubble').last()).toContainText(doc.assigned_saleng_phone);
   });
 
   test('งานเก่าที่ซาเล้งยังไม่ตอบรับ → Admin กด Confirm ได้เลย', async ({ page, seed }) => {

@@ -302,6 +302,12 @@ function openChangeForm(wrap, id, data) {
   button.addEventListener("click", () => changeSaleng(id, data, candidates[select.value].saleng, box.querySelector(".match-reason").value.trim(), button));
 }
 
+// ข้อความอัตโนมัติถึงลูกค้าเมื่อเปลี่ยนซาเล้ง — บอกชื่อ เบอร์ (และทะเบียนรถถ้ามี) ของคนใหม่
+function salengChangedMessage(saleng) {
+  const plate = saleng.vehicle_plate ? `\nทะเบียนรถ: ${saleng.vehicle_plate}` : "";
+  return `🔄 แจ้งเปลี่ยนซาเล้งผู้เข้ารับงาน\nซาเล้งคนใหม่: ${saleng.full_name}\nเบอร์ติดต่อ: ${saleng.phone_number}${plate}\nขออภัยในความไม่สะดวก หากมีข้อสงสัยตอบกลับในแชทนี้ได้เลย`;
+}
+
 async function changeSaleng(id, data, saleng, reason, button) {
   button.disabled = true;
   const requestRef = db.collection("pickup_requests").doc(id);
@@ -322,8 +328,17 @@ async function changeSaleng(id, data, saleng, reason, button) {
         });
       }
       tx.set(matchRef, confirmedMatchDoc(id, saleng.id));
+      // แจ้งลูกค้าอัตโนมัติในแชทของคำขอ (chat_messages) — ลูกค้าเห็น badge ข้อความใหม่จาก Admin
+      tx.set(db.collection("chat_messages").doc(), {
+        request_id: id,
+        sender_role: "admin",
+        sender_id: currentAdminUid,
+        message_text: salengChangedMessage(saleng),
+        auto_message: "saleng_changed",
+        sent_at: serverNow(),
+      });
     });
-    showToast(`เปลี่ยนเป็น ${saleng.full_name} แล้ว — ลูกค้าเห็นข้อมูลซาเล้งคนใหม่`);
+    showToast(`เปลี่ยนเป็น ${saleng.full_name} แล้ว — แจ้งชื่อและเบอร์ซาเล้งคนใหม่ให้ลูกค้าในแชทแล้ว`);
   } catch (err) {
     console.error(err);
     showToast(err.message === "changed" ? "คำขอนี้เปลี่ยนสถานะหรือซาเล้งไปแล้ว ลองเปิดใหม่" : "เปลี่ยนซาเล้งไม่สำเร็จ", true);
