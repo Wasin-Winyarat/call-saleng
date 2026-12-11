@@ -176,16 +176,16 @@ async function seedDemo(browser) {
   });
   await createRequest(B, {
     id: 'demo_b2_assigned', waste_types: ['อลูมิเนียม'], requested_date: futureDate(5), time_slot: '13:00-18:00',
-    status: 'pending_match_confirm', ...matchedTo(S1, { channel: 'admin_assign' }), active_match_id: 'demo_mb2',
+    status: 'confirmed', ...matchedTo(S1, { channel: 'admin_assign' }), match_confirmed_at: new Date(now - HOUR), active_match_id: 'demo_mb2',
     created_at: new Date(now - 5 * HOUR),
   });
-  await emu.setDoc('request_matches/demo_mb2', { request_id: 'demo_b2_assigned', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'pending_admin_confirm_user', created_at: new Date(now - HOUR) });
+  await emu.setDoc('request_matches/demo_mb2', { request_id: 'demo_b2_assigned', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'confirmed', created_at: new Date(now - HOUR) });
   await createRequest(B, {
     id: 'demo_b3_picked', waste_types: ['ขวดแก้ว'], estimated_quantity_description: 'น้อย (<5 กก.)',
-    requested_date: futureDate(6), time_slot: '08:00-13:00', status: 'pending_match_confirm', ...matchedTo(S1, { channel: 'admin_assign' }),
+    requested_date: futureDate(6), time_slot: '08:00-13:00', status: 'confirmed', ...matchedTo(S1, { channel: 'admin_assign' }), match_confirmed_at: new Date(now - HOUR / 2),
     accepted_at: new Date(now - 30 * 60 * 1000), active_match_id: 'demo_mb3', created_at: new Date(now - 6 * HOUR),
   });
-  await emu.setDoc('request_matches/demo_mb3', { request_id: 'demo_b3_picked', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'pending_admin_confirm_user', created_at: new Date(now - HOUR / 2) });
+  await emu.setDoc('request_matches/demo_mb3', { request_id: 'demo_b3_picked', saleng_id: S1.uid, match_channel: 'admin_assign', match_status: 'confirmed', created_at: new Date(now - HOUR / 2) });
   await createRequest(B, {
     id: 'demo_b4_nosaleng', waste_types: ['กระดาษ'], sub_district: 'ริมกก', village_no: '2', address_text: '45 ซ.2', landmark: 'ข้างวัด',
     requested_date: futureDate(4), time_slot: '13:00-18:00', created_at: new Date(now - 7 * HOUR),
@@ -317,10 +317,13 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     card = await openAdminCard(page, { status: 'pending_admin_review', text: 'พลาสติก, กระดาษ' });
     await shotEl(card, 'admin-06-assign');
 
-    card = await openAdminCard(page, { status: 'pending_match_confirm', text: 'ขวดแก้ว' });
-    await shotEl(card, 'admin-07-confirm-match');
+    card = await openAdminCard(page, { status: 'confirmed', text: 'ขวดแก้ว' });
+    await card.locator('[data-act="change"]').click();
+    await card.locator('.match-change .match-reason').fill('ลุงดำแจ้งว่าวันนั้นไม่ว่าง');
+    await shotEl(card.locator('.match-section'), 'admin-07-change-saleng');
+    await card.locator('[data-act="change"]').click(); // ปิดกล่องเปลี่ยนซาเล้ง
     await card.locator('[data-act="release"]').click();
-    await card.locator('.match-reason').fill('ซาเล้งแจ้งว่ารถเสีย');
+    await card.locator('.match-release .match-reason').fill('ซาเล้งแจ้งว่ารถเสีย');
     await shotEl(card.locator('.match-section'), 'admin-08-release');
 
     card = await openAdminCard(page, { status: 'confirmed', text: 'สมหญิง' });

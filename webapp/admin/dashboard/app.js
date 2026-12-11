@@ -262,6 +262,8 @@ function renderStatusCounts() {
     el.textContent = count;
     // ปิด self-pick: ไม่มีแท็บ "เปิดให้สาเล้งรับงาน" (งานเก่าในสถานะนี้อยู่ในแท็บ "รอมอบหมายซาเล้ง")
     if (status === "open_for_saleng") el.closest(".chip").hidden = !SALENG_SELF_PICK_ENABLED;
+    // มอบหมาย = ยืนยันทันที — แท็บ "รอ Confirm" เหลือไว้เฉพาะงานเก่า/งานที่ซาเล้งกดรับเอง (ซ่อนเมื่อไม่มี และไม่ได้เลือกอยู่)
+    if (status === "pending_match_confirm") el.closest(".chip").hidden = count === 0 && currentFilter !== status;
   });
 }
 

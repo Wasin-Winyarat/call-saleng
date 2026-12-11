@@ -1,9 +1,11 @@
 // การจับคู่คำขอกับซาเล้งฝั่ง Admin (โหลดหลัง app.js — ใช้ allRequests, escapeHtml, showToast,
 // currentAdminUid, adminSeen, openCards, renderRequestList, updateChatBadges จาก app.js)
 //   pending_admin_review   → มอบหมายซาเล้ง (เรียงตำบลเดียวกับลูกค้าก่อน แล้วตามคิวรอบนั้น) เตือนเมื่อคิวเต็มแต่ยัง override ได้
+//                            มอบหมาย = ยืนยันรายการทันที (confirmed) — Admin คุยกับซาเล้งนอกระบบเอง ไม่มีขั้นรอใครยืนยัน
 //   open_for_saleng        → (งานที่เปิดให้ซาเล้งรับเอง — ใช้เมื่อ SALENG_SELF_PICK_ENABLED) มอบหมายได้เหมือนกัน
-//   pending_match_confirm  → Confirm (ยืนยันการจับคู่) / ยกเลิกการจับคู่ — งานที่ Admin มอบหมายไม่ต้องรอซาเล้งตอบรับ
-//   confirmed              → ยกเลิกการจับคู่ได้ (เช่น ซาเล้งขอยกเลิกผ่านแชทหลังเลยเวลาที่ยกเลิกเองได้)
+//   pending_match_confirm  → งานเก่า/งานที่ซาเล้งกดรับเอง: กด Confirm ได้เลย (ไม่ต้องรอซาเล้งตอบรับ)
+//   pending_match_confirm / confirmed → เปลี่ยนซาเล้งได้ตลอดจนกว่างานเสร็จ (ไม่นับเป็นสถิติยกเลิกของซาเล้ง)
+//                            หรือยกเลิกการจับคู่ (งานกลับไปรอมอบหมาย)
 // + แชทกับซาเล้งต่อคำขอ (saleng_chat_messages) และ badge ข้อความใหม่จากซาเล้ง
 
 let salengRoster = []; // saleng_accounts ทั้งหมด [{ id, ...data }]
@@ -66,9 +68,7 @@ function matchWarningsHtml(data) {
     }
   }
   if (data.status === "pending_match_confirm") {
-    chips.push(data.saleng_accepted
-      ? '<span class="action-chip">🛺 จับคู่แล้ว — รอคุณกด Confirm</span>'
-      : '<span class="info-chip">⌛ รอซาเล้งตอบรับ</span>');
+    chips.push('<span class="action-chip">🛺 จับคู่แล้ว — รอคุณกด Confirm</span>');
   }
   return chips.join("");
 }
@@ -93,8 +93,9 @@ function buildMatchSection(id, data) {
   return wrap;
 }
 
-function buildAssignForm(wrap, id, data) {
-  const candidates = activeSalengs().map((s) => {
+// รายชื่อซาเล้งให้เลือก: ตำบลเดียวกับลูกค้าก่อน แล้วคิวรอบนั้นน้อย → งานค้างน้อย (excludeId = คนที่ถืองานอยู่ ตอนเปลี่ยนซาเล้ง)
+function salengCandidates(data, excludeId) {
+  return activeSalengs().filter((s) => s.id !== excludeId).map((s) => {
     const load = salengLoad(jobsOfSaleng(s.id));
     return {
       saleng: s,
@@ -103,41 +104,84 @@ function buildAssignForm(wrap, id, data) {
       inSlot: load.perSlot.get(slotKey(data)) || 0,
     };
   }).sort((a, b) => (b.areaMatch - a.areaMatch) || (a.inSlot - b.inSlot) || (a.load.active - b.load.active));
+}
 
-  wrap.innerHTML = `<div class="match-title">🛺 มอบหมายซาเล้ง</div>`;
-  if (!candidates.length) {
-    wrap.innerHTML += '<div class="match-note">ยังไม่มีซาเล้งที่อนุมัติแล้ว — อนุมัติได้ที่ "จัดการ → ซาเล้ง" ด้านบน</div>';
-    return;
-  }
-
+// <select> 2 กลุ่ม (ตำบลเดียวกับลูกค้า / นอกตำบล) + หมายเหตุด้านบน
+function salengPickerHtml(data, candidates, changing = false) {
   // ซาเล้งตำบลเดียวกับลูกค้าขึ้นก่อน — ถ้าในตำบลไม่ว่าง เลือกซาเล้งนอกตำบลในกลุ่มถัดไปแทนได้
   const option = (c) => `<option value="${candidates.indexOf(c)}">${escapeHtml(c.saleng.full_name)} · รอบนี้ ${c.inSlot}/${MAX_JOBS_PER_SLOT} · ค้าง ${c.load.active}/${MAX_ACTIVE_JOBS}${c.areaMatch ? "" : ` · รับ ${escapeHtml((c.saleng.service_sub_districts || []).join(", ") || "-")}`}</option>`;
   const group = (label, list) => (list.length ? `<optgroup label="${escapeHtml(label)}">${list.map(option).join("")}</optgroup>` : "");
   const inArea = candidates.filter((c) => c.areaMatch);
   const outArea = candidates.filter((c) => !c.areaMatch);
-  wrap.innerHTML += `
+  return `
     <div class="match-note">${inArea.length
       ? `ซาเล้งในตำบล ${escapeHtml(data.sub_district)} อยู่ลำดับแรก — ถ้าไม่ว่าง เลือกซาเล้งนอกตำบลแทนได้`
-      : `⚠️ ยังไม่มีซาเล้งในตำบล ${escapeHtml(data.sub_district)} — เลือกซาเล้งนอกตำบล`}${SALENG_SELF_PICK_ENABLED && data.status === "open_for_saleng" ? " (ซาเล้งในตำบลกดรับเองได้ด้วย)" : ""}</div>
+      : `⚠️ ${changing ? "ไม่มีซาเล้งคนอื่น" : "ยังไม่มีซาเล้ง"}ในตำบล ${escapeHtml(data.sub_district)} — เลือกซาเล้งนอกตำบล`}${SALENG_SELF_PICK_ENABLED && data.status === "open_for_saleng" ? " (ซาเล้งในตำบลกดรับเองได้ด้วย)" : ""}</div>
     <select class="match-select" aria-label="เลือกซาเล้ง">
       ${group(`ตำบลเดียวกับลูกค้า (${data.sub_district || "-"})`, inArea)}
       ${group("นอกตำบล", outArea)}
     </select>
-    <div class="match-warn" hidden></div>
-    <button type="button" class="btn btn-primary match-assign-btn">มอบหมายงานนี้</button>
-  `;
+    <div class="match-warn" hidden></div>`;
+}
 
-  const select = wrap.querySelector(".match-select");
-  const warn = wrap.querySelector(".match-warn");
-  const button = wrap.querySelector(".match-assign-btn");
+// เตือนคิวเต็มของซาเล้งที่เลือก (ยัง override ได้) — label = [ปกติ, คิวเต็ม]
+function bindQuotaWarning(scope, candidates, data, button, labels) {
+  const select = scope.querySelector(".match-select");
+  const warn = scope.querySelector(".match-warn");
   const refresh = () => {
     const block = quotaBlockReason(candidates[select.value].load, data);
     warn.hidden = !block;
     warn.textContent = block ? `⚠️ ${block} — มอบหมายได้ถ้าคุยกับซาเล้งแล้ว` : "";
-    button.textContent = block ? "มอบหมายแม้คิวเต็ม" : "มอบหมายงานนี้";
+    button.textContent = block ? labels[1] : labels[0];
   };
   select.addEventListener("change", refresh);
   refresh();
+  return select;
+}
+
+// field การจับคู่ของคำขอเมื่อ Admin มอบหมาย/เปลี่ยนซาเล้ง = ยืนยันรายการทันที
+function assignedFields(saleng, matchId) {
+  return {
+    status: "confirmed",
+    assigned_saleng_id: saleng.id,
+    assigned_saleng_name: saleng.full_name,
+    assigned_saleng_phone: saleng.phone_number,
+    assigned_saleng_plate: saleng.vehicle_plate || "",
+    match_channel: "admin_assign",
+    // Admin มอบหมาย (ตกลงกับซาเล้งนอกระบบแล้ว) = ซาเล้งรับงานและยืนยันรายการทันที
+    saleng_accepted: true,
+    assigned_at: serverNow(),
+    accepted_at: serverNow(),
+    match_confirmed_at: serverNow(),
+    active_match_id: matchId,
+  };
+}
+
+function confirmedMatchDoc(requestId, salengId) {
+  return {
+    request_id: requestId,
+    saleng_id: salengId,
+    match_channel: "admin_assign",
+    match_status: "confirmed",
+    created_at: serverNow(),
+    created_by: currentAdminUid,
+    confirmed_at: serverNow(),
+    confirmed_by: currentAdminUid,
+  };
+}
+
+function buildAssignForm(wrap, id, data) {
+  const candidates = salengCandidates(data);
+  wrap.innerHTML = `<div class="match-title">🛺 มอบหมายซาเล้ง</div>`;
+  if (!candidates.length) {
+    wrap.innerHTML += '<div class="match-note">ยังไม่มีซาเล้งที่อนุมัติแล้ว — อนุมัติได้ที่ "จัดการ → ซาเล้ง" ด้านบน</div>';
+    return;
+  }
+  wrap.innerHTML += `${salengPickerHtml(data, candidates)}
+    <button type="button" class="btn btn-primary match-assign-btn">มอบหมายงานนี้</button>
+    <div class="match-note">กดมอบหมายแล้วรายการจะยืนยันทันที — ลูกค้าเห็นชื่อ/เบอร์ซาเล้ง และซาเล้งเห็นที่อยู่ลูกค้า</div>`;
+  const button = wrap.querySelector(".match-assign-btn");
+  const select = bindQuotaWarning(wrap, candidates, data, button, ["มอบหมายงานนี้", "มอบหมายแม้คิวเต็ม"]);
 
   button.addEventListener("click", async () => {
     const { saleng } = candidates[select.value];
@@ -150,31 +194,10 @@ function buildAssignForm(wrap, id, data) {
         if (!ASSIGNABLE_STATUSES.includes(snap.data().status) || snap.data().assigned_saleng_id) throw new Error("taken");
         const reviewFields = snap.data().status === "pending_admin_review"
           ? { admin_reviewed_at: serverNow(), admin_reviewed_by: currentAdminUid } : {};
-        tx.update(requestRef, {
-          ...reviewFields,
-          status: "pending_match_confirm",
-          assigned_saleng_id: saleng.id,
-          assigned_saleng_name: saleng.full_name,
-          assigned_saleng_phone: saleng.phone_number,
-          assigned_saleng_plate: saleng.vehicle_plate || "",
-          match_channel: "admin_assign",
-          // Admin มอบหมาย (ตกลงกับซาเล้งเองแล้ว) = ถือว่าซาเล้งรับงาน — กด Confirm ได้ทันทีไม่ต้องรอซาเล้งตอบรับ
-          // (ปุ่มตอบรับ/ปฏิเสธฝั่งซาเล้งยังรองรับงานเก่าที่ saleng_accepted: false)
-          saleng_accepted: true,
-          assigned_at: serverNow(),
-          accepted_at: serverNow(),
-          active_match_id: matchRef.id,
-        });
-        tx.set(matchRef, {
-          request_id: id,
-          saleng_id: saleng.id,
-          match_channel: "admin_assign",
-          match_status: "pending_admin_confirm_user",
-          created_at: serverNow(),
-          created_by: currentAdminUid,
-        });
+        tx.update(requestRef, { ...reviewFields, ...assignedFields(saleng, matchRef.id) });
+        tx.set(matchRef, confirmedMatchDoc(id, saleng.id));
       });
-      showToast(`จับคู่กับ ${saleng.full_name} แล้ว — กด Confirm เพื่อยืนยันรายการ`);
+      showToast(`มอบหมาย ${saleng.full_name} แล้ว — ยืนยันรายการเรียบร้อย ลูกค้าเห็นข้อมูลซาเล้งแล้ว`);
     } catch (err) {
       console.error(err);
       showToast(err.message === "taken" ? "คำขอนี้ถูกจับคู่หรือเปลี่ยนสถานะไปแล้ว" : "มอบหมายไม่สำเร็จ", true);
@@ -185,23 +208,24 @@ function buildAssignForm(wrap, id, data) {
 
 function buildAssignedInfo(wrap, id, data) {
   const channel = data.match_channel === "admin_assign" ? "Admin มอบหมาย" : "ซาเล้งกดรับเอง";
-  const acceptedText = data.saleng_accepted
-    ? `ตอบรับแล้ว ${formatDateTime(toDate(data.accepted_at))}`
-    : "ยังไม่ตอบรับ";
   const isPending = data.status === "pending_match_confirm";
+  const stateText = data.status === "confirmed"
+    ? `ยืนยันแล้ว ${formatDateTime(toDate(data.match_confirmed_at))}`
+    : `จับคู่เมื่อ ${formatDateTime(toDate(data.assigned_at))}`;
 
   wrap.innerHTML = `
     <div class="match-title">🛺 ซาเล้งที่รับงาน</div>
     <div class="match-saleng">
       <div><b>${escapeHtml(data.assigned_saleng_name || "-")}</b> · <a href="tel:${escapeHtml(data.assigned_saleng_phone || "")}">${escapeHtml(data.assigned_saleng_phone || "-")}</a> · ทะเบียน ${escapeHtml(data.assigned_saleng_plate || "-")}</div>
-      <div class="match-note">ช่องทาง: ${channel} · ${acceptedText}${data.status === "confirmed" ? ` · ยืนยันแล้ว ${formatDateTime(toDate(data.match_confirmed_at))}` : ""}</div>
+      <div class="match-note">ช่องทาง: ${channel} · ${stateText}</div>
     </div>
     ${data.status === "completed" ? "" : `
     <div class="action-row">
-      ${isPending ? `<button type="button" class="btn btn-primary" data-act="confirm-match" ${data.saleng_accepted ? "" : "disabled"}>✅ Confirm รายการนี้</button>` : ""}
+      ${isPending ? '<button type="button" class="btn btn-primary" data-act="confirm-match">✅ Confirm รายการนี้</button>' : ""}
+      <button type="button" class="btn btn-secondary" data-act="change">🔄 เปลี่ยนซาเล้ง</button>
       <button type="button" class="btn btn-secondary" data-act="release">ยกเลิกการจับคู่</button>
     </div>
-    ${isPending && !data.saleng_accepted ? '<div class="match-note">ยืนยันได้หลังซาเล้งกดตอบรับ</div>' : ""}
+    <div class="match-change" hidden></div>
     <div class="match-release" hidden>
       <input type="text" class="match-reason" placeholder="เหตุผล เช่น ซาเล้งขอยกเลิก / ติดต่อซาเล้งไม่ได้" maxlength="200">
       <button type="button" class="btn btn-danger" data-act="release-confirm">${SALENG_SELF_PICK_ENABLED ? "ยืนยันยกเลิก — เปิดงานให้คนอื่นรับ" : "ยืนยันยกเลิก — กลับไปเลือกซาเล้งใหม่"}</button>
@@ -210,9 +234,12 @@ function buildAssignedInfo(wrap, id, data) {
 
   const confirmBtn = wrap.querySelector('[data-act="confirm-match"]');
   if (confirmBtn) confirmBtn.addEventListener("click", () => confirmMatch(id, data, confirmBtn));
+  const changeBtn = wrap.querySelector('[data-act="change"]');
+  if (changeBtn) changeBtn.addEventListener("click", () => openChangeForm(wrap, id, data));
   const releaseBtn = wrap.querySelector('[data-act="release"]');
   if (releaseBtn) {
     releaseBtn.addEventListener("click", () => {
+      wrap.querySelector(".match-change").hidden = true;
       wrap.querySelector(".match-release").hidden = false;
       wrap.querySelector(".match-reason").focus();
     });
@@ -231,7 +258,11 @@ async function confirmMatch(id, data, button) {
   button.disabled = true;
   try {
     const batch = db.batch();
-    batch.update(db.collection("pickup_requests").doc(id), { status: "confirmed", match_confirmed_at: serverNow() });
+    // งานเก่าที่ซาเล้งยังไม่ตอบรับ: Admin กด Confirm = ถือว่าตกลงกับซาเล้งแล้ว
+    batch.update(db.collection("pickup_requests").doc(id), {
+      status: "confirmed", match_confirmed_at: serverNow(),
+      ...(data.saleng_accepted ? {} : { saleng_accepted: true, accepted_at: serverNow() }),
+    });
     if (data.active_match_id) {
       batch.update(db.collection("request_matches").doc(data.active_match_id), {
         match_status: "confirmed",
@@ -244,6 +275,58 @@ async function confirmMatch(id, data, button) {
   } catch (err) {
     console.error(err);
     showToast("ยืนยันไม่สำเร็จ", true);
+    button.disabled = false;
+  }
+}
+
+// ---------- เปลี่ยนซาเล้ง (ได้ตลอดจนกว่างานเสร็จ) ----------
+// ปิดการจับคู่เดิมเป็น match_status "reassigned" (ไม่นับเป็นสถิติปฏิเสธ/ยกเลิกของซาเล้ง) แล้วผูกคนใหม่ + ยืนยันทันที
+function openChangeForm(wrap, id, data) {
+  const box = wrap.querySelector(".match-change");
+  if (!box.hidden) {
+    box.hidden = true;
+    return;
+  }
+  wrap.querySelector(".match-release").hidden = true;
+  const candidates = salengCandidates(data, data.assigned_saleng_id);
+  box.hidden = false;
+  if (!candidates.length) {
+    box.innerHTML = '<div class="match-note">ไม่มีซาเล้งคนอื่นที่อนุมัติแล้วให้เลือก</div>';
+    return;
+  }
+  box.innerHTML = `${salengPickerHtml(data, candidates, true)}
+    <input type="text" class="match-reason" placeholder="เหตุผล (ไม่บังคับ) เช่น ซาเล้งคนเดิมไม่ว่าง" maxlength="200">
+    <button type="button" class="btn btn-primary match-change-btn">เปลี่ยนเป็นซาเล้งคนนี้</button>`;
+  const button = box.querySelector(".match-change-btn");
+  const select = bindQuotaWarning(box, candidates, data, button, ["เปลี่ยนเป็นซาเล้งคนนี้", "เปลี่ยนแม้คิวเต็ม"]);
+  button.addEventListener("click", () => changeSaleng(id, data, candidates[select.value].saleng, box.querySelector(".match-reason").value.trim(), button));
+}
+
+async function changeSaleng(id, data, saleng, reason, button) {
+  button.disabled = true;
+  const requestRef = db.collection("pickup_requests").doc(id);
+  const matchRef = db.collection("request_matches").doc();
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(requestRef);
+      const cur = snap.data();
+      if (!["pending_match_confirm", "confirmed"].includes(cur.status) || cur.assigned_saleng_id !== data.assigned_saleng_id) throw new Error("changed");
+      tx.update(requestRef, assignedFields(saleng, matchRef.id));
+      if (cur.active_match_id) {
+        tx.update(db.collection("request_matches").doc(cur.active_match_id), {
+          match_status: "reassigned",
+          ended_by: "admin",
+          end_reason: reason || "Admin เปลี่ยนซาเล้ง",
+          reassigned_at: serverNow(),
+          replaced_by_match_id: matchRef.id,
+        });
+      }
+      tx.set(matchRef, confirmedMatchDoc(id, saleng.id));
+    });
+    showToast(`เปลี่ยนเป็น ${saleng.full_name} แล้ว — ลูกค้าเห็นข้อมูลซาเล้งคนใหม่`);
+  } catch (err) {
+    console.error(err);
+    showToast(err.message === "changed" ? "คำขอนี้เปลี่ยนสถานะหรือซาเล้งไปแล้ว ลองเปิดใหม่" : "เปลี่ยนซาเล้งไม่สำเร็จ", true);
     button.disabled = false;
   }
 }
