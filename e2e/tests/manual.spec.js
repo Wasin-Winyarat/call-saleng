@@ -51,7 +51,7 @@ test('กล่องรหัสทดสอบ: คลิกแถวแล้
   await expect(page.locator('#password')).toHaveValue('Demo1234!');
 
   await page.goto('/saleng/login/index.html');
-  await expect(page.locator('#testCreds .test-cred-row')).toHaveCount(3);
+  await expect(page.locator('#testCreds .test-cred-row')).toHaveCount(11) // 3 คนเดิม + ตำบลละ 2 คน;
   await page.locator('#testCreds .test-cred-row', { hasText: 'ป้าแดง' }).click();
   await expect(page.locator('#phone')).toHaveValue('0822222222');
   await expect(page.locator('#password')).toHaveValue('Demo1234!');

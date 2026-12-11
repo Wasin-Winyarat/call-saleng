@@ -18,6 +18,19 @@ const SALENGS = [
   { full_name: "น้าเขียว รออนุมัติ", phone_number: "083-333-3333", vehicle_plate: "3จฉ 9999", areas: ["เวียง"], approved: false },
 ];
 
+// ซาเล้งตัวอย่างตำบลละ 2 คน (ปุ่ม "สร้างซาเล้งตัวอย่าง" — สร้างเฉพาะซาเล้ง ไม่สร้างคำขอ) แต่ละคนรับงานตำบลเดียว
+// ไว้ทดสอบการมอบหมายที่เรียงซาเล้งตำบลเดียวกับลูกค้าก่อน — ตำบลต้องตรงกับ SERVICE_SUB_DISTRICTS ใน area-helpers.js
+const AREA_SALENGS = [
+  { full_name: "สมชาย ใจดี", phone_number: "084-101-0001", vehicle_plate: "1กข 1101", areas: ["เวียง"], approved: true },
+  { full_name: "มาลี ศรีเวียง", phone_number: "084-101-0002", vehicle_plate: "1กข 1102", areas: ["เวียง"], approved: true },
+  { full_name: "บุญมา คำแสน", phone_number: "084-102-0001", vehicle_plate: "2กข 1201", areas: ["รอบเวียง"], approved: true },
+  { full_name: "จันทร์ทิพย์ ปัญญา", phone_number: "084-102-0002", vehicle_plate: "2กข 1202", areas: ["รอบเวียง"], approved: true },
+  { full_name: "ประเสริฐ ริมน้ำ", phone_number: "084-103-0001", vehicle_plate: "3กข 1301", areas: ["ริมกก"], approved: true },
+  { full_name: "ทองใบ แก้วมูล", phone_number: "084-103-0002", vehicle_plate: "3กข 1302", areas: ["ริมกก"], approved: true },
+  { full_name: "สุริยา อินต๊ะ", phone_number: "084-104-0001", vehicle_plate: "4กข 1401", areas: ["สันทราย"], approved: true },
+  { full_name: "คำปุ่น ใจมา", phone_number: "084-104-0002", vehicle_plate: "4กข 1402", areas: ["สันทราย"], approved: true },
+];
+
 // ราคากลางตัวอย่าง (บาท/กก.) — Admin แก้ได้ที่ admin/prices/
 const WASTE_TYPE_SEED = [
   { name: "กระดาษ", price_per_kg: 3 },
@@ -118,6 +131,59 @@ async function getOrCreateAuthUser(email, password) {
   }
 }
 
+// สร้างบัญชีซาเล้ง (Auth + saleng_accounts สถานะ pending) ในนามซาเล้งแต่ละคน — มีอยู่แล้วไม่ทับข้อมูล
+async function createSalengAccounts(list) {
+  const result = [];
+  for (const s of list) {
+    const email = `${normalizePhone(s.phone_number)}@callsaleng-saleng.app`; // ตรงกับ salengPhoneToEmail()
+    const { uid, created } = await getOrCreateAuthUser(email, DEMO_PASSWORD);
+    const ref = db.collection("saleng_accounts").doc(uid);
+    if (!(await ref.get()).exists) {
+      await ref.set({
+        full_name: s.full_name,
+        phone_number: normalizePhone(s.phone_number),
+        vehicle_plate: s.vehicle_plate,
+        service_sub_districts: s.areas,
+        approval_status: "pending",
+        account_status: "active",
+        created_at: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+    result.push({ uid, full_name: s.full_name, approved: s.approved });
+    log(`✔ saleng_accounts/${uid} (${s.full_name} · ${s.areas.join(", ")}) ${created ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
+    await auth.signOut();
+  }
+  return result;
+}
+
+// login เป็น admin ตัวอย่าง — คืน uid หรือ null ถ้ายังไม่มี admin_accounts doc
+async function signInSeedAdmin() {
+  const adminEmail = adminIdToEmail(ADMIN.login_identifier);
+  const { uid: adminUid, created: adminCreated } = await getOrCreateAuthUser(adminEmail, DEMO_PASSWORD);
+  // Security Rules ห้ามเขียน admin_accounts จากหน้าเว็บ — ถ้ายังไม่มี doc ต้องสร้างเองใน Firebase Console
+  const adminDoc = await db.collection("admin_accounts").doc(adminUid).get();
+  if (!adminDoc.exists) {
+    log(`✖ ยังไม่มี admin_accounts/${adminUid} — สร้าง doc นี้เองใน Firebase Console (field: full_name, login_identifier = "${ADMIN.login_identifier}") แล้วกด seed ใหม่`, "err");
+    await auth.signOut();
+    return null;
+  }
+  log(`✔ admin_accounts/${adminUid} (${adminDoc.data().full_name}) ${adminCreated ? "[บัญชี Auth สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
+  return adminUid;
+}
+
+// อนุมัติซาเล้ง (ในนาม admin) + marker active_salengs ที่ rules ใช้เช็กสิทธิ์ซาเล้ง
+async function approveSalengs(list, adminUid) {
+  for (const s of list) {
+    if (!s.approved) continue;
+    await db.collection("saleng_accounts").doc(s.uid).update({
+      approval_status: "approved", account_status: "active",
+      approved_at: firebase.firestore.FieldValue.serverTimestamp(), approved_by: adminUid,
+    });
+    await db.collection("active_salengs").doc(s.uid).set({ since: firebase.firestore.FieldValue.serverTimestamp(), by: adminUid });
+    log(`✔ อนุมัติซาเล้ง ${s.full_name}`, "ok");
+  }
+}
+
 btn.addEventListener("click", async () => {
   btn.disabled = true;
   logEl.innerHTML = "";
@@ -170,48 +236,11 @@ btn.addEventListener("click", async () => {
     }
 
     // ซาเล้งตัวอย่าง: สร้างบัญชี + saleng_accounts (pending) ในนามซาเล้งเอง แล้วให้ admin อนุมัติด้านล่าง
-    const salengUids = [];
-    for (const s of SALENGS) {
-      const email = `${normalizePhone(s.phone_number)}@callsaleng-saleng.app`; // ตรงกับ salengPhoneToEmail()
-      const { uid, created } = await getOrCreateAuthUser(email, DEMO_PASSWORD);
-      const ref = db.collection("saleng_accounts").doc(uid);
-      if (!(await ref.get()).exists) {
-        await ref.set({
-          full_name: s.full_name,
-          phone_number: normalizePhone(s.phone_number),
-          vehicle_plate: s.vehicle_plate,
-          service_sub_districts: s.areas,
-          approval_status: "pending",
-          account_status: "active",
-          created_at: firebase.firestore.FieldValue.serverTimestamp(),
-        });
-      }
-      salengUids.push({ uid, full_name: s.full_name, approved: s.approved });
-      log(`✔ saleng_accounts/${uid} (${s.full_name}) ${created ? "[สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
-      await auth.signOut();
-    }
+    const salengUids = await createSalengAccounts(SALENGS);
 
-    const adminEmail = adminIdToEmail(ADMIN.login_identifier);
-    const { uid: adminUid, created: adminCreated } = await getOrCreateAuthUser(adminEmail, DEMO_PASSWORD);
-    // Security Rules ห้ามเขียน admin_accounts จากหน้าเว็บ — ถ้ายังไม่มี doc ต้องสร้างเองใน Firebase Console
-    const adminDoc = await db.collection("admin_accounts").doc(adminUid).get();
-    if (!adminDoc.exists) {
-      log(`✖ ยังไม่มี admin_accounts/${adminUid} — สร้าง doc นี้เองใน Firebase Console (field: full_name, login_identifier = "${ADMIN.login_identifier}") แล้วกด seed ใหม่`, "err");
-      await auth.signOut();
-      return;
-    }
-    log(`✔ admin_accounts/${adminUid} (${adminDoc.data().full_name}) ${adminCreated ? "[บัญชี Auth สร้างใหม่]" : "[มีอยู่แล้ว]"}`, "ok");
-
-    // อนุมัติซาเล้งตัวอย่าง (ในนาม admin) + marker active_salengs ที่ rules ใช้เช็กสิทธิ์ซาเล้ง
-    for (const s of salengUids) {
-      if (!s.approved) continue;
-      await db.collection("saleng_accounts").doc(s.uid).update({
-        approval_status: "approved", account_status: "active",
-        approved_at: firebase.firestore.FieldValue.serverTimestamp(), approved_by: adminUid,
-      });
-      await db.collection("active_salengs").doc(s.uid).set({ since: firebase.firestore.FieldValue.serverTimestamp(), by: adminUid });
-      log(`✔ อนุมัติซาเล้ง ${s.full_name}`, "ok");
-    }
+    const adminUid = await signInSeedAdmin();
+    if (!adminUid) return;
+    await approveSalengs(salengUids, adminUid);
 
     // ประเภทขยะ + ราคากลาง (เขียนในนาม admin — rules ให้เฉพาะ admin เขียน waste_types) doc id คงที่ seed ซ้ำได้
     // สร้างเฉพาะที่ยังไม่มี — ไม่ทับราคาที่ Admin แก้ไปแล้ว
@@ -255,14 +284,40 @@ btn.addEventListener("click", async () => {
     log(`เสร็จสิ้น — login ทดสอบด้วยเบอร์โทรของ user ด้านบน + password "${DEMO_PASSWORD}"`, "ok");
   } catch (err) {
     console.error(err);
+    log(seedErrorMessage(err), "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function seedErrorMessage(err) {
     const SEED_ERROR_MESSAGE = {
       "permission-denied": "ล้มเหลว: Firestore ปฏิเสธสิทธิ์ — ตั้งค่า Security Rules ตามที่ระบุใน README ก่อน",
       "auth/operation-not-allowed": "ล้มเหลว: ยังไม่ได้เปิด Email/Password provider ใน Firebase Console → Authentication → Sign-in method",
       "auth/configuration-not-found": "ล้มเหลว: ยังไม่ได้เปิดใช้งาน Firebase Authentication เลย — ไปที่ Firebase Console → Authentication → Get started ก่อน",
     };
-    const message = SEED_ERROR_MESSAGE[err.code] || `ล้มเหลว: ${err.message}`;
-    log(message, "err");
+    return SEED_ERROR_MESSAGE[err.code] || `ล้มเหลว: ${err.message}`;
+}
+
+// ปุ่ม "สร้างซาเล้งตัวอย่าง ตำบลละ 2 คน" — สร้างเฉพาะบัญชีซาเล้ง (อนุมัติแล้ว) ไม่สร้างคำขอ/ประเภทขยะ
+const salengBtn = document.getElementById("seedSalengsBtn");
+salengBtn.addEventListener("click", async () => {
+  salengBtn.disabled = true;
+  btn.disabled = true;
+  logEl.innerHTML = "";
+  log(`เริ่มสร้างซาเล้งตัวอย่าง ${AREA_SALENGS.length} คน...`);
+  try {
+    const salengUids = await createSalengAccounts(AREA_SALENGS);
+    const adminUid = await signInSeedAdmin();
+    if (!adminUid) return;
+    await approveSalengs(salengUids, adminUid);
+    await auth.signOut();
+    log(`เสร็จสิ้น — ซาเล้ง login ด้วยเบอร์โทรด้านบน + password "${DEMO_PASSWORD}"`, "ok");
+  } catch (err) {
+    console.error(err);
+    log(seedErrorMessage(err), "err");
   } finally {
+    salengBtn.disabled = false;
     btn.disabled = false;
   }
 });

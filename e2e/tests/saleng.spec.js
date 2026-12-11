@@ -365,3 +365,22 @@ test.describe('การจับคู่', () => {
     await expect(salengPage.locator('#chatThread')).toContainText('รับทราบครับ');
   });
 });
+
+test.describe('หน้า seed', () => {
+  test('ปุ่ม "สร้างซาเล้งตัวอย่าง ตำบลละ 2 คน" → ซาเล้งอนุมัติแล้วครบทุกตำบล และไม่สร้างคำขอ', async ({ page, seed }) => {
+    // admin ของ fixture ใช้รหัสผ่าน e2e — ให้หน้า seed ใช้รหัสเดียวกัน (production ใช้ DEMO_PASSWORD ในไฟล์)
+    await page.route('**/seed/seed.js', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('"Demo1234!"', JSON.stringify(PASSWORD)) });
+    });
+    await page.goto('/seed/index.html');
+    await page.locator('#seedSalengsBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น', { timeout: 30000 });
+    const docs = (await emu.listDocs('saleng_accounts')).filter((d) => /^08410/.test(d.phone_number));
+    expect(docs).toHaveLength(8);
+    for (const area of ['เวียง', 'รอบเวียง', 'ริมกก', 'สันทราย']) {
+      expect(docs.filter((d) => d.service_sub_districts.includes(area) && d.approval_status === 'approved')).toHaveLength(2);
+    }
+    expect(await emu.listDocs('pickup_requests')).toHaveLength(0);
+  });
+});
