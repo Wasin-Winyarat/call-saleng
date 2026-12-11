@@ -4,6 +4,8 @@
 
 > **ปรับปรุง 2026-12-10 (Admin-assign เป็นช่องทางหลัก):** แก้ให้ตรงกับ [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] หัวข้อ "ปรับปรุง 2026-12-10" — หลัง User ส่งคำขอ (`pending_admin_review`) Admin Reject หรือมอบหมายซาเล้งทันที (ไม่มีขั้น "รอสาเล้งรับงาน" `open_for_saleng` แล้ว) → `pending_match_confirm` → Admin กด "✅ Confirm รายการนี้" → `confirmed`; การยกเลิก/ปฏิเสธการจับคู่คืนคำขอเป็น `pending_admin_review` และ User เห็นแจ้งเตือน "กำลังหาซาเล้งใหม่"; ความคืบหน้าที่ User เห็นมี 4 ขั้น **ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → เสร็จสิ้น** — self-pick ปิดไว้ผ่านการตั้งค่าระบบ ส่วนของไดอะแกรมเดิมที่เกี่ยวกับ self-pick เก็บไว้ใน section "พักไว้ (เปิดเมื่อเปิด self-pick)"
 
+> **ปรับปรุง 2026-12-11 (มอบหมาย = ยืนยันทันที + เปลี่ยนซาเล้ง):** ตามระบบที่ใช้งานจริง (รายละเอียดดู [[20260820-003-admin-request-matching-detailed-design|Admin — Request Matching Detailed Design]]) — เมื่อ Admin มอบหมายซาเล้ง (`Request Match.assign`) คำขอเป็น **`confirmed` ทันที** User เห็นชื่อ/เบอร์/ทะเบียนซาเล้งได้เลย progress ข้ามจาก "ส่งคำขอ" ไป "ยืนยันแล้ว" (ไม่มีขั้น Admin "✅ Confirm รายการนี้" แยกสำหรับงานที่ Admin มอบหมาย) และ Admin **"🔄 เปลี่ยนซาเล้ง"** (`Request Match.reassign` — ใหม่) ได้ตลอดจนกว่างานเสร็จ — User เห็นข้อมูลซาเล้งคนใหม่ทันทีโดยไม่ผ่านช่วง "กำลังหาซาเล้งใหม่" ขั้น "จับคู่ซาเล้ง" (`pending_match_confirm`) เหลือเฉพาะงาน self-pick (ปิดอยู่) และงานเก่า ส่วนของไดอะแกรมฉบับ 2026-12-10 ที่ถูกแทนเก็บไว้ใน section "superseded — พักไว้" ด้านล่าง
+
 ## ภาพรวม
 
 Journey นี้ครอบคลุมทั้งวงจรชีวิตของคำขอเรียกรถซาเล้งฝั่ง User ตั้งแต่เลือก/กรอกที่อยู่ กรอกรายละเอียดคำขอ อัปโหลดรูป ส่งคำขอ ผ่านการตัดสินใจของ Admin สองจุด (Reject หรือมอบหมายซาเล้ง และ "Confirm รายการนี้" ขั้นสุดท้าย — ปรับปรุง 2026-12-10; เดิมคือ confirm/cancel คำขอครั้งแรกเพื่อเปิดงาน และ confirm การจับคู่ขั้นสุดท้าย) จนถึงเห็นใบเสร็จเมื่องานเสร็จสิ้น เอกสารนี้เพิ่มรายละเอียดที่ high-level-architecture ยังไม่ลงลึก ได้แก่ validation ของที่อยู่/จำนวนรูป, จุดที่ User สามารถยกเลิกคำขอได้หลายจุดตาม edge case ของ journey ต้นฉบับ, และเส้นทางที่สาเล้งยกเลิกงานที่รับไว้แล้วทำให้คำขอย้อนกลับสถานะ — ทุก message ที่เป็นการเรียกดำเนินการผูกกับ operation จริงจาก [[../api-spec|api-spec]] แล้ว (โปรเจกต์นี้มี `api-spec.md`/`database-schema.md` ครอบคลุม journey นี้ครบ)
@@ -22,7 +24,7 @@ Journey นี้ครอบคลุมทั้งวงจรชีวิต
 - Post-condition (สำเร็จ): `pickup_request.status = completed` มีใบเสร็จ (`receipt` + `receipt_item`) ที่สาเล้งส่งเข้ามาให้ User เห็นเป็นหลักฐานการซื้อขาย
 - Post-condition (ยกเลิก/ล้มเหลว): `pickup_request.status = cancelled` — เกิดได้จากหลายจุด (Admin Reject พร้อมเหตุผลตั้งแต่ต้น, User ยกเลิกเองระหว่างรอ) หรือกรณีการจับคู่ถูกยกเลิก (Admin ยกเลิกการจับคู่ / สาเล้งยกเลิกหรือปฏิเสธ) คำขอจะย้อนกลับไป `status = pending_admin_review` ให้ Admin มอบหมายใหม่ ไม่ใช่ `cancelled` (ปรับปรุง 2026-12-10 — เดิมย้อนกลับเป็น `open_for_saleng`) — ดูตาราง state transition
 
-## Sequence Diagram: สร้างและติดตามคำขอเรียกรถซาเล้ง
+## Sequence Diagram: สร้างและติดตามคำขอเรียกรถซาเล้ง (ปรับปรุง 2026-12-11)
 
 ```mermaid
 sequenceDiagram
@@ -74,29 +76,21 @@ sequenceDiagram
                     Core-->>User: แจ้งสถานะยกเลิก (จบ)
                 end
             end
-            Note over Admin,Core: จุดตัดสินใจของมนุษย์ (ปรับปรุง 2026-12-10): Admin Reject หรือมอบหมายซาเล้งทันที (รายละเอียดดู journey ที่ 3)
+            Note over Admin,Core: จุดตัดสินใจของมนุษย์ (ปรับปรุง 2026-12-11): Admin Reject หรือมอบหมายซาเล้ง = ยืนยันทันที (รายละเอียดดู journey ที่ 3)
             alt Reject
                 Admin->>Core: Reject พร้อมเหตุผล (operation: Pickup Request.cancel (admin))
                 Core->>Data: อัปเดตสถานะ "ยกเลิก" (cancelled, cancel_reason, cancelled_by = admin)
                 Core-->>User: แจ้งสถานะยกเลิกพร้อมเหตุผล (จบ)
             else มอบหมายซาเล้ง
                 Admin->>Matching: มอบหมายซาเล้ง — ซาเล้งตำบลเดียวกับ User ก่อน แล้วจึงนอกตำบล (operation: Request Match.assign)
-                Matching->>Data: ผูกคำขอกับซาเล้ง สถานะ "จับคู่ซาเล้ง / รอ Admin ยืนยัน" (pending_match_confirm) ถือว่าซาเล้งรับงานแล้ว
-                Core-->>User: progress ขั้น "จับคู่ซาเล้ง" (ยังไม่เห็นข้อมูลซาเล้งจนกว่า Admin confirm)
-                opt การจับคู่ถูกยกเลิกก่อน confirm (Admin ยกเลิกการจับคู่ / ซาเล้งยกเลิกหรือปฏิเสธ พร้อมเหตุผล)
-                    Matching->>Data: คืนคำขอเป็น pending_admin_review ล้างข้อมูลการจับคู่ (operation: Request Match.release / .cancel_by_saleng)
-                    Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่" — Admin มอบหมายคนใหม่ (วนกลับไปขั้นมอบหมาย)
-                end
-                opt User ยกเลิกคำขอระหว่างรอ Admin confirm การจับคู่
-                    User->>Core: กดยกเลิกคำขอ (operation: Pickup Request.cancel (user))
-                    Core->>Matching: แจ้งยกเลิก
-                    Matching->>Data: อัปเดตสถานะ "ยกเลิก" คืนสิทธิ์สาเล้งที่ผูกไว้ (request_match.match_status = cancelled)
-                    Core-->>User: แจ้งสถานะยกเลิก (จบ)
-                end
-                Admin->>Matching: กด "✅ Confirm รายการนี้" — ไม่ต้องรอซาเล้งตอบรับ (operation: Request Match.confirm)
-                Matching->>Data: อัปเดตสถานะ "ยืนยันแล้ว รอเข้ารับ" (confirmed)
+                Matching->>Data: ผูกคำขอกับซาเล้ง สถานะ "ยืนยันแล้ว รอเข้ารับ" (confirmed) ทันที ไม่มีขั้น Confirm แยก
                 Matching-->>Core: แจ้งผลการจับคู่สำเร็จ
-                Core-->>User: progress ขั้น "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนรถของซาเล้ง (operation: Pickup Request.read)
+                Core-->>User: progress ข้ามจาก "ส่งคำขอ" ไป "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนรถของซาเล้ง (operation: Pickup Request.read)
+                opt Admin เปลี่ยนซาเล้ง (ได้ตลอดจนกว่างานเสร็จ)
+                    Admin->>Matching: เปลี่ยนเป็นซาเล้งคนอื่น (operation: Request Match.reassign)
+                    Matching->>Data: ผูกคำขอกับซาเล้งคนใหม่ สถานะยังเป็น confirmed
+                    Core-->>User: เห็นชื่อ/เบอร์/ทะเบียนของซาเล้งคนใหม่ (ไม่ผ่านช่วง "กำลังหาซาเล้งใหม่")
+                end
                 opt มีข้อสงสัยระหว่างรอ
                     User->>Notify: แชทกับ Admin เกี่ยวกับคำขอ (operation: Chat Message.send (user))
                     Notify-->>Admin: ส่งต่อข้อความ (operation: Chat Message.list (admin))
@@ -108,8 +102,8 @@ sequenceDiagram
                     Core-->>User: แจ้งสถานะยกเลิก (จบ)
                 end
                 Note over Saleng,User: สาเล้งเดินทางมารับซื้อ ตกลงราคาสดหน้างานเป็นเงินสด (นอกระบบ)
-                alt สาเล้งไปไม่ถึง/ยกเลิกงานที่รับไว้ (ดู journey ที่ 2)
-                    Saleng->>Core: ยกเลิกงานที่รับไว้ภายในกำหนดเวลา หรือขอยกเลิกผ่าน Admin (operation: Request Match.cancel_by_saleng / .release)
+                alt สาเล้งไปไม่ถึง/ยกเลิกงาน หรือ Admin ยกเลิกการจับคู่ (ดู journey ที่ 2 และ 3)
+                    Saleng->>Core: ยกเลิกงานภายในกำหนดเวลา หรือขอยกเลิกผ่าน Admin (operation: Request Match.cancel_by_saleng / .release)
                     Core->>Data: คืนคำขอกลับสถานะ pending_admin_review ให้ Admin มอบหมายใหม่ (ปรับปรุง 2026-12-10 — เดิม open_for_saleng)
                     Core-->>User: แจ้งว่าสาเล้งยกเลิก กำลังหาสาเล้งคนใหม่
                 else สาเล้งซื้อขยะสำเร็จ
@@ -122,7 +116,9 @@ sequenceDiagram
     end
 ```
 
-<!-- รอผูกกับ api-spec เมื่อครอบคลุม (2026-12-10): ผลของ Request Match.assign / release / cancel_by_saleng ใน api-spec ยังเป็น flow เดิม (assign รับเฉพาะ open_for_saleng และรอซาเล้งตอบรับ, ยุติการจับคู่คืนเป็น open_for_saleng) — flow ใหม่ตาม spec 002: assign จาก pending_admin_review ได้ ถือว่าซาเล้งรับแล้ว และยุติการจับคู่คืนเป็น pending_admin_review -->
+<!-- ผูกกับ api-spec (ปรับปรุง 2026-12-11): Request Match.assign → confirmed ทันที, Request Match.reassign (ใหม่) สลับซาเล้งโดยคำขอยัง confirmed — api-spec กำลังปรับตามคู่ขนาน -->
+
+<!-- (superseded 2026-12-11) รอผูกกับ api-spec เมื่อครอบคลุม (2026-12-10): ผลของ Request Match.assign / release / cancel_by_saleng ใน api-spec ยังเป็น flow เดิม (assign รับเฉพาะ open_for_saleng และรอซาเล้งตอบรับ, ยุติการจับคู่คืนเป็น open_for_saleng) — flow ใหม่ตาม spec 002: assign จาก pending_admin_review ได้ ถือว่าซาเล้งรับแล้ว และยุติการจับคู่คืนเป็น pending_admin_review -->
 
 ### สรุป Business Rule / Validation ต่อ step
 
@@ -131,19 +127,31 @@ sequenceDiagram
 | ตรวจสอบสถานะบัญชีก่อนสร้างคำขอ | `user_account.status` ต้องเป็น `active` | ดำเนินการต่อได้ | ปฏิเสธการสร้างคำขอ (จบ) | spec Business rules: "บัญชีที่ถูกระงับจะไม่สามารถสร้างคำขอ...ได้อีก"; api-spec `User Account.suspend/unsuspend` |
 | ตรวจสอบพื้นที่บริการ | ที่อยู่ (จากโปรไฟล์หรือกรอกใหม่) ต้องอยู่ในเขตอำเภอเมือง จังหวัดเชียงราย | อนุญาตให้กรอกรายละเอียดคำขอต่อ | แจ้งไม่สามารถสร้างคำขอได้ (จบ) | spec Business rules: "พื้นที่ให้บริการของ MVP จำกัดเฉพาะเขตอำเภอเมือง จังหวัดเชียงราย"; api-spec `Pickup Request.create` |
 | อัปโหลดรูปถ่ายขยะ | จำนวนไฟล์รวมต้องไม่เกิน 5 ภาพต่อคำขอ | บันทึกไฟล์อ้างอิงกับคำขอ (`request_photo`) | ปฏิเสธไฟล์ส่วนเกิน แจ้งโควตา | spec Business rules: "จำนวนรูปถ่ายขยะที่อัปโหลดได้ต่อคำขอ จำกัดไม่เกิน 5 ภาพ"; database-schema `request_photo` constraint; api-spec `Pickup Request.upload_photo` |
-| Admin Reject หรือมอบหมายซาเล้ง (ปรับปรุง 2026-12-10) | การตัดสินใจของมนุษย์ (Admin); Reject ต้องระบุเหตุผล; มอบหมายได้เฉพาะซาเล้งที่ใช้งานได้ เรียงตำบลเดียวกับ User ก่อน แล้วนอกตำบล (โควตาเต็มเตือนแต่ override ได้) | มอบหมาย: `pending_match_confirm` (ถือว่าซาเล้งรับแล้ว) User เห็นขั้น "จับคู่ซาเล้ง" | Reject: `cancelled` พร้อมเหตุผล (จบ) | spec 002 Business rules ข้อ 2–4; api-spec `Request Match.assign` / `Pickup Request.cancel (admin)` |
+| Admin Reject หรือมอบหมายซาเล้ง (ปรับปรุง 2026-12-11) | การตัดสินใจของมนุษย์ (Admin); Reject ต้องระบุเหตุผล; มอบหมายได้เฉพาะซาเล้งที่ใช้งานได้ เรียงตำบลเดียวกับ User ก่อน แล้วนอกตำบล (โควตาเต็มเตือนแต่ override ได้) | มอบหมาย: **`confirmed` ทันที** User เห็นขั้น "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนซาเล้ง (ฉบับ 2026-12-10 — superseded: `pending_match_confirm` แล้วรอ Admin Confirm) | Reject: `cancelled` พร้อมเหตุผล (จบ) | spec 002 Business rules ข้อ 2–4 (ปรับปรุง 2026-12-11); api-spec `Request Match.assign` / `Pickup Request.cancel (admin)` |
+| Admin เปลี่ยนซาเล้ง (ปรับปรุง 2026-12-11) | Admin เลือกซาเล้งคนอื่นได้ตลอดก่อน `completed` | คำขอยัง `confirmed` User เห็นข้อมูลซาเล้งคนใหม่ทันที | — (ถ้าสถานะ/ซาเล้งเปลี่ยนไปก่อน ระบบไม่บันทึก) | spec 002 (ปรับปรุง 2026-12-11); api-spec `Request Match.reassign` |
 | รอ Admin ดำเนินการ (`pending_admin_review`) | ไม่มี auto-expire — ค้างสถานะได้จนกว่า Admin จะ Reject/มอบหมาย หรือ User ยกเลิก | คำขอแสดงใน dashboard ของ Admin | — | spec 001 Business rules: "คำขอที่ยังไม่มีสาเล้งรับงานจะไม่มีการหมดอายุอัตโนมัติ"; spec 002 ข้อ 2 |
 | การจับคู่ถูกยกเลิก (ปรับปรุง 2026-12-10) | Admin ยกเลิกการจับคู่ หรือสาเล้งยกเลิก/ปฏิเสธ — ต้องระบุเหตุผลทุกกรณี | คำขอกลับเป็น `pending_admin_review` User เห็น "กำลังหาซาเล้งใหม่" | — | spec 002 Business rules ข้อ 2, ข้อ 5; api-spec `Request Match.release` / `.cancel_by_saleng` |
 | User กดยกเลิกคำขอ (ทุกจุดก่อนเสร็จสิ้น) | คำขอยังไม่อยู่ในสถานะ `completed` | เปลี่ยนสถานะเป็น `cancelled` คืนสิทธิ์สาเล้งที่ผูกไว้ (ถ้ามี) | — | spec Business rules: "User หรือ saleng สามารถยกเลิกคำขอได้ก่อนงานเสร็จสิ้น"; journey edge case "ยกเลิกได้หลายจุด"; api-spec `Pickup Request.cancel (user)` |
 | สาเล้งยกเลิกงานที่รับไว้ | เกิดจากฝั่งสาเล้ง (ดู journey ที่ 2) ไม่ใช่ User; หลัง confirm ต้องอยู่ในกำหนดเวลา ไม่งั้นขอผ่าน Admin | คำขอย้อนกลับสถานะ `pending_admin_review` (ไม่ใช่ `cancelled`) ให้ Admin มอบหมายใหม่ (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng`) | — | journey edge case "สาเล้งเป็นฝ่ายยกเลิก"; spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` / `.release` |
-| Admin "✅ Confirm รายการนี้" (ปรับปรุง 2026-12-10) | การตัดสินใจของมนุษย์ (Admin) หลังจับคู่แล้ว — ไม่ต้องรอซาเล้งตอบรับ | สถานะเปลี่ยนเป็น `confirmed` User เห็นชื่อ/เบอร์/ทะเบียนซาเล้ง | คำขอค้างสถานะ `pending_match_confirm` ต่อไป | spec 001 Business rules (Admin confirm ขั้นสุดท้ายเสมอ); spec 002 ข้อ 2; api-spec `Request Match.confirm` |
+| Admin "✅ Confirm รายการนี้" (ปรับปรุง 2026-12-10 — ตั้งแต่ 2026-12-11 เหลือเฉพาะงาน self-pick / งานเก่าที่ค้าง `pending_match_confirm`) | การตัดสินใจของมนุษย์ (Admin) หลังจับคู่แล้ว — ไม่ต้องรอซาเล้งตอบรับ | สถานะเปลี่ยนเป็น `confirmed` User เห็นชื่อ/เบอร์/ทะเบียนซาเล้ง | คำขอค้างสถานะ `pending_match_confirm` ต่อไป | spec 001 Business rules (Admin confirm ขั้นสุดท้ายเสมอ); spec 002 ข้อ 2; api-spec `Request Match.confirm` |
 | สาเล้งปิดงาน + ส่งใบเสร็จ | ต้องเกิดหลังสถานะ `confirmed` เท่านั้น (`Receipt.create` ต้องการ `request_id` ที่ `status = completed`) | สถานะเปลี่ยนเป็น `completed` ใบเสร็จปรากฏฝั่ง User | — | spec Business rules: "โครงสร้างใบเสร็จ...ต้องปรากฏทั้งฝั่ง user และฝั่ง Admin"; api-spec `Pickup Request.complete` / `Receipt.create` |
 
 ## การเปลี่ยนสถานะที่เกี่ยวข้อง
 
-| จากสถานะ | เป็นสถานะ | จุดในผัง |
-|---|---|---|
-(ปรับปรุง 2026-12-10)
+(ปรับปรุง 2026-12-11)
+
+| จากสถานะ | เป็นสถานะ | จุดในผัง | progress ที่ User เห็น |
+|---|---|---|---|
+| (ยังไม่มีคำขอ) | pending_admin_review | User กดส่งคำขอสำเร็จ (`Pickup Request.create`) | ส่งคำขอ |
+| pending_admin_review | cancelled | Admin กด Reject (ระบุเหตุผล) หรือ User กดยกเลิกคำขอ | ยกเลิก |
+| pending_admin_review | confirmed | Admin มอบหมายซาเล้ง = ยืนยันทันที | ยืนยันแล้ว (ข้ามขั้น "จับคู่ซาเล้ง") |
+| confirmed | confirmed (ซาเล้งคนใหม่) | Admin เปลี่ยนซาเล้ง | ยืนยันแล้ว + ข้อมูลซาเล้งคนใหม่ |
+| confirmed | cancelled | User กดยกเลิกคำขอระหว่างรอเข้ารับ | ยกเลิก |
+| confirmed | pending_admin_review | สาเล้งยกเลิกงานภายในกำหนดเวลา หรือ Admin ยกเลิกการจับคู่ | ส่งคำขอ + แจ้ง "กำลังหาซาเล้งใหม่" |
+| confirmed | completed | สาเล้งปิดงาน + ส่งใบเสร็จสำเร็จ | เสร็จสิ้น |
+| pending_match_confirm | confirmed / pending_admin_review / cancelled | เฉพาะงาน self-pick / งานเก่า: Admin Confirm หรือเปลี่ยนซาเล้ง / การจับคู่ถูกยกเลิก / User ยกเลิก | จับคู่ซาเล้ง → ตามผล |
+
+**ฉบับ 2026-12-10 — superseded (พักไว้):**
 
 | จากสถานะ | เป็นสถานะ | จุดในผัง | progress ที่ User เห็น |
 |---|---|---|---|
@@ -166,6 +174,20 @@ sequenceDiagram
 | open_for_saleng | pending_match_confirm | สาเล้ง self-pick หรือ Admin assign สำเร็จ |
 | confirmed / pending_match_confirm | open_for_saleng | การจับคู่ถูกยกเลิกขณะเปิด self-pick (งานกลับไปเปิดรับ) |
 
+### ส่วนของไดอะแกรมฉบับ 2026-12-10 — superseded (พักไว้)
+
+ช่วงมอบหมายของไดอะแกรมฉบับ 2026-12-10 ที่ถูกแทนด้วยไดอะแกรมด้านบน (ปรับปรุง 2026-12-11) — เก็บไว้เป็นประวัติการตัดสินใจ กติกา "ยกเลิกก่อน confirm" ยังใช้กับงาน self-pick / งานเก่าที่ค้าง `pending_match_confirm`:
+
+```text
+Admin->>Matching: มอบหมายซาเล้ง (operation: Request Match.assign)
+Matching->>Data: pending_match_confirm ถือว่าซาเล้งรับงานแล้ว
+Core-->>User: progress ขั้น "จับคู่ซาเล้ง" (ยังไม่เห็นข้อมูลซาเล้งจนกว่า Admin confirm)
+opt การจับคู่ถูกยกเลิกก่อน confirm (Request Match.release / .cancel_by_saleng) → pending_admin_review + แจ้ง "กำลังหาซาเล้งใหม่"
+opt User ยกเลิกคำขอระหว่างรอ Admin confirm (Pickup Request.cancel (user)) → cancelled, request_match = cancelled
+Admin->>Matching: กด "✅ Confirm รายการนี้" (operation: Request Match.confirm) → confirmed
+Core-->>User: progress ขั้น "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนรถของซาเล้ง
+```
+
 ### ส่วนของไดอะแกรมฉบับเดิม — พักไว้ (เปิดเมื่อเปิด self-pick)
 
 ช่วงกลางของไดอะแกรมเดิม (ก่อน 2026-12-10) ที่ถูกแทนด้วย flow หลักด้านบน — เก็บไว้อ้างอิงเมื่อเปิด self-pick (operation `Pickup Request.confirm (admin, ขั้นแรก)` และ `Request Match.confirm_with_user` ในส่วนนี้ถูกแทนด้วย flow มอบหมาย/`Request Match.confirm` แล้ว):
@@ -187,6 +209,7 @@ else confirm
 ## สมมติฐานและข้อจำกัด
 
 - (ปรับปรุง 2026-12-10) ช่วงจับคู่ของไดอะแกรมยึดตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] หัวข้อ "ปรับปรุง 2026-12-10" — รายละเอียดการเรียง/จัดกลุ่มรายชื่อซาเล้งและโควตาอยู่ใน [[20260820-003-admin-request-matching-detailed-design|Admin — Request Matching Detailed Design]]; ข้อมูลซาเล้ง (ชื่อ/เบอร์/ทะเบียน) แสดงต่อ User หลัง `confirmed` เท่านั้น
+- (ปรับปรุง 2026-12-11) งานที่ Admin มอบหมายเป็น `confirmed` ตั้งแต่ต้น User จึงเห็นข้อมูลซาเล้งทันทีหลังมอบหมาย การเปลี่ยนซาเล้งไม่ทำให้คำขอย้อนสถานะ User เห็นเพียงข้อมูลซาเล้งเปลี่ยนเป็นคนใหม่
 
 - Diagram นี้ขยายจาก sequence diagram journey ที่ 1 ใน [[../high-level-architecture|high-level-architecture]] โดยเพิ่ม validation (พื้นที่บริการ, จำนวนรูป, สถานะบัญชีถูกระงับ) และจุดยกเลิกหลายจุดตาม "เส้นทางอื่น / Edge case" ของ journey doc ต้นฉบับ — ทุก step สืบย้อนกลับไปหา node จริงใน journey doc หรือ business rule ของ spec ได้ครบ ไม่มีการเดา step ใหม่ที่ไม่มีต้นทางรองรับ
 - โปรเจกต์นี้มี [[../api-spec|api-spec]] และ [[../database-schema|database-schema]] ครบแล้วครอบคลุม journey นี้ทั้งหมด ทุก message ที่เป็นการเรียกดำเนินการจึงผูกกับ operation จริง (ระบุกำกับด้วย `(operation: ...)` ในไดอะแกรม) ไม่ต้องใช้ business logic step แทนอีกต่อไป

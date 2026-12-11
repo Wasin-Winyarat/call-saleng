@@ -4,9 +4,13 @@
 
 > **ปรับปรุง 2026-12-10 (Admin-assign เป็นช่องทางหลัก):** แก้ให้ตรงกับ [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] หัวข้อ "ปรับปรุง 2026-12-10" — self-pick ปิดไว้ผ่านการตั้งค่าระบบ (เก็บไว้ ไม่ลบ) หน้าซาเล้ง**ไม่มีแท็บ "งานใหม่"** แสดงเฉพาะ **"งานของฉัน"** (งานที่ Admin มอบหมายให้), งานที่ Admin มอบหมาย**ถือว่าซาเล้งรับแล้ว ไม่ต้องกดตอบรับ** (เวลาที่ assign = "เวลาที่กดรับ" ในสูตรกำหนดยกเลิก), Admin กด Confirm ได้ทันที และการยกเลิก/ปฏิเสธของซาเล้งคืนงานเป็น `pending_admin_review` ให้ Admin มอบหมายคนใหม่ — โควตา, สูตรกำหนดเวลายกเลิก, การนับสถิติยกเลิกหลัง confirm และการปิดงานพร้อมใบเสร็จไม่เปลี่ยน ไดอะแกรมฉบับเดิมย้ายไปไว้ใน section "พักไว้ (เปิดเมื่อเปิด self-pick)" ไม่ได้ลบทิ้ง
 
+> **ปรับปรุง 2026-12-11 (มอบหมาย = ยืนยันทันที + เปลี่ยนซาเล้ง):** ตามระบบที่ใช้งานจริง (รายละเอียดดู [[20260820-003-admin-request-matching-detailed-design|Admin — Request Matching Detailed Design]]) — งานที่ Admin มอบหมาย (`Request Match.assign`) เป็น **`confirmed` ทันที** ซาเล้งเห็นที่อยู่/เบอร์ลูกค้าใน "งานของฉัน" ได้เลย ไม่มีช่วง "รอ Admin ยืนยัน" อีก ผลคือการที่ซาเล้งยกเลิกงานที่ Admin มอบหมายเองถือเป็น**การยกเลิกหลัง confirm** (กำหนดเวลาตามสูตรนับจากเวลามอบหมาย และนับสถิติ `cancelled_after_confirm`) ซาเล้งที่ไปไม่ได้จึง**ควรแจ้ง Admin ทางแชทให้ "เปลี่ยนซาเล้ง"** (`Request Match.reassign` — ใหม่) แทน ซึ่งไม่นับเป็นสถิติยกเลิก (การจับคู่เดิมเป็น `reassigned`) — เมื่อถูกเปลี่ยน งานหายจาก "งานของฉัน" ของคนเดิม และปรากฏให้คนใหม่ทันที ไดอะแกรมฉบับ 2026-12-10 ย้ายไปเป็น section "superseded — พักไว้" ด้านล่าง
+
 ## ภาพรวม
 
-(ปรับปรุง 2026-12-10) ฝั่งสาเล้งตอนนี้รับงานผ่านช่องทางเดียวคือ **Admin มอบหมาย**: หลังเข้าสู่ระบบและผ่านการตรวจสถานะบัญชี สาเล้งเห็นรายการ "งานของฉัน" เท่านั้น งานที่ถูกมอบหมายปรากฏเป็นสถานะรอ Admin ยืนยัน (`pending_match_confirm`) โดยไม่ต้องกดตอบรับ เมื่อ Admin confirm (`confirmed`) สาเล้งเห็นที่อยู่/เบอร์ลูกค้า ไปรับซื้อ แล้วปิดงานพร้อมส่งใบเสร็จ ระหว่างทางสาเล้งยกเลิกได้ตามกติกาเวลา (งานกลับไปให้ Admin มอบหมายใหม่) — ย่อหน้าถัดไปคือภาพรวมฉบับเดิมที่ยังรวมเส้นทาง self-pick (พักไว้)
+(ปรับปรุง 2026-12-11) งานที่ Admin มอบหมายปรากฏใน "งานของฉัน" เป็นสถานะ "ยืนยันแล้ว" (`confirmed`) พร้อมที่อยู่/เบอร์ลูกค้าทันที ซาเล้งไปรับซื้อแล้วปิดงานพร้อมใบเสร็จ ถ้าไปไม่ได้ ควรแจ้ง Admin ให้เปลี่ยนซาเล้ง (ไม่นับสถิติ) หรือยกเลิกเองภายในกำหนดเวลา (นับสถิติยกเลิกหลัง confirm) — ย่อหน้าถัดไปคือภาพรวมฉบับ 2026-12-10 (superseded ในส่วนที่ว่างานรอ Admin confirm)
+
+(ฉบับ 2026-12-10 — superseded บางส่วน) ฝั่งสาเล้งตอนนี้รับงานผ่านช่องทางเดียวคือ **Admin มอบหมาย**: หลังเข้าสู่ระบบและผ่านการตรวจสถานะบัญชี สาเล้งเห็นรายการ "งานของฉัน" เท่านั้น งานที่ถูกมอบหมายปรากฏเป็นสถานะรอ Admin ยืนยัน (`pending_match_confirm`) โดยไม่ต้องกดตอบรับ เมื่อ Admin confirm (`confirmed`) สาเล้งเห็นที่อยู่/เบอร์ลูกค้า ไปรับซื้อ แล้วปิดงานพร้อมส่งใบเสร็จ ระหว่างทางสาเล้งยกเลิกได้ตามกติกาเวลา (งานกลับไปให้ Admin มอบหมายใหม่) — ย่อหน้าถัดไปคือภาพรวมฉบับเดิมที่ยังรวมเส้นทาง self-pick (พักไว้)
 
 (ฉบับเดิม) Journey นี้ครอบคลุมฝั่งสาเล้งตั้งแต่ลงทะเบียน/เข้าสู่ระบบด้วยเบอร์โทร/OTP ตรวจสอบสิทธิ์การอนุมัติ ดูรายการงาน/self-pick หรือรับงานที่ Admin assign ให้ รอ Admin confirm ขั้นสุดท้าย ไปจนถึงปิดงาน ส่งใบเสร็จ และเห็นยอดค่าธรรมเนียมที่ต้อง settle เอกสารนี้เพิ่มรายละเอียด race-condition check ตอน self-pick, เส้นทาง admin-assign แบบเต็ม (ไม่ใช่แค่ note), และ 3 ช่องทาง settle ค่าธรรมเนียมตาม business model ของสเปก — ทุก message ที่เป็นการเรียกดำเนินการผูกกับ operation จริงจาก [[../api-spec|api-spec]] แล้ว
 
@@ -18,15 +22,90 @@
 
 ## Pre-condition / Post-condition
 
-(ปรับปรุง 2026-12-10)
+(ปรับปรุง 2026-12-10, ปรับปรุง 2026-12-11)
 
 - Pre-condition:
   - Saleng ลงทะเบียนในระบบแล้ว (`saleng_account` มีอยู่ อาจยังไม่ผ่านการอนุมัติจาก Admin)
-  - การตั้งค่าระบบ self-pick = ปิด (ค่าปัจจุบัน): Admin ได้มอบหมายงานให้สาเล้งคนนี้แล้ว (`Request Match.assign` → คำขอ `pending_match_confirm`, `match_channel = admin_assign`, `saleng_accepted = true`) — ~~มีคำขอ `open_for_saleng` ในตำบลที่สาเล้งลงทะเบียน (เส้นทาง self-pick)~~ พักไว้ (เปิดเมื่อเปิด self-pick)
+  - การตั้งค่าระบบ self-pick = ปิด (ค่าปัจจุบัน): Admin ได้มอบหมายงานให้สาเล้งคนนี้แล้ว — (ปรับปรุง 2026-12-11) `Request Match.assign` หรือ `Request Match.reassign` → คำขอ **`confirmed`**, `match_channel = admin_assign`, `saleng_accepted = true` (ข้อความเดิม 2026-12-10 — superseded: `Request Match.assign` → คำขอ `pending_match_confirm`, `match_channel = admin_assign`, `saleng_accepted = true`) — ~~มีคำขอ `open_for_saleng` ในตำบลที่สาเล้งลงทะเบียน (เส้นทาง self-pick)~~ พักไว้ (เปิดเมื่อเปิด self-pick)
 - Post-condition (สำเร็จ): `pickup_request.status = completed` ใบเสร็จ (`receipt`) ถูกบันทึกพร้อมการปิดงานและปรากฏทั้งฝั่ง User/Admin ค่าธรรมเนียมเรียกเก็บคำนวณตามขั้นน้ำหนักในใบเสร็จ (การ settle ค่าธรรมเนียมกับสาเล้งยังเป็น scope อนาคต — ดูไดอะแกรมฉบับเดิม)
-- Post-condition (ยกเลิก/ล้มเหลว): สาเล้งยกเลิก/ปฏิเสธงานพร้อมเหตุผล → คำขอย้อนกลับสถานะ **`pending_admin_review`** ให้ Admin มอบหมายคนใหม่ (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng`) และ `request_match` เดิมเป็น `cancelled`/`rejected` (นับ `cancelled_after_confirm` ถ้ายกเลิกหลัง confirm) หรือสาเล้งไม่ผ่านการอนุมัติ/ถูกระงับจึงไม่เห็นงานเลย
+- Post-condition (ยกเลิก/ล้มเหลว): สาเล้งยกเลิก/ปฏิเสธงานพร้อมเหตุผล → คำขอย้อนกลับสถานะ **`pending_admin_review`** ให้ Admin มอบหมายคนใหม่ (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng`) และ `request_match` เดิมเป็น `cancelled`/`rejected` (นับ `cancelled_after_confirm` ถ้ายกเลิกหลัง confirm) หรือสาเล้งไม่ผ่านการอนุมัติ/ถูกระงับจึงไม่เห็นงานเลย — (ปรับปรุง 2026-12-11) งานที่ Admin มอบหมายเป็น `confirmed` ตั้งแต่ต้น การยกเลิกเองจึงเป็น `cancelled` + `cancelled_after_confirm = true` เสมอ
+- Post-condition (ถูกเปลี่ยนซาเล้ง — ปรับปรุง 2026-12-11): `request_match` ของซาเล้งคนเดิมเป็น `reassigned` (ไม่นับสถิติยกเลิก) งานหายจาก "งานของฉัน" ของคนเดิม และคำขอยัง `confirmed` กับซาเล้งคนใหม่
 
-## Sequence Diagram: รับงานที่ Admin มอบหมายและปิดงาน (flow หลัก — ปรับปรุง 2026-12-10)
+## Sequence Diagram: รับงานที่ Admin มอบหมาย (ยืนยันแล้ว) และปิดงาน (flow หลัก — ปรับปรุง 2026-12-11)
+
+```mermaid
+sequenceDiagram
+    actor Saleng
+    participant Core as Core Application Layer
+    participant Matching as Matching/Assignment
+    participant Data as Data Store
+    participant Notify as Notification and Communication Layer
+    actor Admin
+    actor User
+
+    Saleng->>Core: เข้าสู่ระบบด้วยเบอร์โทร + รหัสผ่าน (operation: Saleng Account.login)
+    Core->>Data: ตรวจสอบสถานะบัญชี (approval_status / account_status)
+    alt ยังไม่อนุมัติ / ถูกปฏิเสธ
+        Core-->>Saleng: แจ้งรอ Admin อนุมัติ (หรือเหตุผลที่ถูกปฏิเสธ) ไม่เห็นงาน (จบ)
+    else ถูกระงับ (suspended)
+        Core-->>Saleng: แจ้งบัญชีถูกระงับ ไม่เห็นงาน (จบ)
+    else อนุมัติแล้วและใช้งานได้
+        Core->>Data: อ่านการตั้งค่าระบบ self-pick
+        Note over Core: self-pick ปิด → ไม่มีแท็บ "งานใหม่" แสดงเฉพาะ "งานของฉัน"
+        Note over Admin,Matching: Admin มอบหมายงานให้ (operation: Request Match.assign) หรือเปลี่ยนมาให้ (operation: Request Match.reassign) = ยืนยันทันที accepted_at = เวลามอบหมาย
+        Saleng->>Core: ดู "งานของฉัน" (operation: Request Match.read)
+        Core->>Data: ดึงคำขอที่ assigned_saleng = ตนเอง สถานะ pending_match_confirm / confirmed
+        Core-->>Saleng: งานสถานะ "ยืนยันแล้ว" พร้อมที่อยู่/เบอร์ลูกค้า และกำหนดเวลายกเลิกได้ (operation: Pickup Request.read (saleng))
+        opt คุยกับ Admin เกี่ยวกับงานนี้
+            Saleng->>Notify: แชท Admin–ซาเล้ง (operation: Saleng Chat Message.send (saleng))
+            Notify-->>Admin: ส่งต่อข้อความ
+        end
+        alt ไปไม่ได้ แจ้ง Admin ให้เปลี่ยนซาเล้ง (ทางที่แนะนำ)
+            Saleng->>Notify: ขอให้เปลี่ยนซาเล้งทางแชท (operation: Saleng Chat Message.send (saleng))
+            Admin->>Matching: เปลี่ยนเป็นซาเล้งคนอื่น (operation: Request Match.reassign)
+            Matching->>Data: request_match เดิม = reassigned (ไม่นับสถิติยกเลิก), request_match ใหม่ = confirmed, คำขอยัง confirmed กับคนใหม่
+            Core-->>Saleng: งานหายจาก "งานของฉัน" ของคนเดิม และปรากฏให้คนใหม่พร้อมที่อยู่ลูกค้า (จบ)
+        else Admin ยกเลิกการจับคู่
+            Admin->>Matching: release พร้อมเหตุผล (operation: Request Match.release)
+            Matching->>Data: request_match = cancelled, cancelled_after_confirm = true, pickup_request กลับเป็น pending_admin_review
+            Core-->>Saleng: งานหายจาก "งานของฉัน" (จบ)
+        else ยกเลิกเองภายในกำหนดเวลา
+            Note over Saleng,Core: กำหนด = เวลาเริ่มรอบนัด − min(6 ชม., (เวลาเริ่มรอบนัด − accepted_at) / 2) โดย accepted_at = เวลามอบหมาย
+            Saleng->>Matching: ยกเลิกพร้อมเหตุผล (operation: Request Match.cancel_by_saleng)
+            Matching->>Data: request_match = cancelled, cancelled_after_confirm = true (นับสถิติ), pickup_request กลับเป็น pending_admin_review
+            Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่" (จบ)
+        else เลยกำหนดเวลาแล้วแต่ต้องการยกเลิก
+            Core-->>Saleng: ยกเลิกเองไม่ได้ ให้ขอผ่าน Admin ทางแชท
+            Saleng->>Notify: แจ้ง Admin ทางแชท (operation: Saleng Chat Message.send (saleng))
+            Admin->>Matching: เปลี่ยนซาเล้ง หรือ release (operation: Request Match.reassign / Request Match.release) (จบ)
+        else ไปรับซื้อสำเร็จ
+            Note over Saleng,User: ชั่งน้ำหนัก ตกลงราคาหน้างาน (นอกระบบ)
+            Saleng->>Core: ปิดงาน + ส่งใบเสร็จในคราวเดียว (operation: Pickup Request.complete + Receipt.create)
+            Core->>Data: ตรวจใบเสร็จ (ผลรวม, ค่าเรียกเก็บตามขั้นน้ำหนัก, ยอดที่ลูกค้าได้รับ, จำนวนรายการ) แล้วบันทึก receipt + status = completed พร้อมกัน
+            Core-->>User: ใบเสร็จปรากฏฝั่ง User (operation: Receipt.read (user))
+            Core-->>Admin: ใบเสร็จปรากฏฝั่ง Admin (operation: Receipt.read (admin)) (จบ)
+        end
+    end
+```
+
+<!-- ผูกกับ api-spec (ปรับปรุง 2026-12-11): Request Match.assign → confirmed ทันที, Request Match.reassign (ใหม่) → match เดิม reassigned + match ใหม่ confirmed — api-spec กำลังปรับตามคู่ขนาน งานที่ยังค้าง pending_match_confirm (self-pick / งานเก่า) ใช้กติกา "ยกเลิกก่อน confirm ได้อิสระ" ตามตารางด้านล่าง -->
+
+### สรุป Business Rule / Validation ต่อ step (flow หลัก — ปรับปรุง 2026-12-11)
+
+| Step / จุดในผัง | เงื่อนไข/Validation | ผลลัพธ์ถ้าผ่าน | ผลลัพธ์ถ้าไม่ผ่าน | อ้างอิง spec / api-spec |
+|---|---|---|---|---|
+| ตรวจสถานะบัญชีหลัง login | `approval_status = approved` และ `account_status ≠ suspended` | เห็น "งานของฉัน" | แจ้งรออนุมัติ/ถูกปฏิเสธ/ถูกระงับ ไม่เห็นงาน (จบ) | spec 002 ข้อ 1, ข้อ 6 |
+| งานที่ Admin มอบหมาย/เปลี่ยนมาให้ | `match_channel = admin_assign` = `confirmed` ทันที (`saleng_accepted = true`, `accepted_at` = เวลามอบหมาย) | เห็นที่อยู่/เบอร์ลูกค้าทันที นับในโควตาทันที ไม่มีปุ่มตอบรับ | — | spec 002 (ปรับปรุง 2026-12-11); api-spec `Request Match.assign` / `.reassign` |
+| งานเก่า/self-pick ที่ยัง `pending_match_confirm` | งานเก่าที่ `saleng_accepted = false` ยังกดตอบรับ/ปฏิเสธได้ — Admin Confirm ได้แม้ยังไม่ตอบรับ | เมื่อ Admin Confirm → `confirmed` (`accepted_at` = เวลา confirm ถ้ายังไม่ตอบรับ) | ระหว่างนี้ยังไม่เห็นที่อยู่/เบอร์ลูกค้า ยกเลิก/ปฏิเสธได้อิสระ (ไม่นับหลัง confirm) | spec 002 ข้อ 2, ข้อ 5; api-spec `Request Match.confirm` / `.cancel_by_saleng` |
+| ถูกเปลี่ยนซาเล้ง | Admin กดเปลี่ยนเมื่อใดก็ได้ก่อน `completed` | ซาเล้งคนเดิม: งานหาย, match เดิม `reassigned` **ไม่นับสถิติยกเลิก** — ซาเล้งคนใหม่: งานปรากฏ `confirmed` | — | spec 002 (ปรับปรุง 2026-12-11); api-spec `Request Match.reassign` |
+| ยกเลิกเองหลัง confirm (รวมงานที่ Admin มอบหมายทุกงาน) | ต้องระบุเหตุผล และเวลาปัจจุบัน ≤ กำหนดเวลาตามสูตร (`accepted_at` = เวลามอบหมาย) | คำขอกลับเป็น `pending_admin_review`, `cancelled_after_confirm = true` (นับสถิติ) ลูกค้าเห็น "กำลังหาซาเล้งใหม่" | ยกเลิกเองไม่ได้ ต้องแจ้ง Admin ทางแชท → Admin `reassign` หรือ `release` | spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` / `release` |
+| ปิดงาน + ส่งใบเสร็จ | คำขอ `confirmed` และเป็นของซาเล้งคนนี้; ใบเสร็จต้องถูกต้องและบันทึกพร้อมการปิดงานในคราวเดียว | `completed` ใบเสร็จปรากฏทั้งฝั่ง User/Admin | ไม่บันทึก (ปิดงานโดยไม่มีใบเสร็จไม่ได้) | spec 002 Background; api-spec `Pickup Request.complete` / `Receipt.create` |
+
+## Sequence Diagram ฉบับ 2026-12-10 — superseded (พักไว้)
+
+> **superseded (ปรับปรุง 2026-12-11):** ไดอะแกรมและตารางใน section นี้คือ flow ฉบับ 2026-12-10 ที่งานซึ่ง Admin มอบหมายอยู่สถานะ "รอ Admin ยืนยัน" (`pending_match_confirm`) ก่อน Admin กด Confirm และซาเล้งยกเลิกช่วงนั้นได้อิสระ — ถูกแทนด้วย flow หลักด้านบน คงไว้เป็นประวัติการตัดสินใจ (กติกา "ยกเลิกก่อน confirm ได้อิสระ" ยังใช้กับงาน self-pick / งานเก่าที่ค้าง `pending_match_confirm`)
+
+### Sequence Diagram: รับงานที่ Admin มอบหมายและปิดงาน (ฉบับ 2026-12-10 — superseded)
 
 ```mermaid
 sequenceDiagram
@@ -90,7 +169,7 @@ sequenceDiagram
 
 <!-- ผูกกับ api-spec (ปรับปรุง 2026-12-10): ผลของ Request Match.cancel_by_saleng / release / decline_assignment คืนงานเป็น pending_admin_review (หรือ open_for_saleng เมื่อเปิด self-pick) — การตั้งค่าเปิด/ปิด self-pick เป็นค่าระบบ ยังไม่มี operation (คำถามเปิดใน database-schema ข้อ 14) -->
 
-### สรุป Business Rule / Validation ต่อ step (flow หลัก — ปรับปรุง 2026-12-10)
+### สรุป Business Rule / Validation ต่อ step (ฉบับ 2026-12-10 — superseded)
 
 | Step / จุดในผัง | เงื่อนไข/Validation | ผลลัพธ์ถ้าผ่าน | ผลลัพธ์ถ้าไม่ผ่าน | อ้างอิง spec / api-spec |
 |---|---|---|---|---|
@@ -194,7 +273,18 @@ sequenceDiagram
 
 ## การเปลี่ยนสถานะที่เกี่ยวข้อง
 
-### Flow หลัก (ปรับปรุง 2026-12-10)
+### Flow หลัก (ปรับปรุง 2026-12-11)
+
+| จากสถานะ | เป็นสถานะ | จุดในผัง |
+|---|---|---|
+| pending_admin_review | confirmed (request_match: confirmed, admin_assign, saleng_accepted = true) | Admin มอบหมายงานให้ซาเล้ง — งานปรากฏใน "งานของฉัน" พร้อมที่อยู่ลูกค้า |
+| confirmed | confirmed (ซาเล้งคนใหม่ — request_match เดิม: reassigned) | Admin เปลี่ยนซาเล้ง — งานหายจากคนเดิม ปรากฏให้คนใหม่ |
+| confirmed | pending_admin_review (request_match: cancelled, cancelled_after_confirm = true) | ซาเล้งยกเลิกเองภายในกำหนดเวลา หรือ Admin release |
+| pending_match_confirm | confirmed | Admin Confirm งาน self-pick / งานเก่า (แม้ซาเล้งยังไม่ตอบรับ) |
+| pending_match_confirm | pending_admin_review (request_match: cancelled / rejected) | ซาเล้งยกเลิก/ปฏิเสธ หรือ Admin release ก่อน confirm (self-pick / งานเก่า) |
+| confirmed | completed | ซาเล้งปิดงาน + ส่งใบเสร็จในคราวเดียว |
+
+### Flow หลักฉบับ 2026-12-10 — superseded (พักไว้)
 
 | จากสถานะ | เป็นสถานะ | จุดในผัง |
 |---|---|---|
@@ -217,6 +307,8 @@ sequenceDiagram
 
 ## สมมติฐานและข้อจำกัด
 
+- (ปรับปรุง 2026-12-11) การที่ซาเล้ง "ควรขอให้ Admin เปลี่ยนซาเล้ง" แทนการยกเลิกเองเป็นแนวปฏิบัติ ไม่ได้บังคับในระบบ — ซาเล้งยังยกเลิกเองได้ภายในกำหนดเวลา แต่จะถูกนับเป็นการยกเลิกหลัง confirm
+- (ปรับปรุง 2026-12-11) ข้อ "ข้อมูลลูกค้าที่ซาเล้งเห็น — ระหว่าง `pending_match_confirm` ยังไม่เห็น" ยังเป็นจริง แต่มีผลเฉพาะงาน self-pick / งานเก่า เพราะงานที่ Admin มอบหมายเป็น `confirmed` ตั้งแต่ต้น
 - (ปรับปรุง 2026-12-10) Flow หลักยึดตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] หัวข้อ "ปรับปรุง 2026-12-10" — ซาเล้งเห็นเฉพาะงานที่ Admin มอบหมายให้ตน; ข้อที่เกี่ยวกับการมองเห็นงานเปิด (`open_for_saleng`) มีผลเฉพาะเมื่อเปิด self-pick
 - (ปรับปรุง 2026-12-10) กำหนดเวลายกเลิกและการตรวจโควตาเป็นกติกาฝั่งการใช้งาน ส่วนการบังคับสิทธิ์ระดับข้อมูลตรวจแค่ว่าเปลี่ยนสถานะ/field ได้ตามสิทธิ์ (ข้อจำกัดที่ทราบอยู่แล้ว)
 
