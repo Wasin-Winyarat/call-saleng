@@ -83,7 +83,7 @@ webapp/
 | `saleng_accounts` | `saleng_account` (doc id = uid; `approval_status` pending/approved/rejected, `account_status` active/suspended, `service_sub_districts` เป็น array ตำบลที่รับงาน, `vehicle_plate`) |
 | `saleng_documents` | (ไม่มีใน schema — รูปรถ/รูปบัตรประชาชนตอนสมัคร base64 1 รูป = 1 doc, อ่านได้เฉพาะเจ้าของ+admin) |
 | `active_salengs` | (ไม่มีใน schema — marker ที่ admin เขียนตอนอนุมัติ/ลบตอนระงับ ให้ rules เช็กสิทธิ์ซาเล้งด้วย `exists()`) |
-| `request_matches` | `request_match` (ประวัติการจับคู่แต่ละรอบ; `match_status` เพิ่ม `pending_saleng_accept` สำหรับงานที่ admin มอบหมาย; ใช้นับสถิติยกเลิกหลังยืนยัน `cancelled_after_confirm`) |
+| `request_matches` | `request_match` (ประวัติการจับคู่แต่ละรอบ; `match_status` เพิ่ม `pending_saleng_accept` สำหรับงานที่ admin มอบหมาย; ใช้นับสถิติยกเลิกหลังยืนยัน `cancelled_after_confirm` — true เฉพาะซาเล้งยกเลิกงานที่ยืนยันแล้วเอง; Admin "ยกเลิกการจับคู่" และ "เปลี่ยนซาเล้ง" (`reassigned`) ไม่นับ) |
 | `saleng_chat_messages` | (ไม่มีใน schema — แชท Admin↔ซาเล้งต่อคำขอ แยกจาก `chat_messages` ของลูกค้า) |
 | `ad_banners` | `ad_banner` (เก็บรูปเป็น base64 ใน `image_data` แทน `image_reference`; `status` ใช้แค่ `active`/`draft` — `expired` คำนวณจาก `end_date` ตอนแสดงผล; `start_date`/`end_date` เป็น string `YYYY-MM-DD`; มี `link_url`, `display_order` เพิ่ม) |
 | `waste_types` | `waste_type` + `waste_reference_price` (รวมเป็น doc เดียว 1:1: `name`, `is_active`, `price_per_kg`, `display_order`, `updated_by` — คำขอ/ใบเสร็จอ้างอิงประเภทด้วย**ชื่อ** จึงแก้ชื่อไม่ได้ ปิดใช้งานแทนการลบ; อ่านได้ทุกคนแม้ไม่ login, เขียนได้เฉพาะ admin; collection ว่าง = หน้าเว็บใช้ `DEFAULT_WASTE_TYPES`) |

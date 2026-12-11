@@ -356,7 +356,8 @@ async function releaseMatch(id, data, reason, button) {
         ended_by: "admin",
         end_reason: reason,
         ended_at: serverNow(),
-        cancelled_after_confirm: afterConfirm,
+        // Admin เป็นคนกด → ไม่นับเป็นสถิติ "ยกเลิกหลังยืนยัน" ของซาเล้ง (นับเฉพาะตอนซาเล้งยกเลิกเอง)
+        cancelled_after_confirm: false,
       });
     }
     await batch.commit();

@@ -363,7 +363,7 @@ test.describe('การจับคู่', () => {
     expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null });
   });
 
-  test('Admin ยกเลิกการจับคู่หลังยืนยัน → นับเป็นยกเลิกหลังยืนยัน และกลับไปเลือกซาเล้งใหม่', async ({ page, seed }) => {
+  test('Admin ยกเลิกการจับคู่หลังยืนยัน → ไม่นับเป็นสถิติของซาเล้ง และกลับไปเลือกซาเล้งใหม่', async ({ page, seed }) => {
     const s1 = seed.salengs.S1;
     await emu.setDoc('request_matches/m2', { request_id: 'r2', saleng_id: s1.uid, match_channel: 'self_pick', match_status: 'confirmed' });
     const id = await createRequest(seed.users.A, { id: 'r2', status: 'confirmed', active_match_id: 'm2', ...matchedTo(s1) });
@@ -380,7 +380,7 @@ test.describe('การจับคู่', () => {
     await expect(page.locator('#toast')).toContainText('เลือกซาเล้งคนใหม่ได้เลย');
 
     expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null });
-    expect(await emu.getDoc('request_matches/m2')).toMatchObject({ match_status: 'cancelled', cancelled_after_confirm: true, ended_by: 'admin' });
+    expect(await emu.getDoc('request_matches/m2')).toMatchObject({ match_status: 'cancelled', cancelled_after_confirm: false, ended_by: 'admin' });
     const again = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
     await expect(again.locator('.match-assign-btn')).toBeVisible();
   });
