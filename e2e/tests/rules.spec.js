@@ -238,6 +238,22 @@ test.describe('ซาเล้ง', () => {
     expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(confirmed, seed.users.A, S1)));
   });
 
+  test('รับทราบ / กำลังไปรับ / แจ้งปัญหาหน้างาน: เฉพาะงานที่ยืนยันแล้วของตัวเอง และแก้ได้เฉพาะ field ความคืบหน้า', async ({ seed }) => {
+    const { S1, S2 } = seed.salengs;
+    const mine = await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(S1) });
+    const othersJob = await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(S2) });
+    const notConfirmed = await createRequest(seed.users.A, { status: 'pending_match_confirm', ...matchedTo(S1) });
+    expectAllowed(await asUser.update(S1.idToken, `pickup_requests/${mine}`, { saleng_acknowledged_at: new Date() }));
+    expectAllowed(await asUser.update(S1.idToken, `pickup_requests/${mine}`, { on_the_way_at: new Date() }));
+    expectAllowed(await asUser.update(S1.idToken, `pickup_requests/${mine}`, { site_issue_reason: 'ลูกค้าไม่อยู่', site_issue_at: new Date() }));
+    expectDenied(await asUser.update(S1.idToken, `pickup_requests/${othersJob}`, { saleng_acknowledged_at: new Date() }));
+    expectDenied(await asUser.update(S1.idToken, `pickup_requests/${notConfirmed}`, { on_the_way_at: new Date() }));
+    // ปนกับ field อื่น (เช่น แก้วันนัด) ไม่ได้
+    expectDenied(await asUser.update(S1.idToken, `pickup_requests/${mine}`, { on_the_way_at: new Date(), requested_date: '2030-01-01' }));
+    // ลูกค้าแก้ field ความคืบหน้าเองไม่ได้
+    expectDenied(await asUser.update(seed.users.A.idToken, `pickup_requests/${mine}`, { on_the_way_at: new Date() }));
+  });
+
   test('ใบเสร็จ: ส่งได้เฉพาะงานของตัวเองพร้อมปิดงาน, แก้ไม่ได้, ลูกค้าอ่านได้เฉพาะของตัวเอง', async ({ seed }) => {
     const { S1, S2 } = seed.salengs;
     const { A, B } = seed.users;

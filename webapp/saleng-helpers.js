@@ -10,8 +10,9 @@ const SLOT_LABEL = { "08:00-13:00": "รอบเช้า", "13:00-18:00": "ร
 const MAX_JOBS_PER_SLOT = 3; // วันเดียวกัน + รอบเดียวกัน
 const MAX_ACTIVE_JOBS = 6; // รับแล้วยังไม่เสร็จ รวมทุกวัน
 
-// ยกเลิกเองได้ถึง = เวลาเริ่มรอบนัด − min(6 ชม., ครึ่งหนึ่งของเวลาตั้งแต่กดรับถึงเวลาเริ่มรอบนัด)
-const CANCEL_LEAD_MAX_MS = 6 * 60 * 60 * 1000;
+// ปฏิเสธ/ยกเลิกงานเองได้ถึง = เวลาเริ่มรอบนัด − 12 ชม. (เช่น รอบเช้า 08:00 → ถึง 20:00 ของคืนก่อนหน้า)
+// งานที่ได้รับมอบหมายช้ากว่านั้นปฏิเสธเองไม่ได้ ต้องขอผ่าน Admin ทางแชท
+const CANCEL_LEAD_MS = 12 * 60 * 60 * 1000;
 
 // ซาเล้งกดรับงานเองจากแท็บ "งานใหม่" (self-pick) — ปิดไว้: Admin มอบหมายงานให้ซาเล้งเองทุกงาน
 // (ตั้งแต่คำขอยัง "รอตรวจสอบ" แล้วกด Confirm หลังจับคู่) โค้ด self-pick ยังเก็บไว้ครบ เปิดกลับได้ด้วยค่านี้
@@ -53,14 +54,52 @@ function toDate(ts) {
   return ts instanceof Date ? ts : new Date(ts);
 }
 
-// เวลาสุดท้ายที่ซาเล้งยกเลิกงานที่ Admin ยืนยันแล้วได้เอง (null = คำนวณไม่ได้ → ต้องผ่าน Admin)
+// เวลาสุดท้ายที่ซาเล้งปฏิเสธ/ยกเลิกงานที่ Admin ยืนยันแล้วได้เอง (null = คำนวณไม่ได้ → ต้องผ่าน Admin)
 function cancelDeadline(data) {
   const start = slotStartDate(data.requested_date, data.time_slot);
-  const acceptedAt = toDate(data.accepted_at);
-  if (!start || !acceptedAt) return null;
-  const lead = Math.min(CANCEL_LEAD_MAX_MS, Math.max(0, start - acceptedAt) / 2);
-  return new Date(start.getTime() - lead);
+  return start ? new Date(start.getTime() - CANCEL_LEAD_MS) : null;
 }
+
+// ซาเล้งยังไม่กด "รับทราบ" งานที่ยืนยันแล้ว (นับเป็น badge แจ้งเตือนบนไอคอนแอป)
+function needsSalengAck(data) {
+  return data.status === "confirmed" && !data.saleng_acknowledged_at;
+}
+
+// ตัวเลข badge บนไอคอนแอปซาเล้ง = งานที่ยังไม่กดรับทราบ + งานเก่าที่รอตอบรับ + ข้อความใหม่จาก Admin ของงานที่ถืออยู่
+// ใช้ร่วมกันระหว่างหน้างาน (saleng/jobs/ → document.title + navigator.setAppBadge) และหน้าจอมือถือจำลอง (saleng/phone/)
+// chats = Map requestId → ข้อความ saleng_chat_messages, seen = loadSeenState(uid) จาก notify-helpers.js
+function salengBadgeCount(jobs, chats, seen) {
+  return jobs.reduce((sum, job) => {
+    if (!SALENG_ACTIVE_STATUSES.includes(job.status)) return sum;
+    const needsReply = needsSalengAck(job) || (job.status === "pending_match_confirm" && job.match_channel === "admin_assign" && !job.saleng_accepted);
+    return sum + (needsReply ? 1 : 0) + countUnreadMessages(seen, job.id, chats.get(job.id) || [], "admin");
+  }, 0);
+}
+
+// หน้าจอมือถือจำลอง (saleng/phone/) สำหรับถ่ายวิดีโอ demo: เปิดแอปจากไอคอนแล้ว ทุกหน้าของซาเล้งมีแถบ home ด้านล่าง
+// แตะเพื่อกลับหน้าจอหลัก (จำใน sessionStorage ของแท็บนี้ — เปิดหน้าซาเล้งตรงๆ จะไม่มีแถบ)
+const PHONE_DEMO_KEY = "greensaleng_phone_demo";
+function inPhoneDemo() {
+  try {
+    return sessionStorage.getItem(PHONE_DEMO_KEY) === "1";
+  } catch (err) {
+    return false;
+  }
+}
+if (/\/saleng\/(jobs|chat)\//.test(window.location.pathname) && inPhoneDemo()) {
+  window.addEventListener("DOMContentLoaded", () => {
+    const bar = document.createElement("a");
+    bar.href = "../phone/index.html";
+    bar.setAttribute("aria-label", "กลับหน้าจอหลักของมือถือ");
+    // padding + background-clip: แถบบาง 5px แต่พื้นที่แตะสูง ~29px
+    bar.style.cssText = "position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:134px;height:5px;" +
+      "padding:12px 0;background:rgba(0,0,0,.55);background-clip:content-box;border-radius:14px;z-index:60;";
+    document.body.appendChild(bar);
+  });
+}
+
+// ข้อความแจ้งปัญหาหน้างาน (ซาเล้งไปถึงแล้วลูกค้าไม่อยู่ / ไม่มีขยะ) — Admin ตัดสินใจต่อ (ยกเลิกคำขอ/นัดใหม่)
+const SITE_ISSUE_REASONS = ["ลูกค้าไม่อยู่", "ติดต่อลูกค้าไม่ได้", "ไม่มีขยะให้รับ", "ขยะไม่ตรงกับที่แจ้งไว้"];
 
 // ซาเล้งยกเลิกเองได้ไหม: ก่อน Admin ยืนยัน = ได้เสมอ / หลังยืนยัน = ก่อนเวลาสุดท้ายเท่านั้น
 function canSalengSelfCancel(data, now = new Date()) {

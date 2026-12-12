@@ -1,8 +1,8 @@
-// หน้าหลักของซาเล้ง — ตรวจสถานะบัญชี (รออนุมัติ/ถูกปฏิเสธ/ระงับ) แล้วแสดง 2 แท็บ
+// หน้าหลักของซาเล้ง — ตรวจสถานะบัญชี (รออนุมัติ/ถูกปฏิเสธ/ระงับ) แล้วแสดงงาน
 // (ปิด self-pick — SALENG_SELF_PICK_ENABLED = false: ไม่มีแท็บ แสดงเฉพาะงานที่ Admin มอบหมายให้):
-//   งานใหม่  = งานที่ Admin มอบหมายให้ (รอตอบรับ) + งาน open_for_saleng ในตำบลที่ลงทะเบียน (กดรับเอง)
-//   งานของฉัน = งานที่รับแล้ว (รอ Admin ยืนยัน / ยืนยันแล้ว) — ยกเลิก, ปิดงาน, แชทกับ Admin
-// กติกาโควตาและกำหนดเวลายกเลิกอยู่ใน saleng-helpers.js
+//   งานที่ Admin มอบหมาย (confirmed): รับทราบ / ปฏิเสธ → กำลังไปรับ → ปิดงาน (+ แจ้งปัญหาหน้างาน, แชท Admin, โทรหาลูกค้า)
+//   งานใหม่ (เมื่อเปิด self-pick) = งาน open_for_saleng ในตำบลที่ลงทะเบียน (กดรับเอง) + งานเก่าที่รอตอบรับ
+// กติกาโควตาและกำหนดเวลาปฏิเสธ/ยกเลิก (12 ชม.ก่อนรอบนัด) อยู่ใน saleng-helpers.js
 
 const gate = document.getElementById("gate");
 const workspace = document.getElementById("workspace");
@@ -21,7 +21,8 @@ const reasonList = document.getElementById("reasonList");
 const reasonOther = document.getElementById("reasonOther");
 
 const REASONS = {
-  decline: ["อยู่ไกลเกินไป", "คิวช่วงเวลานั้นไม่ว่าง", "รถไม่พร้อม"],
+  decline: ["ไม่ว่างช่วงเวลานั้น", "อยู่ไกลเกินไป", "รถไม่พร้อม"],
+  issue: SITE_ISSUE_REASONS,
   cancel: ["ติดธุระด่วน", "รถเสีย / ไม่พร้อมใช้งาน", "คิวช่วงเวลานั้นไม่ว่างแล้ว", "ติดต่อลูกค้าไม่ได้"],
 };
 
@@ -30,7 +31,7 @@ let profile = null;
 let openJobs = []; // งานเปิดในตำบลของฉัน [{ id, ...data }]
 let myJobs = []; // งานที่ผูกกับฉัน (ทุกสถานะ)
 let salengChats = new Map(); // requestId → ข้อความแชทกับ Admin
-let pendingReasonAction = null; // { kind: "decline" | "cancel", job }
+let pendingReasonAction = null; // { kind: "decline" | "cancel" | "issue", job }
 
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   await auth.signOut();
@@ -162,6 +163,11 @@ function render() {
   const seen = loadSeenState(uid);
   const unreadChats = holding.reduce((sum, job) => sum + countUnreadMessages(seen, job.id, salengChats.get(job.id) || [], "admin"), 0);
   setCount("countMine", unreadChats);
+
+  // badge บนไอคอนแอป = งานที่ยังไม่กดรับทราบ + ข้อความใหม่จาก Admin (ตัวเลขเดียวกับหน้าจอมือถือจำลอง saleng/phone/)
+  const badge = salengBadgeCount(myJobs, salengChats, seen);
+  document.title = `${badge ? `(${badge}) ` : ""}งานของซาเล้ง — กรีนซาเล้ง`;
+  if (navigator.setAppBadge) (badge ? navigator.setAppBadge(badge) : navigator.clearAppBadge()).catch(() => {});
 }
 
 function setCount(id, value) {
@@ -226,42 +232,72 @@ function assignedCard(job, load) {
   return card;
 }
 
+// งานของฉัน — งานที่ Admin มอบหมายแล้ว (confirmed): รับทราบ → (กำลังไปรับ) → ปิดงาน
+// ก่อนกดรับทราบ: ปฏิเสธได้ / หลังรับทราบ: ยกเลิกได้ — ทั้งคู่ทำเองได้ถึง 12 ชม.ก่อนรอบนัด เลยแล้วต้องขอผ่าน Admin
 function mineCard(job) {
   const card = document.createElement("div");
-  card.className = "job";
   const confirmed = job.status === "confirmed";
-  const pill = confirmed ? '<span class="pill ok">ยืนยันแล้ว</span>' : '<span class="pill wait">รอ Admin ยืนยัน</span>';
+  const acked = !!job.saleng_acknowledged_at;
+  card.className = confirmed && !acked ? "job assigned" : "job";
   const unread = countUnreadMessages(loadSeenState(uid), job.id, salengChats.get(job.id) || [], "admin");
 
-  // หลัง Admin ยืนยัน: ยกเลิกเองได้ถึงเวลาที่กำหนด (saleng-helpers.js) เลยแล้วต้องขอผ่าน Admin ทางแชท
+  let pill = '<span class="pill wait">รอ Admin ยืนยัน</span>';
+  if (confirmed) {
+    if (job.site_issue_reason) pill = '<span class="pill issue">แจ้งปัญหาแล้ว</span>';
+    else if (job.on_the_way_at) pill = '<span class="pill go">กำลังไปรับ</span>';
+    else if (acked) pill = '<span class="pill ok">รับทราบแล้ว</span>';
+    else pill = '<span class="pill assign">งานใหม่</span>';
+  }
+
   const selfCancel = canSalengSelfCancel(job);
   const deadline = confirmed && selfCancel ? cancelDeadline(job) : null;
+  const releaseWord = confirmed && !acked ? "ปฏิเสธงาน" : "ยกเลิกงาน";
   const cancelHtml = selfCancel
-    ? '<button type="button" class="btn btn-danger" data-act="cancel">ยกเลิกงาน</button>'
-    : `<a class="btn btn-danger" href="../chat/index.html?id=${encodeURIComponent(job.id)}&draft=cancel">ขอยกเลิกผ่าน Admin</a>`;
+    ? `<button type="button" class="btn btn-danger" data-act="release">${releaseWord}</button>`
+    : `<a class="btn btn-danger" href="../chat/index.html?id=${encodeURIComponent(job.id)}&draft=cancel">ขอ${releaseWord}ผ่าน Admin</a>`;
+  const chatHtml = `<a class="btn btn-outline" href="../chat/index.html?id=${encodeURIComponent(job.id)}">
+        <span class="btn-icon" aria-hidden="true">💬<span class="unread-dot" ${unread ? "" : "hidden"}>${unread > 9 ? "9+" : unread}</span></span> แชท Admin
+      </a>`;
+
+  let stepHtml = "";
+  if (confirmed && !acked) {
+    stepHtml = `<div class="job-note">📌 Admin มอบหมายงานนี้ให้คุณ — กด "รับทราบ" เพื่อแจ้งว่าเห็นงานแล้ว ถ้าไม่ว่างกด "ปฏิเสธงาน" พร้อมเหตุผล</div>
+    <div class="job-actions">${cancelHtml}<button type="button" class="btn btn-primary" data-act="ack">👍 รับทราบงาน</button></div>
+    <div class="job-actions">${chatHtml}</div>`;
+  } else if (confirmed) {
+    stepHtml = `${job.site_issue_reason ? `<div class="job-note block">⚠️ แจ้ง Admin แล้ว: ${escapeHtml(job.site_issue_reason)} — รอ Admin ติดต่อลูกค้า (ถ้าเจอลูกค้าแล้ว ปิดงานได้ตามปกติ)</div>` : ""}
+    <div class="job-actions">${chatHtml}${cancelHtml}</div>
+    <div class="job-actions">
+      ${job.on_the_way_at ? "" : '<button type="button" class="btn btn-outline" data-act="go">🛺 กำลังไปรับ</button>'}
+      ${job.site_issue_reason ? "" : '<button type="button" class="btn btn-outline" data-act="issue">⚠️ แจ้งปัญหาหน้างาน</button>'}
+    </div>
+    <div class="job-actions"><button type="button" class="btn btn-primary" data-act="complete">✔️ ปิดงาน (รับขยะเรียบร้อย)</button></div>`;
+  } else {
+    stepHtml = `<div class="job-actions">${chatHtml}${cancelHtml}</div>`;
+  }
 
   card.innerHTML = `
     ${jobHeadHtml(job, pill)}
     ${confirmed ? `
       <div class="job-contact">
         <div class="job-contact-row"><b>ลูกค้า</b><span>${escapeHtml(job.contact_name || "-")}</span></div>
-        <div class="job-contact-row"><b>โทร</b><a href="tel:${escapeHtml(job.contact_phone || "")}">${escapeHtml(job.contact_phone || "-")}</a></div>
+        <div class="job-contact-row"><b>โทร</b><a href="tel:${escapeHtml(job.contact_phone || "")}">📞 ${escapeHtml(job.contact_phone || "-")}</a></div>
         <div class="job-contact-row"><b>ที่อยู่</b><span>${escapeHtml(job.address_text || "-")} · ${escapeHtml(formatArea(job))}${job.landmark ? ` (${escapeHtml(job.landmark)})` : ""}</span></div>
         ${job.notes ? `<div class="job-contact-row"><b>หมายเหตุ</b><span>${escapeHtml(job.notes)}</span></div>` : ""}
-      </div>` : `<div class="job-note">รอ Admin ยืนยันการจับคู่ — ที่อยู่และเบอร์ลูกค้าจะแสดงหลังยืนยัน</div>`}
-    ${deadline ? `<div class="job-note">ยกเลิกเองได้ถึง ${escapeHtml(formatDateTime(deadline))} — หลังจากนั้นต้องขอผ่าน Admin</div>` : ""}
-    <div class="job-actions">
-      <a class="btn btn-outline" href="../chat/index.html?id=${encodeURIComponent(job.id)}">
-        <span class="btn-icon" aria-hidden="true">💬<span class="unread-dot" ${unread ? "" : "hidden"}>${unread > 9 ? "9+" : unread}</span></span> แชท Admin
-      </a>
-      ${cancelHtml}
-    </div>
-    ${confirmed ? '<div class="job-actions"><button type="button" class="btn btn-primary" data-act="complete">✔️ ปิดงาน (รับขยะเรียบร้อย)</button></div>' : ""}`;
+      </div>
+      <div class="job-hint">คุยกับลูกค้าทางโทรศัพท์ได้ — ไม่มีแชทตรงกับลูกค้า เรื่องอื่นแจ้งผ่านแชท Admin</div>` : `<div class="job-note">รอ Admin ยืนยันการจับคู่ — ที่อยู่และเบอร์ลูกค้าจะแสดงหลังยืนยัน</div>`}
+    ${deadline ? `<div class="job-note">${releaseWord}เองได้ถึง ${escapeHtml(formatDateTime(deadline))} (12 ชม.ก่อนรอบนัด) — หลังจากนั้นต้องขอผ่าน Admin</div>` : ""}
+    ${stepHtml}`;
 
-  const cancelBtn = card.querySelector('[data-act="cancel"]');
-  if (cancelBtn) cancelBtn.addEventListener("click", () => openReasonModal("cancel", job));
-  const completeBtn = card.querySelector('[data-act="complete"]');
-  if (completeBtn) completeBtn.addEventListener("click", (e) => completeJob(job));
+  const on = (act, fn) => {
+    const el = card.querySelector(`[data-act="${act}"]`);
+    if (el) el.addEventListener("click", (e) => fn(e.currentTarget));
+  };
+  on("release", () => openReasonModal(confirmed && !acked ? "decline" : "cancel", job));
+  on("ack", (btn) => updateProgress(job, btn, { saleng_acknowledged_at: serverTime() }, "รับทราบงานแล้ว"));
+  on("go", (btn) => updateProgress(job, btn, { on_the_way_at: serverTime() }, "แจ้งลูกค้าแล้วว่ากำลังไปรับ"));
+  on("issue", () => openReasonModal("issue", job));
+  on("complete", () => completeJob(job));
   return card;
 }
 
@@ -359,6 +395,36 @@ async function acceptAssigned(job, button) {
   }
 }
 
+// รับทราบ / กำลังไปรับ — แก้เฉพาะ field ความคืบหน้า สถานะยังเป็น confirmed (rules: salengProgressKeys)
+async function updateProgress(job, button, fields, doneText) {
+  button.disabled = true;
+  try {
+    await db.collection("pickup_requests").doc(job.id).update(fields);
+    showToast(doneText);
+  } catch (err) {
+    console.error(err);
+    showToast("บันทึกไม่สำเร็จ กรุณาลองใหม่", true);
+    button.disabled = false;
+  }
+}
+
+// แจ้งปัญหาหน้างาน (ลูกค้าไม่อยู่ / ไม่มีขยะ ฯลฯ): ติดป้ายบนคำขอ + ส่งข้อความอัตโนมัติเข้าแชท Admin ใน batch เดียว
+// Admin เป็นคนตัดสินใจต่อ (ยกเลิกคำขอ / นัดวันใหม่) — งานยังอยู่กับซาเล้งจนกว่า Admin จะทำรายการ
+async function reportSiteIssue(job, reason) {
+  const batch = db.batch();
+  batch.update(db.collection("pickup_requests").doc(job.id), { site_issue_reason: reason, site_issue_at: serverTime() });
+  batch.set(db.collection("saleng_chat_messages").doc(), {
+    request_id: job.id,
+    saleng_id: uid,
+    sender_role: "saleng",
+    sender_id: uid,
+    message_text: `⚠️ แจ้งปัญหาหน้างาน: ${reason}`,
+    auto_message: "site_issue",
+    sent_at: serverTime(),
+  });
+  await batch.commit();
+}
+
 // ปฏิเสธงานที่มอบหมาย / ยกเลิกงานที่รับไว้ → งานกลับไปให้ Admin เลือกซาเล้งใหม่ (หรือเปิดรับ ถ้าเปิด self-pick)
 async function releaseJob(job, kind, reason) {
   const afterConfirm = job.status === "confirmed";
@@ -375,6 +441,10 @@ async function releaseJob(job, kind, reason) {
     accepted_at: null,
     active_match_id: null,
     opened_at: SALENG_SELF_PICK_ENABLED ? serverTime() : null,
+    saleng_acknowledged_at: null,
+    on_the_way_at: null,
+    site_issue_reason: null,
+    site_issue_at: null,
   });
   if (job.active_match_id) {
     batch.update(db.collection("request_matches").doc(job.active_match_id), {
@@ -524,11 +594,14 @@ document.getElementById("receiptForm").addEventListener("submit", async (e) => {
 // ---------- modal เลือกเหตุผล (ปฏิเสธ/ยกเลิก) ----------
 function openReasonModal(kind, job) {
   pendingReasonAction = { kind, job };
-  reasonTitle.textContent = kind === "decline" ? "ปฏิเสธงานที่ Admin มอบหมาย" : "ยกเลิกงาน";
   const deadline = job.status === "confirmed" ? cancelDeadline(job) : null;
-  reasonDesc.textContent = kind === "decline"
-    ? "งานจะกลับไปให้ Admin มอบหมายคนอื่น"
-    : `${SALENG_SELF_PICK_ENABLED ? "งานจะกลับไปเปิดให้ซาเล้งคนอื่นรับ" : "งานจะกลับไปให้ Admin มอบหมายคนอื่น"}${deadline ? ` (ยกเลิกเองได้ถึง ${formatDateTime(deadline)})` : ""}${job.status === "confirmed" ? " — การยกเลิกหลัง Admin ยืนยันจะถูกนับในสถิติ" : ""}`;
+  const back = SALENG_SELF_PICK_ENABLED ? "งานจะกลับไปเปิดให้ซาเล้งคนอื่นรับ" : "งานจะกลับไปให้ Admin มอบหมายคนอื่น";
+  const until = deadline ? ` (ทำเองได้ถึง ${formatDateTime(deadline)})` : "";
+  const stat = job.status === "confirmed" ? " — นับในสถิติการยกเลิกของคุณ" : "";
+  reasonTitle.textContent = { decline: "ปฏิเสธงาน", cancel: "ยกเลิกงาน", issue: "แจ้งปัญหาหน้างาน" }[kind];
+  reasonDesc.textContent = kind === "issue"
+    ? "ระบบจะแจ้ง Admin ทันที — Admin จะติดต่อลูกค้าแล้วยกเลิกหรือนัดวันใหม่ให้"
+    : `${back}${until}${stat}`;
   reasonList.innerHTML = REASONS[kind].map((r, i) =>
     `<label class="reason-item"><input type="radio" name="reason" value="${escapeHtml(r)}" ${i === 0 ? "checked" : ""}> ${escapeHtml(r)}</label>`).join("");
   reasonOther.value = "";
@@ -556,9 +629,9 @@ reasonForm.addEventListener("submit", async (e) => {
     return;
   }
   // หลัง Admin ยืนยัน: เช็กกำหนดเวลาอีกรอบ (เปิด modal ค้างไว้จนเลยเวลาได้)
-  if (kind === "cancel" && !canSalengSelfCancel(job)) {
+  if (kind !== "issue" && !canSalengSelfCancel(job)) {
     closeReasonModal();
-    showToast("เลยเวลาที่ยกเลิกเองได้แล้ว — ขอยกเลิกผ่าน Admin", true);
+    showToast("เลยเวลาที่ปฏิเสธ/ยกเลิกเองได้แล้ว — ขอผ่าน Admin", true);
     window.location.href = `../chat/index.html?id=${encodeURIComponent(job.id)}&draft=cancel`;
     return;
   }
@@ -566,9 +639,15 @@ reasonForm.addEventListener("submit", async (e) => {
   const submitBtn = document.getElementById("reasonSubmitBtn");
   submitBtn.disabled = true;
   try {
+    if (kind === "issue") {
+      await reportSiteIssue(job, reason);
+      closeReasonModal();
+      showToast("แจ้ง Admin แล้ว — รอ Admin ติดต่อลูกค้า");
+      return;
+    }
     await releaseJob(job, kind, reason);
     closeReasonModal();
-    showToast(kind === "decline" ? "ปฏิเสธงานแล้ว" : (SALENG_SELF_PICK_ENABLED ? "ยกเลิกงานแล้ว — งานกลับไปเปิดให้คนอื่นรับ" : "ยกเลิกงานแล้ว — Admin จะมอบหมายคนอื่น"));
+    showToast(kind === "decline" ? "ปฏิเสธงานแล้ว — Admin จะมอบหมายคนอื่น" : (SALENG_SELF_PICK_ENABLED ? "ยกเลิกงานแล้ว — งานกลับไปเปิดให้คนอื่นรับ" : "ยกเลิกงานแล้ว — Admin จะมอบหมายคนอื่น"));
   } catch (err) {
     console.error(err);
     showToast("ทำรายการไม่สำเร็จ กรุณาลองใหม่", true);

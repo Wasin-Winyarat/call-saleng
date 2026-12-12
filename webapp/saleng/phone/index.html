@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>หน้าจอมือถือ (demo) — กรีนซาเล้ง</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5C3D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<!-- หน้าจอหลักของมือถือจำลอง สำหรับถ่ายวิดีโอ demo (ไม่ได้ขึ้น App Store / Google Play จริง)
+     ไอคอนแอปกรีนซาเล้งมี badge ตัวเลขจาก Firestore แบบ real-time + แจ้งเตือนเด้งจากด้านบนเมื่อมีงาน/ข้อความใหม่
+     บนคอมแสดงเป็นกรอบมือถือ บนมือถือจริงแสดงเต็มจอ — เปิดไฟล์นี้ตรงๆ (double-click) ได้เลย ไม่ต้องรัน server -->
+<body>
+<div class="phone">
+  <div class="screen" id="screen">
+    <div class="statusbar">
+      <span id="sbTime">--:--</span>
+      <span class="sb-icons" aria-hidden="true">▂▄▆█ 5G <span class="battery"><span></span></span></span>
+    </div>
+
+    <div class="notif" id="notif" role="alert" hidden>
+      <img src="../../assets/logo.png" alt="" class="notif-icon">
+      <div class="notif-body">
+        <div class="notif-app">กรีนซาเล้ง <span>· เมื่อสักครู่</span></div>
+        <div class="notif-title" id="notifTitle"></div>
+        <div class="notif-text" id="notifText"></div>
+      </div>
+    </div>
+
+    <div class="widget">
+      <div class="widget-time" id="bigTime">--:--</div>
+      <div class="widget-date" id="bigDate"></div>
+    </div>
+
+    <div class="grid">
+      <button type="button" class="app" id="salengApp" aria-label="เปิดแอปกรีนซาเล้ง">
+        <span class="app-icon app-icon-img"><img src="../../assets/logo.png" alt=""><span class="badge" id="appBadge" hidden></span></span>
+        <span class="app-label">กรีนซาเล้ง</span>
+      </button>
+      <div class="app"><span class="app-icon" style="background:#4CAF50">📞</span><span class="app-label">โทรศัพท์</span></div>
+      <div class="app"><span class="app-icon" style="background:#43A5F5">💬</span><span class="app-label">ข้อความ</span></div>
+      <div class="app"><span class="app-icon" style="background:#555">📷</span><span class="app-label">กล้อง</span></div>
+      <div class="app"><span class="app-icon" style="background:#fff">🖼️</span><span class="app-label">รูปภาพ</span></div>
+      <div class="app"><span class="app-icon" style="background:#fff">🗓️</span><span class="app-label">ปฏิทิน</span></div>
+      <div class="app"><span class="app-icon" style="background:#222">⏰</span><span class="app-label">นาฬิกา</span></div>
+      <div class="app"><span class="app-icon" style="background:#E8F5E9">🗺️</span><span class="app-label">แผนที่</span></div>
+      <div class="app"><span class="app-icon" style="background:#5C9DED">🌤️</span><span class="app-label">อากาศ</span></div>
+      <div class="app"><span class="app-icon" style="background:#FF9F0A">🧮</span><span class="app-label">เครื่องคิดเลข</span></div>
+      <div class="app"><span class="app-icon" style="background:#8E8E93">⚙️</span><span class="app-label">ตั้งค่า</span></div>
+      <div class="app"><span class="app-icon" style="background:#FFD60A">📝</span><span class="app-label">โน้ต</span></div>
+    </div>
+
+    <div class="hint" id="hint"></div>
+
+    <div class="dock">
+      <div class="app"><span class="app-icon" style="background:#4CAF50">📞</span></div>
+      <div class="app"><span class="app-icon" style="background:#43A5F5">💬</span></div>
+      <div class="app"><span class="app-icon" style="background:#fff">🌐</span></div>
+      <div class="app"><span class="app-icon" style="background:#FF2D55">🎵</span></div>
+    </div>
+    <div class="homebar" aria-hidden="true"></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="../../firebase-config.js"></script>
+<script src="../../request-code.js"></script>
+<script src="../../notify-helpers.js"></script>
+<script src="../../saleng-helpers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

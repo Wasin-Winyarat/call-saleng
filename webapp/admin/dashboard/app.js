@@ -374,7 +374,17 @@ function buildDetail(id, data) {
   // คำขอใหม่: เลือกซาเล้งในส่วน "มอบหมายซาเล้ง" (matching.js) แล้วกด Confirm หลังจับคู่ — ปุ่มที่นี่เหลือ Reject
   // ("เปิดให้ซาเล้งรับเอง" แสดงเฉพาะเมื่อเปิด SALENG_SELF_PICK_ENABLED ใน saleng-helpers.js)
   let rejectRow = null;
-  if (data.status === "pending_admin_review") {
+  // ซาเล้งแจ้งปัญหาหน้างาน (ลูกค้าไม่อยู่/ไม่มีขยะ): Admin ยกเลิกคำขอได้จากสถานะ confirmed ด้วย
+  if (data.status === "confirmed" && data.site_issue_reason) {
+    rejectRow = document.createElement("div");
+    rejectRow.className = "action-row";
+    rejectRow.innerHTML = '<button type="button" class="btn btn-danger" data-action="reject">ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)</button>';
+    rejectRow.querySelector('[data-action="reject"]').addEventListener("click", () => {
+      openActionModal(id, "reject", data);
+      modalReasonInput.value = `ซาเล้งแจ้งว่า${data.site_issue_reason}`;
+      modalReasonInput.dispatchEvent(new Event("input")); // เปิดปุ่มยืนยัน (ต้องมีเหตุผล)
+    });
+  } else if (data.status === "pending_admin_review") {
     rejectRow = document.createElement("div");
     rejectRow.className = "action-row";
     rejectRow.innerHTML = `
@@ -569,9 +579,12 @@ function buildDateTimeEditor(id, data) {
       return;
     }
     try {
+      // งานที่ยืนยันแล้ว: นัดใหม่ = ซาเล้งต้องกดรับทราบเวลาใหม่อีกครั้ง และล้างป้ายกำลังไปรับ/แจ้งปัญหาหน้างาน
+      const changed = newDate !== data.requested_date || slotInput.value !== data.time_slot;
       await db.collection("pickup_requests").doc(id).update({
         requested_date: newDate,
         time_slot: slotInput.value,
+        ...(changed && data.status === "confirmed" ? CLEARED_PROGRESS : {}),
       });
       showToast("บันทึกวัน-เวลาใหม่แล้ว");
       form.classList.remove("open");
@@ -698,7 +711,19 @@ modalConfirmBtn.addEventListener("click", async () => {
     }
 
     // status เปลี่ยนที่นี่ (อนุมัติ/ปฏิเสธคำขอ) และใน matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) — ทุกจุดเกิดจากคนกดปุ่มเท่านั้น ไม่มี AI call ใดแตะ field นี้
-    await db.collection("pickup_requests").doc(requestId).update(updateData);
+    // ยกเลิกคำขอที่มีซาเล้งถืออยู่ (กรณีแจ้งปัญหาหน้างาน): ปิดรอบจับคู่ด้วย — ไม่นับสถิติยกเลิกของซาเล้ง
+    const batch = db.batch();
+    batch.update(db.collection("pickup_requests").doc(requestId), updateData);
+    if (action === "reject" && data.status === "confirmed" && data.active_match_id) {
+      batch.update(db.collection("request_matches").doc(data.active_match_id), {
+        match_status: "cancelled",
+        ended_by: "admin",
+        end_reason: reason,
+        ended_at: firebase.firestore.FieldValue.serverTimestamp(),
+        cancelled_after_confirm: false,
+      });
+    }
+    await batch.commit();
     showToast(action === "confirm" ? `Confirm ${requestCode(requestId, data)} สำเร็จ` : `ปฏิเสธ ${requestCode(requestId, data)} แล้ว — ดูได้ในแท็บ "ยกเลิกแล้ว"`);
   } catch (err) {
     console.error(err);

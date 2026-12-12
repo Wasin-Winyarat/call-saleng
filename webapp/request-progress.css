@@ -1,6 +1,6 @@
 /* แถบขั้นตอนของคำขอ (progressStepsHtml ใน request-helpers.js) — ใช้ token สีของแต่ละหน้า */
 
-.progress-steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: 18px 0 10px; padding: 0; }
+.progress-steps { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); margin: 18px 0 10px; padding: 0; }
 .progress-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .progress-step::before {
   content: ""; position: absolute; top: 12px; right: 50%; width: 100%; height: 2px; background: var(--color-neutral-300);

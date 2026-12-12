@@ -57,7 +57,7 @@
         statuses.clear();
         snapshot.forEach((docSnap) => {
           const id = docSnap.id;
-          statuses.set(id, docSnap.data().status);
+          statuses.set(id, progressKey(docSnap.data()));
           if (chatListeners.has(id)) return;
           chatListeners.set(id, db.collection("chat_messages")
             .where("request_id", "==", id)

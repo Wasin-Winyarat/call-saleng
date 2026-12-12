@@ -35,7 +35,13 @@ service cloud.firestore {
     function salengMatchKeys() {
       return ['status', 'assigned_saleng_id', 'assigned_saleng_name', 'assigned_saleng_phone',
         'assigned_saleng_plate', 'match_channel', 'saleng_accepted', 'assigned_at', 'accepted_at',
-        'active_match_id', 'opened_at', 'completed_at'];
+        'active_match_id', 'opened_at', 'completed_at'].concat(salengProgressKeys());
+    }
+
+    // field ความคืบหน้าของงานที่ยืนยันแล้ว ที่ซาเล้งเจ้าของงานกดเองได้ (สถานะยังเป็น confirmed):
+    // รับทราบงาน / กำลังไปรับ / แจ้งปัญหาหน้างาน (ลูกค้าไม่อยู่ ไม่มีขยะ ฯลฯ)
+    function salengProgressKeys() {
+      return ['saleng_acknowledged_at', 'on_the_way_at', 'site_issue_reason', 'site_issue_at'];
     }
 
     // เจ้าของบัญชีเท่านั้นที่อ่าน/แก้ไขโปรไฟล์ตัวเองได้ (ไม่มี flow ให้ admin อ่าน/แก้บัญชี user ในโค้ดปัจจุบัน)
@@ -192,8 +198,9 @@ service cloud.firestore {
       //   รับงานเอง (self-pick): open_for_saleng → pending_match_confirm โดยผูกกับตัวเอง
       //   งานของตัวเอง: ตอบรับงานที่ admin มอบหมาย (คง pending_match_confirm), ปฏิเสธ/ยกเลิก (→ open_for_saleng
       //   หรือ pending_admin_review เมื่อปิด self-pick ให้ Admin มอบหมายใหม่ — ล้าง assigned_saleng_id เป็น null),
+      //   รับทราบ / กำลังไปรับ / แจ้งปัญหาหน้างาน (คง confirmed แก้ได้เฉพาะ salengProgressKeys),
       //   ปิดงาน (confirmed → completed)
-      // ข้อจำกัด: กำหนดเวลายกเลิกหลัง Admin ยืนยัน และโควตาคิว ตรวจฝั่ง client เท่านั้น (rules คำนวณจากวัน/รอบนัดไม่ได้สะดวก)
+      // ข้อจำกัด: กำหนดเวลาปฏิเสธ/ยกเลิก (12 ชม.ก่อนรอบนัด) และโควตาคิว ตรวจฝั่ง client เท่านั้น (rules คำนวณจากวัน/รอบนัดไม่ได้สะดวก)
       allow update: if isAdmin() ||
         (isOwner(resource.data.user_id) &&
          resource.data.status == 'pending_admin_review' &&
@@ -211,7 +218,11 @@ service cloud.firestore {
             (
               (resource.data.status == 'pending_match_confirm' &&
                request.resource.data.status == 'pending_match_confirm' &&
-               request.resource.data.assigned_saleng_id == request.auth.uid) ||
+               request.resource.data.assigned_saleng_id == request.auth.uid &&
+               !request.resource.data.diff(resource.data).affectedKeys().hasAny(salengProgressKeys())) ||
+              (resource.data.status == 'confirmed' &&
+               request.resource.data.status == 'confirmed' &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(salengProgressKeys())) ||
               (resource.data.status in ['pending_match_confirm', 'confirmed'] &&
                request.resource.data.status in ['open_for_saleng', 'pending_admin_review'] &&
                request.resource.data.assigned_saleng_id == null) ||

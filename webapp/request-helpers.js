@@ -8,8 +8,11 @@ const STATUS_LABEL = {
   open_for_saleng: "รอสาเล้งรับงาน",
   pending_match_confirm: "รอยืนยันการจับคู่",
   confirmed: "ยืนยันแล้ว",
+  on_the_way: "ซาเล้งกำลังไป",
   completed: "เสร็จสิ้น",
 };
+
+// progressKey(data) — สถานะที่ลูกค้าเห็น (รวม "on_the_way") อยู่ใน notify-helpers.js เพราะ bottom-nav.js ใช้ด้วย
 
 // Admin จับคู่ซาเล้งให้ (pending_match_confirm; open_for_saleng = งานเปิดให้ซาเล้งรับเอง ถ้าเปิด self-pick)
 // แล้วกด Confirm → ยืนยันแล้ว (ลูกค้าเห็นข้อมูลซาเล้ง)
@@ -17,6 +20,7 @@ const PROGRESS_STEPS = [
   { label: "ส่งคำขอ", statuses: ["pending_admin_review"] },
   { label: "จับคู่ซาเล้ง", statuses: ["open_for_saleng", "pending_match_confirm"] },
   { label: "ยืนยันแล้ว", statuses: ["confirmed"] },
+  { label: "กำลังไปรับ", statuses: ["on_the_way"] },
   { label: "เสร็จสิ้น", statuses: ["completed"] },
 ];
 
@@ -25,6 +29,7 @@ const STATUS_HINT = {
   open_for_saleng: "Admin ยืนยันแล้ว กำลังหาสาเล้งมารับงาน",
   pending_match_confirm: "Admin จับคู่สาเล้งให้แล้ว รอยืนยันรายการ",
   confirmed: "สาเล้งจะเข้ารับตามวันเวลาที่นัดไว้",
+  on_the_way: "🛺 ซาเล้งกำลังเดินทางไปรับขยะ — เตรียมขยะไว้ได้เลย",
   completed: "เข้ารับขยะเรียบร้อยแล้ว ขอบคุณที่ช่วยรีไซเคิล",
 };
 
@@ -36,7 +41,7 @@ function isRematching(data) {
 
 function statusHint(data) {
   if (isRematching(data)) return "กำลังหาซาเล้งใหม่ให้คุณ — Admin จะมอบหมายซาเล้งคนใหม่โดยเร็ว";
-  return STATUS_HINT[data && data.status] || "";
+  return STATUS_HINT[progressKey(data)] || "";
 }
 
 const FINISHED_STATUSES = ["cancelled", "completed"];
@@ -51,7 +56,7 @@ function statusPillHtml(status) {
   return `<span class="status-pill ${escapeHtml(status)}">${escapeHtml(STATUS_LABEL[status] || status || "-")}</span>`;
 }
 
-// <ol> แถบ 4 ขั้น — สถานะ cancelled ไม่มีขั้นที่ตรงกัน จึงไม่ highlight ขั้นใดเลย
+// <ol> แถบ 5 ขั้น (รับ progressKey(data)) — สถานะ cancelled ไม่มีขั้นที่ตรงกัน จึงไม่ highlight ขั้นใดเลย
 function progressStepsHtml(status) {
   const currentStep = PROGRESS_STEPS.findIndex((step) => step.statuses.includes(status));
   const steps = PROGRESS_STEPS.map((step, i) => {

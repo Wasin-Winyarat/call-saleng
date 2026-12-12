@@ -180,9 +180,12 @@ test.describe('การจับคู่', () => {
     // ซาเล้งเห็นข้อมูลติดต่อลูกค้าหลังยืนยัน (real-time)
     await salengPage.locator('.tab[data-tab="mine"]').click();
     const mine = salengPage.locator('#mineList .job').first();
-    await expect(mine).toContainText('ยืนยันแล้ว');
+    await expect(mine.locator('.pill')).toHaveText('งานใหม่');
     await expect(mine).toContainText(a.address.address_text);
     await expect(mine).toContainText('โทรก่อนมา');
+    await expect(mine.locator('[data-act="complete"]')).toHaveCount(0); // ต้องกดรับทราบก่อน
+    await mine.locator('[data-act="ack"]').click();
+    await expect(mine.locator('.pill')).toHaveText('รับทราบแล้ว');
 
     const userPage = await newPage();
     await loginUser(userPage, a);
@@ -262,9 +265,10 @@ test.describe('การจับคู่', () => {
     const mine = salengPage.locator('#mineList .job').first();
     await expect(salengPage.locator('#assignedList .job')).toHaveCount(0);
 
-    await expect(mine).toContainText('ยืนยันแล้ว');
+    await expect(mine.locator('.pill')).toHaveText('งานใหม่');
     await expect(mine).toContainText(a.address.address_text);
     await expect(mine).toContainText('โทรก่อนมา');
+    await expect(await openAdminCard(page, { status: 'confirmed', text: a.name })).toContainText('ซาเล้งยังไม่รับทราบ');
 
     const userPage = await newPage();
     await loginUser(userPage, a);
@@ -364,7 +368,7 @@ test.describe('การจับคู่', () => {
     const s1 = seed.salengs.S1;
     const id = await createRequest(seed.users.A, { status: 'pending_match_confirm', requested_date: futureDate(5), ...matchedTo(s1, { channel: 'admin_assign' }) });
     await loginSaleng(page, s1);
-    await page.locator('#mineList [data-act="cancel"]').click();
+    await page.locator('#mineList [data-act="release"]').click();
     await expect(page.locator('#reasonDesc')).toContainText('Admin มอบหมายคนอื่น');
     await page.locator('#reasonSubmitBtn').click();
     await expect(page.locator('#toast')).toContainText('Admin จะมอบหมายคนอื่น');
@@ -391,6 +395,122 @@ test.describe('การจับคู่', () => {
     expect(await emu.getDoc('request_matches/m2')).toMatchObject({ match_status: 'cancelled', cancelled_after_confirm: false, ended_by: 'admin' });
     const again = await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
     await expect(again.locator('.match-assign-btn')).toBeVisible();
+  });
+
+  test('งานที่ Admin มอบหมาย: รับทราบ → กำลังไปรับ → ลูกค้าเห็น "กำลังไปรับ" + badge ไอคอนแอปบนหน้าจอมือถือจำลอง', async ({ page, newPage, seed }) => {
+    const s1 = seed.salengs.S1;
+    const a = seed.users.A;
+    const id = await createRequest(a, { status: 'confirmed', ...matchedTo(s1, { channel: 'admin_assign' }) });
+
+    // หน้าจอมือถือจำลอง: badge 1 = งานที่ยังไม่รับทราบ
+    await loginSaleng(page, s1);
+    await page.goto('/saleng/phone/index.html');
+    await expect(page.locator('#appBadge')).toHaveText('1');
+
+    // Admin ส่งข้อความ → แจ้งเตือนเด้ง + badge เพิ่มเป็น 2
+    await emu.setDoc('saleng_chat_messages/msg1', {
+      request_id: id, saleng_id: s1.uid, sender_role: 'admin', sender_id: seed.admin.uid, message_text: 'ลูกค้าขอให้โทรก่อน', sent_at: new Date(Date.now() + 1000),
+    });
+    await expect(page.locator('#notif')).toBeVisible();
+    await expect(page.locator('#notifText')).toContainText('ลูกค้าขอให้โทรก่อน');
+    await expect(page.locator('#appBadge')).toHaveText('2');
+
+    // แตะไอคอน → เปิดหน้างาน (มีแถบ home กลับหน้าจอหลัก) ชื่อแท็บมีตัวเลข badge
+    await page.locator('#salengApp').click();
+    await page.waitForURL('**/saleng/jobs/index.html');
+    await expect(page).toHaveTitle(/^\(2\)/);
+    await expect(page.locator('a[aria-label="กลับหน้าจอหลักของมือถือ"]')).toBeVisible();
+
+    const mine = page.locator('#mineList .job').first();
+    await expect(mine.locator('[data-act="release"]')).toHaveText('ปฏิเสธงาน');
+    await mine.locator('[data-act="ack"]').click();
+    await expect(page.locator('#toast')).toContainText('รับทราบงานแล้ว');
+    await expect(mine.locator('.pill')).toHaveText('รับทราบแล้ว');
+    await expect(mine.locator('[data-act="release"]')).toHaveText('ยกเลิกงาน');
+    expect((await emu.getDoc(`pickup_requests/${id}`)).saleng_acknowledged_at).toBeTruthy();
+    await expect(page).toHaveTitle(/^\(1\)/); // เหลือข้อความที่ยังไม่อ่าน
+
+    await mine.locator('[data-act="go"]').click();
+    await expect(mine.locator('.pill')).toHaveText('กำลังไปรับ');
+    const doc = await emu.getDoc(`pickup_requests/${id}`);
+    expect(doc.status).toBe('confirmed');
+    expect(doc.on_the_way_at).toBeTruthy();
+
+    // ลูกค้า: ขั้น "กำลังไปรับ" + badge อัปเดตใหม่ในแถบเมนู
+    const userPage = await newPage();
+    await loginUser(userPage, a);
+    await userPage.goto(`/request-detail/index.html?id=${id}`);
+    await expect(userPage.locator('#detail .status-pill')).toHaveText('ซาเล้งกำลังไป');
+    await expect(userPage.locator('.progress-step.current')).toContainText('กำลังไปรับ');
+    await expect(userPage.locator('.detail-hint')).toContainText('ซาเล้งกำลังเดินทาง');
+
+    // Admin เห็นความคืบหน้า
+    const adminPage = await newPage();
+    await loginAdmin(adminPage, seed.admin);
+    const card = await openAdminCard(adminPage, { status: 'confirmed', text: a.name });
+    await expect(card).toContainText('ซาเล้งรับทราบงานแล้ว');
+    await expect(card).toContainText('ซาเล้งกำลังไปรับ');
+  });
+
+  test('ปฏิเสธงานได้ถึง 12 ชม.ก่อนรอบนัด — เลยแล้วต้องขอผ่าน Admin', async ({ page, seed }) => {
+    const s1 = seed.salengs.S1;
+    await emu.setDoc('request_matches/m7', { request_id: 'r7', saleng_id: s1.uid, match_channel: 'admin_assign', match_status: 'confirmed' });
+    const id = await createRequest(seed.users.A, { id: 'r7', status: 'confirmed', active_match_id: 'm7', ...matchedTo(s1, { channel: 'admin_assign' }) });
+    // รอบนัดเริ่มอีก ~6 ชม. (น้อยกว่า 12 ชม.) → ปฏิเสธเองไม่ได้
+    const soon = new Date(Date.now() + 6 * 3600 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const soonDate = `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}`;
+    const lateId = await createRequest(seed.users.A, { status: 'confirmed', requested_date: soonDate, time_slot: soon.getHours() < 13 ? '08:00-13:00' : '13:00-18:00', ...matchedTo(s1, { channel: 'admin_assign' }) });
+
+    await loginSaleng(page, s1);
+    const early = page.locator('#mineList .job').filter({ has: page.locator('[data-act="release"]') });
+    await expect(early).toHaveCount(1);
+    await expect(early).toContainText('(12 ชม.ก่อนรอบนัด)');
+    const late = page.locator('#mineList .job').filter({ has: page.locator(`a[href*="id=${lateId}&draft=cancel"]`) });
+    await expect(late).toContainText('ขอปฏิเสธงานผ่าน Admin');
+
+    await early.locator('[data-act="release"]').click();
+    await expect(page.locator('#reasonTitle')).toHaveText('ปฏิเสธงาน');
+    await page.locator('#reasonList .reason-item', { hasText: 'ไม่ว่างช่วงเวลานั้น' }).click();
+    await page.locator('#reasonSubmitBtn').click();
+    await expect(page.locator('#toast')).toContainText('ปฏิเสธงานแล้ว');
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null, saleng_acknowledged_at: null });
+    expect(await emu.getDoc('request_matches/m7')).toMatchObject({ match_status: 'rejected', ended_by: 'saleng', end_reason: 'ไม่ว่างช่วงเวลานั้น' });
+  });
+
+  test('ไปถึงแล้วลูกค้าไม่อยู่ → ซาเล้งแจ้งปัญหาหน้างาน → Admin เห็นป้ายเตือน + ข้อความ แล้วยกเลิกคำขอได้', async ({ page, newPage, seed }) => {
+    const s1 = seed.salengs.S1;
+    const a = seed.users.A;
+    await emu.setDoc('request_matches/m8', { request_id: 'r8', saleng_id: s1.uid, match_channel: 'admin_assign', match_status: 'confirmed' });
+    const id = await createRequest(a, { id: 'r8', status: 'confirmed', active_match_id: 'm8', saleng_acknowledged_at: new Date(), ...matchedTo(s1, { channel: 'admin_assign' }) });
+
+    const salengPage = await newPage();
+    await loginSaleng(salengPage, s1);
+    const mine = salengPage.locator('#mineList .job').first();
+    await mine.locator('[data-act="issue"]').click();
+    await expect(salengPage.locator('#reasonTitle')).toHaveText('แจ้งปัญหาหน้างาน');
+    await salengPage.locator('#reasonList .reason-item', { hasText: 'ลูกค้าไม่อยู่' }).click();
+    await salengPage.locator('#reasonSubmitBtn').click();
+    await expect(salengPage.locator('#toast')).toContainText('แจ้ง Admin แล้ว');
+    await expect(mine.locator('.pill')).toHaveText('แจ้งปัญหาแล้ว');
+    await expect(mine.locator('[data-act="complete"]')).toBeVisible(); // เจอลูกค้าภายหลังยังปิดงานได้
+
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'confirmed', site_issue_reason: 'ลูกค้าไม่อยู่' });
+    const msgs = (await emu.listDocs('saleng_chat_messages')).filter((m) => m.request_id === id);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toMatchObject({ sender_role: 'saleng', auto_message: 'site_issue' });
+
+    await loginAdmin(page, seed.admin);
+    const card = await openAdminCard(page, { status: 'confirmed', text: a.name });
+    await expect(card).toContainText('ซาเล้งแจ้งปัญหา: ลูกค้าไม่อยู่');
+    await expect(card.locator(`#saleng-chat-${id}`)).toContainText('แจ้งปัญหาหน้างาน: ลูกค้าไม่อยู่');
+    await card.locator('[data-action="reject"]').click();
+    await expect(page.locator('#modalReasonInput')).toHaveValue('ซาเล้งแจ้งว่าลูกค้าไม่อยู่');
+    await page.locator('#modalConfirmBtn').click();
+    await expect(page.locator('#toast')).toContainText('แล้ว');
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'cancelled', cancel_reason: 'ซาเล้งแจ้งว่าลูกค้าไม่อยู่' });
+    expect(await emu.getDoc('request_matches/m8')).toMatchObject({ match_status: 'cancelled', cancelled_after_confirm: false, ended_by: 'admin' });
+    await expect(salengPage.locator('#mineList .job')).toHaveCount(0);
   });
 
   test('แชท Admin ↔ ซาเล้ง ต่องาน', async ({ page, newPage, seed }) => {

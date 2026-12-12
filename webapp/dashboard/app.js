@@ -142,9 +142,9 @@ function renderActiveRequest(data, othersCount) {
           <div class="active-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
           <div class="active-card-meta">📍 ${escapeHtml(formatArea(data))}</div>
         </div>
-        ${statusPillHtml(data.status)}
+        ${statusPillHtml(progressKey(data))}
       </div>
-      ${progressStepsHtml(data.status)}
+      ${progressStepsHtml(progressKey(data))}
       <div class="active-card-hint">${escapeHtml(statusHint(data))}</div>
       <div class="active-card-actions">
         <a class="btn-outline" id="activeChatBtn" href="${chatUrl(data.id)}">

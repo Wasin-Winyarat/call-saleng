@@ -61,7 +61,7 @@ function subscribeMyRequests() {
         }
         renderList();
         currentDocs.forEach((r) => {
-          seen.status[r.id] = r.data.status;
+          seen.status[r.id] = progressKey(r.data);
           subscribeChat(r.id);
         });
         saveSeenState(uid, seen);
@@ -131,8 +131,8 @@ function renderRequestCard(id, data) {
         <div class="request-card-meta">📍 ${escapeHtml(formatArea(data))} — ${escapeHtml(data.address_text || "-")}</div>
         <div class="request-card-meta">🗓️ นัด ${escapeHtml(data.requested_date || "-")} · ${escapeHtml(data.time_slot || "-")}</div>
         <div class="status-row">
-          ${statusPillHtml(data.status)}
-          ${hasStatusUpdate(seenAtLoad, id, data.status) ? '<span class="new-badge">อัปเดตใหม่</span>' : ""}
+          ${statusPillHtml(progressKey(data))}
+          ${hasStatusUpdate(seenAtLoad, id, progressKey(data)) ? '<span class="new-badge">อัปเดตใหม่</span>' : ""}
         </div>
       </div>
       <span class="request-card-chevron" aria-hidden="true">›</span>

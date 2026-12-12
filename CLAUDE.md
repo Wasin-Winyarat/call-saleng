@@ -56,8 +56,8 @@ webapp/
   tracking/, prices/, profile/   หน้า user เพิ่มเติม
   request-detail/         รายละเอียดคำขอ 1 รายการ (?id=) + แก้ไข/ลบ
   chat/                   แชทกับ Admin แยกต่อคำขอ (?id=) เต็มจอ
-  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน)
-  saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, สูตรกำหนดเวลายกเลิก, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
+  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน), phone/ (หน้าจอมือถือจำลองสำหรับวิดีโอ demo — ไอคอนแอปมี badge = salengBadgeCount() + แจ้งเตือนเด้ง; เปิดแอปจากไอคอนแล้วหน้า jobs/chat มีแถบ home กลับ)
+  saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, ปฏิเสธ/ยกเลิกเองได้ถึง 12 ชม.ก่อนรอบนัด (cancelDeadline), salengBadgeCount, SITE_ISSUE_REASONS, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
   admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/prices/ (ประเภทขยะ + ราคากลาง) + admin/banners/ (จัดการ banner หน้าหลัก user) + admin/reports/ (รายงาน/ค้นหา อ่านอย่างเดียว — `?open=<id>` ใน admin/dashboard เปิดการ์ดคำขอนั้น) — แถบหัวร่วม admin/admin-shell.js/.css
   manual/                 คู่มือ PDF ของแต่ละ role (สร้างจาก docs/06-user-manual/ ด้วย `cd e2e; npm run manual:pdf` — อย่าแก้ PDF ตรงๆ)
   seed/                   สคริปต์ seed ข้อมูลตัวอย่างลง Firestore สำหรับ dev/demo
@@ -100,11 +100,12 @@ Collection อื่นที่มีอยู่ใน `database-schema.md` �
 - `pending_admin_review` — สถานะเริ่มต้นตอน user ส่งคำขอ ([webapp/pickup-request/app.js](webapp/pickup-request/app.js)) — admin มอบหมายซาเล้งได้จากสถานะนี้เลย ([webapp/admin/dashboard/matching.js](webapp/admin/dashboard/matching.js) เรียงซาเล้งตำบลเดียวกับลูกค้าก่อน แล้วนอกตำบล) และเป็นสถานะที่งานกลับมาเมื่อยกเลิกการจับคู่ (`releasedStatus()`)
 - `open_for_saleng` — ใช้เฉพาะเมื่อเปิด self-pick (`SALENG_SELF_PICK_ENABLED` ใน [webapp/saleng-helpers.js](webapp/saleng-helpers.js) — **ปิดอยู่** แต่เก็บโค้ดไว้ทั้ง admin/ซาเล้ง/rules; e2e เปิดด้วย `enableSelfPick(page)`): admin กด "เปิดให้ซาเล้งรับเอง" (เขียน `opened_at`) หรือยกเลิกการจับคู่ (ล้าง field `assigned_saleng_*` เป็น `null`)
 - `pending_match_confirm` — ใช้เฉพาะงานที่ซาเล้งกดรับเอง (`self_pick`, เมื่อเปิด self-pick) และงานเก่าก่อน 2026-12-11 — admin กด "✅ Confirm รายการนี้" ได้เลย (งานเก่าที่ `saleng_accepted: false` ก็กดได้ ระบบตั้ง `saleng_accepted: true` ให้)
-- `confirmed` — admin มอบหมายซาเล้ง (`match_channel: admin_assign`) = ยืนยันทันที (`request_matches.match_status: confirmed`, ตกลงกับซาเล้งนอกระบบ) — ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง; admin "🔄 เปลี่ยนซาเล้ง" ได้ตลอดจนกว่างานเสร็จ (match เดิม → `reassigned` ไม่นับสถิติยกเลิก, match ใหม่ `confirmed`; ระบบส่งข้อความอัตโนมัติ `auto_message: "saleng_changed"` ใน `chat_messages` บอกชื่อ/เบอร์/ทะเบียนคนใหม่ให้ลูกค้าใน transaction เดียวกัน) — ไม่มีแชทตรงลูกค้า↔ซาเล้ง ทุกการคุยผ่าน Admin
+- `confirmed` — ซาเล้งทำต่อบนสถานะนี้ (ไม่เพิ่ม status ใหม่ — field ใน `salengProgressKeys()` ของ rules): กด "รับทราบ" (`saleng_acknowledged_at`; ก่อนกดเรียกว่า "ปฏิเสธงาน" หลังกดเรียกว่า "ยกเลิกงาน" — ทำเองได้ถึง 12 ชม.ก่อนรอบนัด เลยแล้วขอผ่านแชท Admin) → "กำลังไปรับ" (`on_the_way_at` ไม่บังคับ — ลูกค้าเห็นขั้น "กำลังไปรับ" ผ่าน `progressKey(data)` ใน notify-helpers.js ซึ่งคืน `"on_the_way"` ใช้กับป้าย/แถบขั้นตอน/badge) → ปิดงาน; "แจ้งปัญหาหน้างาน" (`site_issue_reason`/`site_issue_at` + ข้อความ `auto_message: "site_issue"` ใน `saleng_chat_messages`) → admin เห็นป้ายเตือนและกด "ยกเลิกคำขอ" ได้จาก confirmed; 4 field นี้ถูกล้าง (`CLEARED_PROGRESS` ใน matching.js) ตอนเปลี่ยน/ยกเลิกการจับคู่ และตอน admin แก้วัน-เวลานัด (ซาเล้งต้องรับทราบใหม่)
+  - admin มอบหมายซาเล้ง (`match_channel: admin_assign`) = ยืนยันทันที (`request_matches.match_status: confirmed`, ตกลงกับซาเล้งนอกระบบ) — ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง; admin "🔄 เปลี่ยนซาเล้ง" ได้ตลอดจนกว่างานเสร็จ (match เดิม → `reassigned` ไม่นับสถิติยกเลิก, match ใหม่ `confirmed`; ระบบส่งข้อความอัตโนมัติ `auto_message: "saleng_changed"` ใน `chat_messages` บอกชื่อ/เบอร์/ทะเบียนคนใหม่ให้ลูกค้าใน transaction เดียวกัน) — ไม่มีแชทตรงลูกค้า↔ซาเล้ง ทุกการคุยผ่าน Admin
 - `completed` — ซาเล้งกด "ปิดงาน" พร้อมส่งใบเสร็จ (`receipts/{id}`) ใน batch เดียว — rules ไม่ให้ปิดงานโดยไม่มีใบเสร็จ
 - `cancelled` — admin กด "Reject" พร้อม `cancel_reason`
 
-ข้อจำกัดที่รู้อยู่: กำหนดเวลายกเลิกของซาเล้งและโควตาคิว ตรวจฝั่ง client เท่านั้น (rules ตรวจแค่ว่าเปลี่ยนสถานะ/field ได้ตามสิทธิ์) และ rules ไม่ได้บังคับเรื่องตำบลตอนซาเล้งอ่านงานเปิด
+ข้อจำกัดที่รู้อยู่: กำหนดเวลาปฏิเสธ/ยกเลิกของซาเล้ง (12 ชม.) และโควตาคิว ตรวจฝั่ง client เท่านั้น (rules ตรวจแค่ว่าเปลี่ยนสถานะ/field ได้ตามสิทธิ์) และ rules ไม่ได้บังคับเรื่องตำบลตอนซาเล้งอ่านงานเปิด
 
 ### ข้อห้าม — ห้ามใส่คีย์ลงไฟล์ที่ push
 

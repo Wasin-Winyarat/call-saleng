@@ -111,7 +111,7 @@ test('Admin เห็นใบเสร็จในรายละเอีย�
 test('ซาเล้ง: ฟอร์มใบเสร็จเพิ่มได้ไม่เกิน 6 รายการ (ตรงกับ Security Rules)', async ({ page, seed }) => {
   await seedTypes();
   const s1 = seed.salengs.S1;
-  await createRequest(seed.users.A, { status: 'confirmed', ...matchedTo(s1) });
+  await createRequest(seed.users.A, { status: 'confirmed', saleng_acknowledged_at: new Date(), ...matchedTo(s1) });
   await loginSaleng(page, s1);
   await page.locator('#mineList [data-act="complete"]').first().click();
   const add = page.locator('#receiptAddBtn');

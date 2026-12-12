@@ -70,7 +70,22 @@ function matchWarningsHtml(data) {
   if (data.status === "pending_match_confirm") {
     chips.push('<span class="action-chip">🛺 จับคู่แล้ว — รอคุณกด Confirm</span>');
   }
+  if (data.status === "confirmed" && data.site_issue_reason) {
+    chips.push(`<span class="warn-chip">⚠️ ซาเล้งแจ้งปัญหา: ${escapeHtml(data.site_issue_reason)}</span>`);
+  } else if (data.status === "confirmed" && data.assigned_saleng_id && !data.saleng_acknowledged_at) {
+    chips.push('<span class="warn-chip">👀 ซาเล้งยังไม่รับทราบ</span>');
+  }
   return chips.join("");
+}
+
+// ความคืบหน้าฝั่งซาเล้งของงานที่ยืนยันแล้ว (รับทราบ → กำลังไปรับ / แจ้งปัญหาหน้างาน)
+function salengProgressHtml(data) {
+  if (data.status !== "confirmed") return "";
+  const row = (done, text) => `<div class="match-progress ${done ? "done" : ""}">${done ? "✅" : "⏳"} ${text}</div>`;
+  return `
+    ${row(!!data.saleng_acknowledged_at, data.saleng_acknowledged_at ? `ซาเล้งรับทราบงานแล้ว ${formatDateTime(toDate(data.saleng_acknowledged_at))}` : "ซาเล้งยังไม่กดรับทราบงาน")}
+    ${data.on_the_way_at ? row(true, `ซาเล้งกำลังไปรับ (กดเมื่อ ${formatDateTime(toDate(data.on_the_way_at))})`) : ""}
+    ${data.site_issue_reason ? `<div class="match-warn">⚠️ ซาเล้งแจ้งปัญหาหน้างาน: <b>${escapeHtml(data.site_issue_reason)}</b> ${formatDateTime(toDate(data.site_issue_at))} — ติดต่อลูกค้า แล้วแก้วัน-เวลานัด (ด้านบน) หรือยกเลิกคำขอ</div>` : ""}`;
 }
 
 // ---------- ส่วนจับคู่ในรายละเอียดการ์ด ----------
@@ -154,8 +169,13 @@ function assignedFields(saleng, matchId) {
     accepted_at: serverNow(),
     match_confirmed_at: serverNow(),
     active_match_id: matchId,
+    // ความคืบหน้าของซาเล้งคนก่อน (ตอนเปลี่ยนซาเล้ง) ไม่ติดไปคนใหม่
+    ...CLEARED_PROGRESS,
   };
 }
+
+// field ความคืบหน้าฝั่งซาเล้ง (rules: salengProgressKeys) — ล้างเมื่อเปลี่ยน/ยกเลิกการจับคู่ หรือ Admin แก้วัน-เวลานัด
+const CLEARED_PROGRESS = { saleng_acknowledged_at: null, on_the_way_at: null, site_issue_reason: null, site_issue_at: null };
 
 function confirmedMatchDoc(requestId, salengId) {
   return {
@@ -218,6 +238,7 @@ function buildAssignedInfo(wrap, id, data) {
     <div class="match-saleng">
       <div><b>${escapeHtml(data.assigned_saleng_name || "-")}</b> · <a href="tel:${escapeHtml(data.assigned_saleng_phone || "")}">${escapeHtml(data.assigned_saleng_phone || "-")}</a> · ทะเบียน ${escapeHtml(data.assigned_saleng_plate || "-")}</div>
       <div class="match-note">ช่องทาง: ${channel} · ${stateText}</div>
+      ${salengProgressHtml(data)}
     </div>
     ${data.status === "completed" ? "" : `
     <div class="action-row">
@@ -364,6 +385,7 @@ async function releaseMatch(id, data, reason, button) {
       active_match_id: null,
       match_confirmed_at: null,
       opened_at: SALENG_SELF_PICK_ENABLED ? serverNow() : null,
+      ...CLEARED_PROGRESS,
     });
     if (data.active_match_id) {
       batch.update(db.collection("request_matches").doc(data.active_match_id), {

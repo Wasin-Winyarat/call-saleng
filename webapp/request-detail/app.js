@@ -52,7 +52,7 @@ auth.onAuthStateChanged((user) => {
     if (data.status === "completed") loadReceipt();
 
     const seen = loadSeenState(currentUserId);
-    seen.status[requestId] = data.status;
+    seen.status[requestId] = progressKey(data);
     saveSeenState(currentUserId, seen);
 
     render();
@@ -122,9 +122,9 @@ function render() {
           <div>${requestCodeHtml(requestId, data)}</div>
           <div class="detail-card-title">${escapeHtml(wasteTypesText(data) || "-")}</div>
         </div>
-        ${statusPillHtml(data.status)}
+        ${statusPillHtml(progressKey(data))}
       </div>
-      ${isCancelled ? "" : progressStepsHtml(data.status)}
+      ${isCancelled ? "" : progressStepsHtml(progressKey(data))}
       <div style="${isCancelled ? "margin-top:12px;" : ""}">${hint}</div>
     </div>
 

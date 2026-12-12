@@ -7,6 +7,13 @@ const SEEN_KEY_PREFIX = "greensaleng_seen_";
 const SEEN_CHANGED_EVENT = "greensaleng-seen-changed"; // bottom-nav.js ฟังเพื่ออัปเดต badge
 const INITIAL_STATUS = "pending_admin_review"; // คำขอที่ยังไม่เคยบันทึกว่าเห็น ถือว่าเห็นสถานะเริ่มต้นแล้ว
 
+// สถานะที่ลูกค้าเห็น = status ของคำขอ ยกเว้นงาน confirmed ที่ซาเล้งกด "กำลังไปรับ" แล้ว (on_the_way_at) → "on_the_way"
+// (ไม่ใช่ status จริงใน Firestore — ใช้กับป้ายสถานะ/แถบขั้นตอนใน request-helpers.js และ badge "อัปเดตใหม่" ทุกหน้า)
+function progressKey(data) {
+  if (!data) return "";
+  return data.status === "confirmed" && data.on_the_way_at ? "on_the_way" : data.status;
+}
+
 function loadSeenState(uid) {
   try {
     const parsed = JSON.parse(localStorage.getItem(SEEN_KEY_PREFIX + uid));
