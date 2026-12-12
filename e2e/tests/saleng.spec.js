@@ -404,7 +404,7 @@ test.describe('การจับคู่', () => {
 
     // หน้าจอมือถือจำลอง: badge 1 = งานที่ยังไม่รับทราบ
     await loginSaleng(page, s1);
-    await page.goto('/saleng/phone/index.html');
+    await page.goto('/phone/index.html?app=saleng');
     await expect(page.locator('#appBadge')).toHaveText('1');
 
     // Admin ส่งข้อความ → แจ้งเตือนเด้ง + badge เพิ่มเป็น 2

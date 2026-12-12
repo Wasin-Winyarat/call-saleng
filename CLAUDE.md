@@ -48,7 +48,8 @@ webapp/
   request-code.js         รหัสคำขอ request_code รูปแบบ [ตัวย่อชื่อ 2 ตัว][ddmmyy เวลาไทย][ลำดับของวันทั้งระบบ] เช่น SJ09122601 — createPickupRequest() ออกรหัสใน transaction เดียวกับตัวนับ request_counters; requestCode(id, data) ใช้แสดงทุกฝั่ง (คำขอเก่าไม่มี field → #XXXXXX จาก doc id) — ต้องสร้างคำขอผ่าน createPickupRequest เท่านั้น ไม่งั้น rules ปฏิเสธ
   banner-helpers.js       isBannerLive / SAFE_BANNER_LINK ของ ad_banners (ใช้ทั้งหน้าหลัก user และ admin/banners/)
   bottom-nav.js/.css      แถบเมนูด้านล่างของหน้าฝั่ง user (mobile-first) — แต่ละหน้าใส่ <body data-nav="..."> + badge เมนู "ติดตาม"
-  notify-helpers.js       badge แจ้งเตือนฝั่ง user (ข้อความใหม่จาก Admin / สถานะเปลี่ยน) — เก็บสถานะ "เห็นแล้ว" ใน localStorage
+  notify-helpers.js       badge แจ้งเตือนฝั่ง user (ข้อความใหม่จาก Admin / สถานะเปลี่ยน) — เก็บสถานะ "เห็นแล้ว" ใน localStorage + แถบ home ของหน้าจอมือถือจำลอง (sessionStorage `greensaleng_phone_demo` = user|saleng) — หน้าใหม่ฝั่ง user/ซาเล้งต้องโหลดไฟล์นี้ถึงจะมีแถบ
+  phone/                  หน้าจอมือถือจำลองทรง iPhone สำหรับวิดีโอ demo ใช้ร่วม 2 ฝั่ง: `?app=user` (badge สูตรเดียวกับเมนู "ติดตาม" ใน bottom-nav.js) / `?app=saleng` (badge = salengBadgeCount()) + แจ้งเตือนเด้ง; แตะไอคอนเปิดแอปแล้วหน้าของ role นั้นมีแถบ home กลับ — saleng/phone/ เหลือแค่ redirect ลิงก์เดิม
   shared-styles.css       CSS variable/tokens ที่ใช้ร่วมกัน
   login/, register/       user auth flow
   dashboard/              user home หลัง login
@@ -56,7 +57,7 @@ webapp/
   tracking/, prices/, profile/   หน้า user เพิ่มเติม
   request-detail/         รายละเอียดคำขอ 1 รายการ (?id=) + แก้ไข/ลบ
   chat/                   แชทกับ Admin แยกต่อคำขอ (?id=) เต็มจอ
-  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน), phone/ (หน้าจอมือถือจำลองสำหรับวิดีโอ demo — ไอคอนแอปมี badge = salengBadgeCount() + แจ้งเตือนเด้ง; เปิดแอปจากไอคอนแล้วหน้า jobs/chat มีแถบ home กลับ)
+  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน)
   saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, ปฏิเสธ/ยกเลิกเองได้ถึง 12 ชม.ก่อนรอบนัด (cancelDeadline), salengBadgeCount, SITE_ISSUE_REASONS, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
   admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/prices/ (ประเภทขยะ + ราคากลาง) + admin/banners/ (จัดการ banner หน้าหลัก user) + admin/reports/ (รายงาน/ค้นหา อ่านอย่างเดียว — `?open=<id>` ใน admin/dashboard เปิดการ์ดคำขอนั้น) — แถบหัวร่วม admin/admin-shell.js/.css
   manual/                 คู่มือ PDF ของแต่ละ role (สร้างจาก docs/06-user-manual/ ด้วย `cd e2e; npm run manual:pdf` — อย่าแก้ PDF ตรงๆ)

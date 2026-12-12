@@ -59,3 +59,37 @@ function countUnreadAdminMessages(seen, requestId, messages) {
 function latestMessageMillis(messages) {
   return messages.reduce((max, msg) => Math.max(max, messageMillis(msg)), 0);
 }
+
+// ---------- หน้าจอมือถือจำลอง (phone/?app=user|saleng) สำหรับถ่ายวิดีโอ demo ----------
+// แตะไอคอนแอปบนหน้าจอมือถือ → จำ role ไว้ใน sessionStorage ของแท็บนี้ แล้วทุกหน้าของ role นั้นมีแถบ home ด้านล่าง
+// แตะเพื่อกลับหน้าจอหลัก (เปิดหน้าเว็บตรงๆ โดยไม่ผ่านหน้าจอมือถือจะไม่มีแถบ)
+const PHONE_DEMO_KEY = "greensaleng_phone_demo";
+
+function phoneDemoApp() {
+  try {
+    return sessionStorage.getItem(PHONE_DEMO_KEY);
+  } catch (err) {
+    return null;
+  }
+}
+
+(function mountPhoneHomeBar() {
+  const app = phoneDemoApp();
+  const path = window.location.pathname;
+  if (!app || /\/(admin|phone)\//.test(path)) return;
+  const isSalengPage = /\/saleng\//.test(path);
+  if ((app === "saleng") !== isSalengPage) return;
+  window.addEventListener("DOMContentLoaded", () => {
+    const bar = document.createElement("a");
+    bar.href = isSalengPage ? "../../phone/index.html?app=saleng" : "../phone/index.html?app=user";
+    bar.setAttribute("aria-label", "กลับหน้าจอหลักของมือถือ");
+    // padding + background-clip: แถบบาง 5px แต่พื้นที่แตะสูง ~23px
+    bar.style.cssText = "box-sizing:content-box;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:134px;height:5px;" +
+      "padding:9px 0;background:rgba(0,0,0,.55);background-clip:content-box;border-radius:12px;z-index:1000;";
+    document.body.appendChild(bar);
+    // หน้าฝั่งลูกค้ามีเมนูด้านล่าง — เว้นที่ให้แถบ home ไม่ทับปุ่มเมนู
+    const style = document.createElement("style");
+    style.textContent = ".bottom-nav { padding-bottom: 20px !important; }";
+    document.head.appendChild(style);
+  });
+})();

@@ -164,7 +164,7 @@ function render() {
   const unreadChats = holding.reduce((sum, job) => sum + countUnreadMessages(seen, job.id, salengChats.get(job.id) || [], "admin"), 0);
   setCount("countMine", unreadChats);
 
-  // badge บนไอคอนแอป = งานที่ยังไม่กดรับทราบ + ข้อความใหม่จาก Admin (ตัวเลขเดียวกับหน้าจอมือถือจำลอง saleng/phone/)
+  // badge บนไอคอนแอป = งานที่ยังไม่กดรับทราบ + ข้อความใหม่จาก Admin (ตัวเลขเดียวกับหน้าจอมือถือจำลอง phone/?app=saleng)
   const badge = salengBadgeCount(myJobs, salengChats, seen);
   document.title = `${badge ? `(${badge}) ` : ""}งานของซาเล้ง — กรีนซาเล้ง`;
   if (navigator.setAppBadge) (badge ? navigator.setAppBadge(badge) : navigator.clearAppBadge()).catch(() => {});

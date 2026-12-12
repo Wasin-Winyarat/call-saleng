@@ -457,3 +457,36 @@ test('ตำบลที่ต้องระบุหมู่แต่ยั�
   await expect(page.locator('#submitBtn')).toBeEnabled();
   await expect(hint).toBeHidden();
 });
+
+test.describe('หน้าจอมือถือจำลอง (demo) ฝั่งลูกค้า', () => {
+  test('badge ไอคอนแอป = สถานะเปลี่ยน + ข้อความ Admin → แจ้งเตือนเด้ง → แตะไอคอนเปิดแอปพร้อมแถบ home', async ({ page, seed }) => {
+    const a = seed.users.A;
+    const id = await createRequest(a, { status: 'pending_admin_review' });
+
+    await loginUser(page, a);
+    await page.goto('/phone/index.html?app=user');
+    await expect(page.locator('#hint')).toHaveText('ยังไม่มีอัปเดตคำขอหรือข้อความใหม่');
+    await expect(page.locator('#appBadge')).toBeHidden();
+
+    // Admin ยืนยันคำขอ → เด้งแจ้งสถานะใหม่ + badge 1
+    await emu.setDoc(`pickup_requests/${id}`, { ...(await emu.getDoc(`pickup_requests/${id}`)), status: 'confirmed' });
+    await expect(page.locator('#notif')).toBeVisible();
+    await expect(page.locator('#notifTitle')).toContainText('ยืนยันแล้ว');
+    await expect(page.locator('#appBadge')).toHaveText('1');
+
+    // Admin ส่งข้อความ → เด้ง + badge 2
+    await emu.setDoc('chat_messages/m1', {
+      request_id: id, user_id: a.uid, sender_role: 'admin', sender_id: seed.admin.uid, message_text: 'พรุ่งนี้ซาเล้งเข้ารับช่วงเช้านะคะ', sent_at: new Date(Date.now() + 1000),
+    });
+    await expect(page.locator('#notifText')).toContainText('พรุ่งนี้ซาเล้งเข้ารับ');
+    await expect(page.locator('#appBadge')).toHaveText('2');
+
+    // แตะไอคอน → หน้าหลักลูกค้า มีแถบ home กลับหน้าจอมือถือ
+    await page.locator('#salengApp').click();
+    await page.waitForURL('**/dashboard/index.html');
+    const homeBar = page.locator('a[aria-label="กลับหน้าจอหลักของมือถือ"]');
+    await expect(homeBar).toBeVisible();
+    await homeBar.click();
+    await page.waitForURL('**/phone/index.html?app=user');
+  });
+});

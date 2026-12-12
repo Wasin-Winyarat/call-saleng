@@ -66,7 +66,7 @@ function needsSalengAck(data) {
 }
 
 // ตัวเลข badge บนไอคอนแอปซาเล้ง = งานที่ยังไม่กดรับทราบ + งานเก่าที่รอตอบรับ + ข้อความใหม่จาก Admin ของงานที่ถืออยู่
-// ใช้ร่วมกันระหว่างหน้างาน (saleng/jobs/ → document.title + navigator.setAppBadge) และหน้าจอมือถือจำลอง (saleng/phone/)
+// ใช้ร่วมกันระหว่างหน้างาน (saleng/jobs/ → document.title + navigator.setAppBadge) และหน้าจอมือถือจำลอง (phone/?app=saleng)
 // chats = Map requestId → ข้อความ saleng_chat_messages, seen = loadSeenState(uid) จาก notify-helpers.js
 function salengBadgeCount(jobs, chats, seen) {
   return jobs.reduce((sum, job) => {
@@ -74,28 +74,6 @@ function salengBadgeCount(jobs, chats, seen) {
     const needsReply = needsSalengAck(job) || (job.status === "pending_match_confirm" && job.match_channel === "admin_assign" && !job.saleng_accepted);
     return sum + (needsReply ? 1 : 0) + countUnreadMessages(seen, job.id, chats.get(job.id) || [], "admin");
   }, 0);
-}
-
-// หน้าจอมือถือจำลอง (saleng/phone/) สำหรับถ่ายวิดีโอ demo: เปิดแอปจากไอคอนแล้ว ทุกหน้าของซาเล้งมีแถบ home ด้านล่าง
-// แตะเพื่อกลับหน้าจอหลัก (จำใน sessionStorage ของแท็บนี้ — เปิดหน้าซาเล้งตรงๆ จะไม่มีแถบ)
-const PHONE_DEMO_KEY = "greensaleng_phone_demo";
-function inPhoneDemo() {
-  try {
-    return sessionStorage.getItem(PHONE_DEMO_KEY) === "1";
-  } catch (err) {
-    return false;
-  }
-}
-if (/\/saleng\/(jobs|chat)\//.test(window.location.pathname) && inPhoneDemo()) {
-  window.addEventListener("DOMContentLoaded", () => {
-    const bar = document.createElement("a");
-    bar.href = "../phone/index.html";
-    bar.setAttribute("aria-label", "กลับหน้าจอหลักของมือถือ");
-    // padding + background-clip: แถบบาง 5px แต่พื้นที่แตะสูง ~29px
-    bar.style.cssText = "position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:134px;height:5px;" +
-      "padding:12px 0;background:rgba(0,0,0,.55);background-clip:content-box;border-radius:14px;z-index:60;";
-    document.body.appendChild(bar);
-  });
 }
 
 // ข้อความแจ้งปัญหาหน้างาน (ซาเล้งไปถึงแล้วลูกค้าไม่อยู่ / ไม่มีขยะ) — Admin ตัดสินใจต่อ (ยกเลิกคำขอ/นัดใหม่)
