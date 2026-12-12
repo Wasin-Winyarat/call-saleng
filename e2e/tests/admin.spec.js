@@ -213,3 +213,20 @@ test('แชท Admin ↔ ลูกค้า ต่อคำขอ (real-time �
   const messages = await emu.listDocs('chat_messages');
   expect(messages.map((m) => m.sender_role).sort()).toEqual(['admin', 'user']);
 });
+
+test('การ์ดคำขอที่ขยายไว้ ย่อกลับหมดเมื่อ refresh หรือไปหน้าอื่นแล้วกด back', async ({ page, seed }) => {
+  await createRequest(seed.users.A);
+  await loginAdmin(page, seed.admin);
+  await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
+  await expect(page.locator('.request-card.open')).toHaveCount(1);
+
+  await page.reload();
+  await expect(page.locator('#requestList .request-card').first()).toBeVisible();
+  await expect(page.locator('.request-card.open')).toHaveCount(0);
+
+  await openAdminCard(page, { status: 'pending_admin_review', text: seed.users.A.name });
+  await page.goto('/admin/prices/index.html');
+  await page.goBack();
+  await expect(page.locator('#requestList .request-card').first()).toBeVisible();
+  await expect(page.locator('.request-card.open')).toHaveCount(0);
+});

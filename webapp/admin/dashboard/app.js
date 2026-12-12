@@ -205,6 +205,19 @@ function subscribeReceipts() {
 
 // ?open=<request_id> (มาจากหน้ารายงาน) — สลับไปแท็บสถานะของคำขอนั้น เปิดการ์ด แล้วเลื่อนไปหา ทำครั้งเดียวตอนโหลดครั้งแรก
 let deepLinkId = new URLSearchParams(window.location.search).get("open");
+// ลบ ?open= ออกจาก URL ทันที — refresh แล้วการ์ดต้องย่อกลับหมด ไม่เปิดค้างตามลิงก์เดิม
+if (deepLinkId) window.history.replaceState(null, "", window.location.pathname);
+
+// refresh / เปลี่ยนหน้าแล้วกด back → การ์ดทุกใบย่อกลับ (browser อาจคืนหน้าเดิมจาก back-forward cache
+// พร้อมการ์ดที่ขยายค้างไว้ — event pageshow.persisted บอกว่าเป็นหน้าที่คืนมาจาก cache)
+function collapseAllCards() {
+  openCards.clear();
+  if (typeof salesDrafts !== "undefined") salesDrafts.clear(); // sales-record.js
+  document.querySelectorAll(".request-card.open, .datetime-form.open").forEach((el) => el.classList.remove("open"));
+}
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) collapseAllCards();
+});
 
 function applyDeepLink() {
   if (!deepLinkId) return null;

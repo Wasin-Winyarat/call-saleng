@@ -71,6 +71,8 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
   const menu = document.getElementById("adminMenu");
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.open = false; });
+  // กลับมาหน้านี้ด้วยปุ่ม back (หน้าคืนจาก back-forward cache) → เมนูต้องหุบ ไม่ค้างเปิดไว้
+  window.addEventListener("pageshow", (e) => { if (e.persisted) menu.open = false; });
 
   if (onAiSettings) document.getElementById("adminAiSettingsBtn").addEventListener("click", onAiSettings);
   document.getElementById("adminLogoutBtn").addEventListener("click", onLogout);

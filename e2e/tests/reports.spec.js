@@ -51,8 +51,12 @@ test('ภาพรวม: รายการด่วน — รอตรวจ�
   const urgent = page.locator('.urgent-item', { hasText: seed.users.A.name });
   await expect(urgent).toContainText('รอตรวจสอบนาน');
   await urgent.click();
-  await expect(page).toHaveURL(new RegExp(`/admin/dashboard/index\\.html\\?open=${id}`));
   await expect(page.locator(`.request-card.open[data-id="${id}"]`)).toBeVisible();
+  // ?open= ถูกลบออกจาก URL ทันที → refresh แล้วการ์ดย่อกลับหมด
+  await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html$/);
+  await page.reload();
+  await expect(page.locator(`.request-card[data-id="${id}"]`)).toBeVisible();
+  await expect(page.locator('.request-card.open')).toHaveCount(0);
 });
 
 test('ตามตำบล: เลือกตำบล → จำนวนครั้งต่อลูกค้า → กดชื่อไปค้นหารายการของคนนั้น', async ({ page, seed }) => {
@@ -124,7 +128,6 @@ test('ค้นหา: เบอร์มีขีด / ทะเบียนซ
   await page.locator('#statusSelect').selectOption('confirmed');
   await expect(rows).toHaveCount(1);
   await rows.first().click();
-  await expect(page).toHaveURL(new RegExp(`\\?open=${matchedId}`));
   await expect(page.locator(`.request-card.open[data-id="${matchedId}"]`)).toBeVisible();
 });
 
