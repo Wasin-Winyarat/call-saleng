@@ -534,3 +534,196 @@ photosBtn.addEventListener("click", async () => {
     all.forEach((b) => { b.disabled = false; });
   }
 });
+
+// ---------- งานที่เสร็จแล้ว + รูปใบเสร็จ ซาเล้งละ 3 งาน (ไว้ดูหน้า "ประวัติการรับงาน" / ใบเสร็จฝั่งลูกค้า-Admin) ----------
+// ทำตาม flow จริง: ลูกค้าส่งคำขอ (+รูปขยะ) → Admin มอบหมาย → ซาเล้งรับทราบ → ปิดงานพร้อมรูปใบเสร็จ (batch เดียว)
+// รูปใบเสร็จเป็นภาพวาดจำลอง (canvas) ของใบเสร็จกระดาษที่ซาเล้งเขียนมือ — กดซ้ำได้ ได้ชุดใหม่ทุกครั้ง
+const COMPLETED_TEST_JOBS = [
+  // ลุงดำ (เวียง, รอบเวียง)
+  { saleng: 0, user: 0, day: -1, time_slot: "08:00-13:00", sub_district: "เวียง", village_no: "", address_text: "101 ถ.ธนาลัย", landmark: "ข้างร้านกาแฟ", items: [["พลาสติก", 4.5, 38], ["ขวดแก้ว", 6, 9]], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  { saleng: 0, user: 2, day: -3, time_slot: "13:00-18:00", sub_district: "รอบเวียง", village_no: "5", address_text: "22/7 ซอยแม่กรณ์", landmark: "หน้าหมู่บ้าน", items: [["กระดาษ", 18, 54]], estimated_quantity_description: "มาก (>15 กก.)" },
+  { saleng: 0, user: 3, day: -6, time_slot: "08:00-13:00", sub_district: "เวียง", village_no: "", address_text: "56 ถ.พหลโยธิน", landmark: "ตรงข้ามธนาคาร", items: [["เหล็ก", 12, 50], ["อลูมิเนียม", 1.5, 68]], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  // ป้าแดง (ริมกก, สันทราย)
+  { saleng: 1, user: 1, day: -2, time_slot: "13:00-18:00", sub_district: "ริมกก", village_no: "4", address_text: "77 ถ.ริมกก", landmark: "ใกล้สะพาน", items: [["ขวดแก้ว", 20, 30]], estimated_quantity_description: "มาก (>15 กก.)" },
+  { saleng: 1, user: 0, day: -4, time_slot: "08:00-13:00", sub_district: "สันทราย", village_no: "7", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", items: [["พลาสติก", 3, 25], ["กระดาษ", 5, 15]], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 1, user: 2, day: -7, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "2", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", items: [["อลูมิเนียม", 2, 90], ["เหล็ก", 8, 33]], estimated_quantity_description: "กลาง (5–15 กก.)" },
+];
+
+// วาดใบเสร็จกระดาษเขียนมือ (ภาพจำลอง) → JPEG data URL
+function receiptPhotoDataUrl(saleng, dateText, items, variant = 0) {
+  const c = document.createElement("canvas");
+  c.width = 600;
+  c.height = 820;
+  const x = c.getContext("2d");
+  x.fillStyle = ["#d9d4c7", "#cfd6cf", "#d8cfc4"][variant % 3];
+  x.fillRect(0, 0, c.width, c.height);
+  x.save();
+  x.translate(300, 410);
+  x.rotate([-0.03, 0.02, -0.015][variant % 3]);
+  x.shadowColor = "rgba(0,0,0,.25)";
+  x.shadowBlur = 18;
+  x.fillStyle = "#fffdf6";
+  x.fillRect(-240, -370, 480, 740);
+  x.shadowBlur = 0;
+
+  const print = (size, bold = false) => `${bold ? "bold " : ""}${size}px "Leelawadee UI","Noto Sans Thai","Tahoma",sans-serif`;
+  const hand = (size, bold = false) => `italic ${bold ? "bold " : ""}${size}px "Segoe Print","Comic Sans MS","Leelawadee UI",cursive`;
+  const ink = "#1b3b8c";
+  const line = (y) => { x.strokeStyle = "#999"; x.beginPath(); x.moveTo(-210, y); x.lineTo(210, y); x.stroke(); };
+
+  x.fillStyle = "#222";
+  x.textAlign = "center";
+  x.font = print(30, true);
+  x.fillText("ใบเสร็จรับซื้อของเก่า", 0, -310);
+  x.font = print(20);
+  x.fillText(`${saleng.full_name} · ${saleng.vehicle_plate}`, 0, -275);
+  x.textAlign = "left";
+  x.font = print(22);
+  x.fillText("วันที่", -200, -225);
+  x.fillStyle = ink;
+  x.font = hand(24);
+  x.fillText(dateText, -130, -225);
+  line(-200);
+
+  x.fillStyle = "#222";
+  x.font = print(22, true);
+  x.fillText("รายการ", -200, -165);
+  x.fillText("น้ำหนัก", -20, -165);
+  x.fillText("บาท", 140, -165);
+  x.fillStyle = ink;
+  x.font = hand(26);
+  items.forEach(([type, kg, baht], i) => {
+    const y = -115 + i * 52;
+    x.fillText(type, -200, y);
+    x.fillText(`${kg} กก.`, -20, y);
+    x.fillText(String(baht), 140, y);
+  });
+  const total = items.reduce((sum, it) => sum + it[2], 0);
+  x.fillStyle = "#222";
+  line(40);
+  x.font = print(24, true);
+  x.fillText("รวม", -200, 80);
+  x.fillStyle = ink;
+  x.font = hand(28, true);
+  x.fillText(String(total), 140, 80);
+
+  x.fillStyle = "#222";
+  x.font = print(20);
+  x.fillText("ผู้รับซื้อ", -200, 250);
+  x.fillText("ผู้ขาย", -200, 300);
+  x.fillStyle = ink;
+  x.font = hand(24);
+  x.fillText(saleng.full_name.split(" ")[0], -90, 250);
+  x.restore();
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+function thaiDateText(isoDate) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return `${d}/${m}/${String(y + 543).slice(2)}`;
+}
+
+const completedJobsBtn = document.getElementById("seedCompletedJobsBtn");
+completedJobsBtn.addEventListener("click", async () => {
+  const all = [completedJobsBtn, photosBtn, salengJobsBtn, salengBtn, btn];
+  all.forEach((b) => { b.disabled = true; });
+  logEl.innerHTML = "";
+  log(`เริ่มสร้างงานที่เสร็จแล้ว ${COMPLETED_TEST_JOBS.length} รายการ (ซาเล้งละ 3)...`);
+  const now = () => firebase.firestore.FieldValue.serverTimestamp();
+  try {
+    const salengs = SALENGS.slice(0, 2);
+    const salengUids = await createSalengAccounts(salengs);
+
+    // 1) ลูกค้าส่งคำขอ + รูปขยะตามประเภท
+    const created = [];
+    for (let u = 0; u < 4; u += 1) {
+      const jobsOfUser = COMPLETED_TEST_JOBS.filter((j) => j.user === u);
+      if (!jobsOfUser.length) continue;
+      const user = USERS[u];
+      const { uid } = await getOrCreateAuthUser(phoneToEmail(user.phone_number), DEMO_PASSWORD);
+      for (const job of jobsOfUser) {
+        const { saleng, user: _u, day, items, ...fields } = job;
+        const ref = db.collection("pickup_requests").doc();
+        const wasteTypes = items.map((it) => it[0]);
+        await createPickupRequest(ref, {
+          ...fields,
+          waste_types: wasteTypes,
+          requested_date: thaiDate(day),
+          status: "pending_admin_review",
+          user_id: uid,
+          contact_name: user.full_name,
+          contact_phone: normalizePhone(user.phone_number),
+          photo_urls: [],
+          created_at: now(),
+        });
+        await addWastePhotos(ref.id, uid, wasteTypes);
+        created.push({ id: ref.id, userUid: uid, job });
+        log(`✔ ${user.full_name}: คำขอ ${ref.id} · ${fields.sub_district} · ${thaiDate(day)}`, "ok");
+      }
+      await auth.signOut();
+    }
+
+    // 2) Admin มอบหมาย = ยืนยันทันที (เหมือนปุ่มงานทดสอบ 8 รายการ)
+    const adminUid = await signInSeedAdmin();
+    if (!adminUid) return;
+    await approveSalengs(salengUids, adminUid);
+    for (const c of created) {
+      const s = salengs[c.job.saleng];
+      const sUid = salengUids[c.job.saleng].uid;
+      const matchRef = db.collection("request_matches").doc();
+      const batch = db.batch();
+      batch.update(db.collection("pickup_requests").doc(c.id), {
+        admin_reviewed_at: now(), admin_reviewed_by: adminUid,
+        status: "confirmed",
+        assigned_saleng_id: sUid,
+        assigned_saleng_name: s.full_name,
+        assigned_saleng_phone: normalizePhone(s.phone_number),
+        assigned_saleng_plate: s.vehicle_plate,
+        match_channel: "admin_assign",
+        saleng_accepted: true,
+        assigned_at: now(), accepted_at: now(), match_confirmed_at: now(),
+        active_match_id: matchRef.id,
+        saleng_acknowledged_at: null, on_the_way_at: null, site_issue_reason: null, site_issue_at: null,
+      });
+      batch.set(matchRef, {
+        request_id: c.id, saleng_id: sUid, match_channel: "admin_assign", match_status: "confirmed",
+        created_at: now(), created_by: adminUid, confirmed_at: now(), confirmed_by: adminUid,
+      });
+      await batch.commit();
+    }
+    await auth.signOut();
+    log("✔ Admin มอบหมายครบ", "ok");
+
+    // 3) ซาเล้งรับทราบ → ปิดงานพร้อมรูปใบเสร็จ (ในนามซาเล้งเอง ตาม rules)
+    for (let si = 0; si < salengs.length; si += 1) {
+      const s = salengs[si];
+      const mine = created.filter((c) => c.job.saleng === si);
+      if (!mine.length) continue;
+      const { uid: sUid } = await getOrCreateAuthUser(`${normalizePhone(s.phone_number)}@callsaleng-saleng.app`, DEMO_PASSWORD);
+      for (const [i, c] of mine.entries()) {
+        const reqRef = db.collection("pickup_requests").doc(c.id);
+        await reqRef.update({ saleng_acknowledged_at: now(), on_the_way_at: now() });
+        const batch = db.batch();
+        batch.set(db.collection("receipts").doc(c.id), {
+          request_id: c.id,
+          user_id: c.userUid,
+          saleng_id: sUid,
+          saleng_name: s.full_name,
+          receipt_image: receiptPhotoDataUrl(s, thaiDateText(thaiDate(c.job.day)), c.job.items, i),
+          submitted_at: now(),
+        });
+        batch.update(reqRef, { status: "completed", completed_at: now() });
+        await batch.commit();
+        log(`✔ ${s.full_name} ปิดงาน ${c.id} พร้อมรูปใบเสร็จ`, "ok");
+      }
+      await auth.signOut();
+    }
+    log(`เสร็จสิ้น — ซาเล้ง login: ${salengs.map((s) => `${s.full_name} ${s.phone_number}`).join(" / ")} + password "${DEMO_PASSWORD}" แล้วดูเมนู "ประวัติการรับงาน"`, "ok");
+  } catch (err) {
+    console.error(err);
+    log(seedErrorMessage(err), "err");
+  } finally {
+    all.forEach((b) => { b.disabled = false; });
+  }
+});
+

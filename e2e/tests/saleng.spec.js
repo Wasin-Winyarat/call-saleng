@@ -675,6 +675,46 @@ test.describe('หน้า seed', () => {
     expect(await emu.listDocs('request_photos')).toHaveLength(typeCount);
   });
 
+  test('ปุ่ม "สร้างงานที่เสร็จแล้ว + รูปใบเสร็จ ซาเล้งละ 3" → completed + ใบเสร็จรูป ลุงดำ 3 + ป้าแดง 3 → ขึ้นในประวัติการรับงาน', async ({ page, seed }) => {
+    await page.route('**/seed/seed.js', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('"Demo1234!"', JSON.stringify(PASSWORD)) });
+    });
+    await page.goto('/seed/index.html');
+    await page.locator('#seedCompletedJobsBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น', { timeout: 90000 });
+
+    const requests = await emu.listDocs('pickup_requests');
+    expect(requests).toHaveLength(6);
+    for (const r of requests) {
+      expect(r).toMatchObject({ status: 'completed', match_channel: 'admin_assign' });
+      expect(r.saleng_acknowledged_at).toBeTruthy();
+    }
+    const byName = (name) => requests.filter((r) => r.assigned_saleng_name === name);
+    expect(byName('ลุงดำ ขยันเก็บ')).toHaveLength(3);
+    expect(byName('ป้าแดง เก็บไว')).toHaveLength(3);
+    const receipts = await emu.listDocs('receipts');
+    expect(receipts).toHaveLength(6);
+    for (const r of receipts) {
+      expect(r.receipt_image).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/);
+      expect(requests.find((q) => q.id === r.request_id).user_id).toBe(r.user_id);
+    }
+    expect((await emu.listDocs('request_photos')).length).toBeGreaterThanOrEqual(6);
+
+    // ซาเล้งเห็นในประวัติการรับงาน 3 งาน พร้อมรูปใบเสร็จ
+    const docs = await emu.listDocs('saleng_accounts');
+    const lungDam = docs.find((d) => d.full_name === 'ลุงดำ ขยันเก็บ');
+    await page.goto('/saleng/login/index.html');
+    await page.locator('#phone').fill(lungDam.phone_number);
+    await page.locator('#password').fill(PASSWORD);
+    await page.locator('#loginBtn, button[type="submit"]').first().click();
+    await page.waitForURL('**/saleng/jobs/index.html');
+    await page.goto('/saleng/history/index.html');
+    await expect(page.locator('.history-item')).toHaveCount(3);
+    await page.locator('.history-item .history-head').first().click();
+    await expect(page.locator('.history-detail .receipt-image')).toBeVisible();
+  });
+
   test('ปุ่ม "เพิ่มรูปขยะให้คำขอตัวอย่างที่ยังไม่มีรูป" → เติมรูปตามประเภทให้คำขอที่ยังไม่มีรูป', async ({ page, seed }) => {
     await page.route('**/seed/seed.js', async (route) => {
       const res = await route.fetch();
