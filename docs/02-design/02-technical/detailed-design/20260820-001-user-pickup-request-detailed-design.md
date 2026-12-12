@@ -8,6 +8,8 @@
 
 > **ปรับปรุง 2026-12-11 (ข้อความอัตโนมัติเมื่อเปลี่ยนซาเล้ง):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] — เมื่อ Admin เปลี่ยนซาเล้ง User ได้รับข้อความอัตโนมัติ 1 ข้อความในแชทคำขอ (ในนามของ Admin, `auto_message = saleng_changed`) บอกชื่อ/เบอร์ติดต่อ/ทะเบียนรถ (ถ้ามี) ของซาเล้งคนใหม่ พร้อม badge ข้อความใหม่ตามปกติ — บันทึกในขั้นเดียวกับการเปลี่ยน; **User ไม่มีแชทกับซาเล้งโดยตรง** สื่อสารผ่าน Admin คนกลางเท่านั้น
 
+> **ปรับปรุง 2026-12-12 (ขั้น "กำลังไปรับ" + ปัญหาหน้างาน):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] / [[../../../01-requirements/01-spec/20260819-001-saleng-pickup-request|spec 001]] — ไดอะแกรมปรับในที่: progress ที่ User เห็นเป็น 5 ขั้น ~~(ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → เสร็จสิ้น)~~ **ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → กำลังไปรับ → เสร็จสิ้น** — ขั้น "กำลังไปรับ" คำนวณจาก `status = confirmed` + `on_the_way_at` (ไม่ใช่สถานะใหม่) นับเป็นอัปเดตใหม่ (badge เมนูล่าง/หน้าติดตาม); เพิ่ม opt สาเล้งแจ้งปัญหาหน้างาน → Admin นัดใหม่ (กลับเป็น "ยืนยันแล้ว") หรือยกเลิกคำขอพร้อมเหตุผล "ซาเล้งแจ้งว่า…"; กำหนดยกเลิกของสาเล้งเปลี่ยนเป็นเวลาเริ่มรอบนัด − 12 ชม. (ไม่กระทบสิ่งที่ User เห็น)
+
 ## ภาพรวม
 
 Journey นี้ครอบคลุมทั้งวงจรชีวิตของคำขอเรียกรถซาเล้งฝั่ง User ตั้งแต่เลือก/กรอกที่อยู่ กรอกรายละเอียดคำขอ อัปโหลดรูป ส่งคำขอ ผ่านการตัดสินใจของ Admin สองจุด (Reject หรือมอบหมายซาเล้ง และ "Confirm รายการนี้" ขั้นสุดท้าย — ปรับปรุง 2026-12-10; เดิมคือ confirm/cancel คำขอครั้งแรกเพื่อเปิดงาน และ confirm การจับคู่ขั้นสุดท้าย) จนถึงเห็นใบเสร็จเมื่องานเสร็จสิ้น เอกสารนี้เพิ่มรายละเอียดที่ high-level-architecture ยังไม่ลงลึก ได้แก่ validation ของที่อยู่/จำนวนรูป, จุดที่ User สามารถยกเลิกคำขอได้หลายจุดตาม edge case ของ journey ต้นฉบับ, และเส้นทางที่สาเล้งยกเลิกงานที่รับไว้แล้วทำให้คำขอย้อนกลับสถานะ — ทุก message ที่เป็นการเรียกดำเนินการผูกกับ operation จริงจาก [[../api-spec|api-spec]] แล้ว (โปรเจกต์นี้มี `api-spec.md`/`database-schema.md` ครอบคลุม journey นี้ครบ)
@@ -69,7 +71,7 @@ sequenceDiagram
             end
             User->>Core: ส่งคำขอ (operation: Pickup Request.create)
             Core->>Data: บันทึกคำขอ สถานะ "รอ Admin ยืนยัน" (pending_admin_review)
-            Core-->>User: progress ขั้น "ส่งคำขอ" (ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → เสร็จสิ้น)
+            Core-->>User: progress ขั้น "ส่งคำขอ" (ส่งคำขอ → จับคู่ซาเล้ง → ยืนยันแล้ว → กำลังไปรับ → เสร็จสิ้น — ปรับปรุง 2026-12-12 เพิ่มขั้น กำลังไปรับ)
             loop User refresh/เปิดหน้าติดตามเป็นระยะ
                 User->>Core: ตรวจสอบสถานะล่าสุด (operation: Pickup Request.list_own / read)
                 opt User เปลี่ยนใจไม่รอแล้ว ก่อนถูกจับคู่ซาเล้ง
@@ -105,7 +107,23 @@ sequenceDiagram
                     Core-->>Saleng: แจ้งว่างานถูกยกเลิก
                     Core-->>User: แจ้งสถานะยกเลิก (จบ)
                 end
-                Note over Saleng,User: สาเล้งเดินทางมารับซื้อ ตกลงราคาสดหน้างานเป็นเงินสด (นอกระบบ)
+                opt สาเล้งกด "กำลังไปรับ" (ปรับปรุง 2026-12-12 — ไม่บังคับ ทำได้หลังรับทราบงาน)
+                    Saleng->>Core: operation: Pickup Request.mark_on_the_way (saleng)
+                    Core->>Data: on_the_way_at = เวลาปัจจุบัน (status ยัง confirmed)
+                    Core-->>User: progress ขั้น "กำลังไปรับ" + ป้าย "ซาเล้งกำลังไป" + "ซาเล้งกำลังเดินทางไปรับขยะ — เตรียมขยะไว้ได้เลย" + badge อัปเดตใหม่ (operation: Pickup Request.read)
+                end
+                Note over Saleng,User: สาเล้งเดินทางมารับซื้อ ตกลงราคาสดหน้างานเป็นเงินสด (นอกระบบ) — ติดต่อกันทางโทรศัพท์ ไม่มีแชทลูกค้า–สาเล้ง
+                opt สาเล้งแจ้งปัญหาหน้างาน เช่น User ไม่อยู่ (ปรับปรุง 2026-12-12 — รายละเอียดดู journey ที่ 2 และ 3)
+                    Saleng->>Core: operation: Pickup Request.report_site_issue (saleng)
+                    alt Admin นัดวัน-เวลาใหม่
+                        Admin->>Core: operation: Pickup Request.update_schedule (admin)
+                        Core-->>User: วัน-เวลานัดใหม่ progress กลับเป็น "ยืนยันแล้ว"
+                    else Admin ยกเลิกคำขอตามที่สาเล้งแจ้ง
+                        Admin->>Core: operation: Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)
+                        Core->>Data: cancelled, cancel_reason "ซาเล้งแจ้งว่า…", cancelled_by = admin
+                        Core-->>User: แจ้งสถานะยกเลิกพร้อมเหตุผล (จบ)
+                    end
+                end
                 alt สาเล้งไปไม่ถึง/ยกเลิกงาน หรือ Admin ยกเลิกการจับคู่ (ดู journey ที่ 2 และ 3)
                     Saleng->>Core: ยกเลิกงานภายในกำหนดเวลา หรือขอยกเลิกผ่าน Admin (operation: Request Match.cancel_by_saleng / .release)
                     Core->>Data: คืนคำขอกลับสถานะ pending_admin_review ให้ Admin มอบหมายใหม่ (ปรับปรุง 2026-12-10 — เดิม open_for_saleng)
@@ -136,7 +154,7 @@ sequenceDiagram
 | รอ Admin ดำเนินการ (`pending_admin_review`) | ไม่มี auto-expire — ค้างสถานะได้จนกว่า Admin จะ Reject/มอบหมาย หรือ User ยกเลิก | คำขอแสดงใน dashboard ของ Admin | — | spec 001 Business rules: "คำขอที่ยังไม่มีสาเล้งรับงานจะไม่มีการหมดอายุอัตโนมัติ"; spec 002 ข้อ 2 |
 | การจับคู่ถูกยกเลิก (ปรับปรุง 2026-12-10) | Admin ยกเลิกการจับคู่ หรือสาเล้งยกเลิก/ปฏิเสธ — ต้องระบุเหตุผลทุกกรณี | คำขอกลับเป็น `pending_admin_review` User เห็น "กำลังหาซาเล้งใหม่" | — | spec 002 Business rules ข้อ 2, ข้อ 5; api-spec `Request Match.release` / `.cancel_by_saleng` |
 | User กดยกเลิกคำขอ (ทุกจุดก่อนเสร็จสิ้น) | คำขอยังไม่อยู่ในสถานะ `completed` | เปลี่ยนสถานะเป็น `cancelled` คืนสิทธิ์สาเล้งที่ผูกไว้ (ถ้ามี) | — | spec Business rules: "User หรือ saleng สามารถยกเลิกคำขอได้ก่อนงานเสร็จสิ้น"; journey edge case "ยกเลิกได้หลายจุด"; api-spec `Pickup Request.cancel (user)` |
-| สาเล้งยกเลิกงานที่รับไว้ | เกิดจากฝั่งสาเล้ง (ดู journey ที่ 2) ไม่ใช่ User; หลัง confirm ต้องอยู่ในกำหนดเวลา ไม่งั้นขอผ่าน Admin | คำขอย้อนกลับสถานะ `pending_admin_review` (ไม่ใช่ `cancelled`) ให้ Admin มอบหมายใหม่ (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng`) | — | journey edge case "สาเล้งเป็นฝ่ายยกเลิก"; spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` / `.release` |
+| สาเล้งยกเลิกงานที่รับไว้ | เกิดจากฝั่งสาเล้ง (ดู journey ที่ 2) ไม่ใช่ User; หลัง confirm ต้องอยู่ในกำหนดเวลา (2026-12-12: ถึงเวลาเริ่มรอบนัด − 12 ชม. ทั้งปฏิเสธก่อนรับทราบและยกเลิกหลังรับทราบ) ไม่งั้นขอผ่าน Admin | คำขอย้อนกลับสถานะ `pending_admin_review` (ไม่ใช่ `cancelled`) ให้ Admin มอบหมายใหม่ (ปรับปรุง 2026-12-10 — เดิม `open_for_saleng`) | — | journey edge case "สาเล้งเป็นฝ่ายยกเลิก"; spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` / `.release` |
 | Admin "✅ Confirm รายการนี้" (ปรับปรุง 2026-12-10 — ตั้งแต่ 2026-12-11 เหลือเฉพาะงาน self-pick / งานเก่าที่ค้าง `pending_match_confirm`) | การตัดสินใจของมนุษย์ (Admin) หลังจับคู่แล้ว — ไม่ต้องรอซาเล้งตอบรับ | สถานะเปลี่ยนเป็น `confirmed` User เห็นชื่อ/เบอร์/ทะเบียนซาเล้ง | คำขอค้างสถานะ `pending_match_confirm` ต่อไป | spec 001 Business rules (Admin confirm ขั้นสุดท้ายเสมอ); spec 002 ข้อ 2; api-spec `Request Match.confirm` |
 | สาเล้งปิดงาน + ส่งใบเสร็จ | ต้องเกิดหลังสถานะ `confirmed` เท่านั้น (`Receipt.create` ต้องการ `request_id` ที่ `status = completed`) | สถานะเปลี่ยนเป็น `completed` ใบเสร็จปรากฏฝั่ง User | — | spec Business rules: "โครงสร้างใบเสร็จ...ต้องปรากฏทั้งฝั่ง user และฝั่ง Admin"; api-spec `Pickup Request.complete` / `Receipt.create` |
 
@@ -153,6 +171,9 @@ sequenceDiagram
 | confirmed | cancelled | User กดยกเลิกคำขอระหว่างรอเข้ารับ | ยกเลิก |
 | confirmed | pending_admin_review | สาเล้งยกเลิกงานภายในกำหนดเวลา หรือ Admin ยกเลิกการจับคู่ | ส่งคำขอ + แจ้ง "กำลังหาซาเล้งใหม่" |
 | confirmed | completed | สาเล้งปิดงาน + ส่งใบเสร็จสำเร็จ | เสร็จสิ้น |
+| confirmed | confirmed (+ `on_the_way_at`) — ใหม่ 2026-12-12 | สาเล้งกด "กำลังไปรับ" | **กำลังไปรับ** (ป้าย "ซาเล้งกำลังไป" + badge อัปเดตใหม่) |
+| confirmed | confirmed (ล้างความคืบหน้า) — ใหม่ 2026-12-12 | Admin นัดวัน-เวลาใหม่ (เช่น หลังสาเล้งแจ้งว่า User ไม่อยู่) | ยืนยันแล้ว (วัน-เวลาใหม่) |
+| confirmed | cancelled — ใหม่ 2026-12-12 | Admin ยกเลิกคำขอตามที่สาเล้งแจ้งปัญหาหน้างาน | ยกเลิก (เหตุผล "ซาเล้งแจ้งว่า…") |
 | pending_match_confirm | confirmed / pending_admin_review / cancelled | เฉพาะงาน self-pick / งานเก่า: Admin Confirm หรือเปลี่ยนซาเล้ง / การจับคู่ถูกยกเลิก / User ยกเลิก | จับคู่ซาเล้ง → ตามผล |
 
 **ฉบับ 2026-12-10 — superseded (พักไว้):**

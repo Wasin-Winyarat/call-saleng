@@ -8,6 +8,8 @@
 
 > **ปรับปรุง 2026-12-11 (ข้อความอัตโนมัติเมื่อเปลี่ยนซาเล้ง):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] — ใน "🔄 เปลี่ยนซาเล้ง" (`Request Match.reassign`) ระบบเพิ่ม `chat_message` อัตโนมัติ 1 แถวถึงลูกค้า (`sender_role = admin`, `sender_id` = Admin ผู้กด, `auto_message = saleng_changed`) แจ้งชื่อ/เบอร์ติดต่อ/ทะเบียนรถ (ถ้ามี) ของซาเล้งคนใหม่ **ในขั้น atomic เดียวกับการเปลี่ยน** (เปลี่ยนไม่สำเร็จ = ไม่มีข้อความ) แล้ว toast ฝั่ง Admin เป็น "เปลี่ยนเป็น {ชื่อ} แล้ว — แจ้งชื่อและเบอร์ซาเล้งคนใหม่ให้ลูกค้าในแชทแล้ว" — **หลักการแชท:** ไม่มีแชทลูกค้า–ซาเล้ง Admin เป็นคนกลาง; ซาเล้งยังไม่ได้รับข้อความอัตโนมัติ
 
+> **ปรับปรุง 2026-12-12 (ความคืบหน้าของซาเล้ง + ยกเลิกคำขอตามที่ซาเล้งแจ้ง):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] ที่ปรับปรุงคู่กัน — flow หลักปรับในที่ (เพิ่ม branch): Admin เห็น chip "👀 ซาเล้งยังไม่รับทราบ" / เวลาที่รับทราบ / กำลังไปรับ บนคำขอ `confirmed`; เมื่อซาเล้ง**แจ้งปัญหาหน้างาน** Admin แก้วัน-เวลานัด (`Pickup Request.update_schedule (admin)` — ล้างความคืบหน้า ซาเล้งต้องรับทราบใหม่) หรือ **"ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)"** (`Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)` — คำขอ `cancelled` + match `cancelled` ไม่นับสถิติ); เปลี่ยนซาเล้ง/ยกเลิกการจับคู่ล้างความคืบหน้าด้วย; ~~กำหนดยกเลิกของซาเล้งนับจากเวลามอบหมาย (สูตร min(6 ชม., …))~~ แทนที่ 2026-12-12 เป็น **เวลาเริ่มรอบนัด − 12 ชม.** ทั้งปฏิเสธ (ก่อนรับทราบ) และยกเลิก (หลังรับทราบ)
+
 ## ภาพรวม
 
 **(ปรับปรุง 2026-12-11)** Admin เปิดคำขอ `pending_admin_review` แล้วเลือก **Reject** (ระบุเหตุผล → `cancelled`) หรือ **มอบหมายซาเล้ง** จากรายชื่อ 2 กลุ่ม (ตำบลเดียวกับลูกค้า → นอกตำบล เรียงคิวน้อยก่อน เตือนโควตาแต่ override ได้) — การกดมอบหมายถือว่า Admin ตกลงกับซาเล้งนอกระบบแล้ว จึง**ยืนยันรายการทันที** (`confirmed`) หลังจากนั้นจนกว่างานจะเสร็จ Admin ทำได้ 2 อย่าง: **"🔄 เปลี่ยนซาเล้ง"** (สลับคนแบบ atomic ไม่ต้องคืนงานก่อน ไม่นับเป็นสถิติยกเลิกของซาเล้งคนเดิม) หรือ **"ยกเลิกการจับคู่"** (ระบุเหตุผล → คืนงานเป็น `pending_admin_review`) ขั้น "✅ Confirm รายการนี้" เหลือเฉพาะงานที่ยังค้าง `pending_match_confirm` (self-pick เมื่อเปิดใช้ และงานเก่า) — ย่อหน้าถัดไปคือภาพรวมฉบับ 2026-12-10 (superseded — พักไว้)
@@ -89,6 +91,12 @@ sequenceDiagram
             Note over Admin,Matching: มอบหมาย = ยืนยันรายการทันที ไม่มีขั้น Confirm แยก
             Core-->>User: progress "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนซาเล้ง (operation: Pickup Request.read (user))
             Core-->>Saleng: งานใน "งานของฉัน" พร้อมที่อยู่/เบอร์ลูกค้า (operation: Pickup Request.read (saleng))
+            Core-->>Admin: chip "👀 ซาเล้งยังไม่รับทราบ" จนกว่าซาเล้งรับทราบ (ปรับปรุง 2026-12-12)
+            opt ซาเล้งรับทราบ / กำลังไปรับ (ปรับปรุง 2026-12-12 — รายละเอียดดู journey ที่ 2)
+                Saleng->>Core: operation: Pickup Request.acknowledge (saleng) / .mark_on_the_way (saleng)
+                Core-->>Admin: แถวความคืบหน้า "ซาเล้งรับทราบงานแล้ว {เวลา}" / "ซาเล้งกำลังไปรับ (กดเมื่อ {เวลา})"
+                Core-->>User: ขั้น "กำลังไปรับ" เมื่อซาเล้งกด
+            end
             opt Admin คุยกับซาเล้ง
                 Admin->>Notify: แชท Admin–ซาเล้ง (operation: Saleng Chat Message.send (admin))
                 Notify-->>Saleng: ส่งต่อข้อความ
@@ -108,7 +116,7 @@ sequenceDiagram
                         Matching-->>Admin: แจ้ง "คำขอนี้เปลี่ยนสถานะหรือซาเล้งไปแล้ว ลองเปิดใหม่" (ไม่บันทึก)
                     else ยังเป็นคนเดิม
                         Matching->>Data: request_match เดิม = reassigned (ended_by = admin, end_reason, reassigned_at, replaced_by_match_id)
-                        Matching->>Data: pickup_request ผูกซาเล้งคนใหม่ status = confirmed + สร้าง request_match ใหม่ = confirmed (ขั้นเดียวกัน)
+                        Matching->>Data: pickup_request ผูกซาเล้งคนใหม่ status = confirmed + ล้างความคืบหน้าของคนเดิม (2026-12-12) + สร้าง request_match ใหม่ = confirmed (ขั้นเดียวกัน)
                         Matching->>Data: สร้าง chat_message อัตโนมัติถึงลูกค้า (sender_role = admin, auto_message = saleng_changed, ชื่อ/เบอร์/ทะเบียนคนใหม่) ขั้นเดียวกัน (ปรับปรุง 2026-12-11)
                         Matching-->>Admin: toast "เปลี่ยนเป็น {ชื่อ} แล้ว — แจ้งชื่อและเบอร์ซาเล้งคนใหม่ให้ลูกค้าในแชทแล้ว"
                         Core-->>Saleng: ซาเล้งคนเดิมไม่เห็นงานนี้อีก และซาเล้งคนใหม่เห็นงานพร้อมที่อยู่ลูกค้า
@@ -118,13 +126,33 @@ sequenceDiagram
                 end
             else Admin ยกเลิกการจับคู่ (ปรับปรุง 2026-12-11: ไม่นับสถิติซาเล้ง)
                 Admin->>Matching: ยกเลิกการจับคู่พร้อมเหตุผล (operation: Request Match.release)
-                Matching->>Data: request_match = cancelled, ended_by = admin, cancelled_after_confirm = false (ไม่นับ — ปรับปรุง 2026-12-11 เดิม true), pickup_request กลับเป็น pending_admin_review + ล้าง field การจับคู่
+                Matching->>Data: request_match = cancelled, ended_by = admin, cancelled_after_confirm = false (ไม่นับ — ปรับปรุง 2026-12-11 เดิม true), pickup_request กลับเป็น pending_admin_review + ล้าง field การจับคู่ และความคืบหน้า (2026-12-12)
                 Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่"
                 Matching-->>Admin: "เลือกซาเล้งคนใหม่ได้เลย" (วนกลับไปมอบหมายใหม่)
-            else ซาเล้งยกเลิกเองภายในกำหนดเวลา (รายละเอียดดู journey ที่ 2)
-                Note over Saleng,Matching: นับเป็นการยกเลิกหลัง confirm (กำหนดเวลานับจากเวลามอบหมาย) ควรขอให้ Admin เปลี่ยนซาเล้งแทน
-                Saleng->>Matching: ยกเลิกพร้อมเหตุผล (operation: Request Match.cancel_by_saleng)
-                Matching->>Data: request_match = cancelled, cancelled_after_confirm = true, pickup_request กลับเป็น pending_admin_review
+            else Admin แก้วัน-เวลานัดของคำขอ confirmed (ปรับปรุง 2026-12-12)
+                Admin->>Core: วัน-เวลานัดใหม่ (operation: Pickup Request.update_schedule (admin))
+                Core->>Data: requested_date / time_slot ใหม่ + ล้าง saleng_acknowledged_at, on_the_way_at, site_issue_reason, site_issue_at (เมื่อเปลี่ยนจริง)
+                Core-->>Admin: chip "👀 ซาเล้งยังไม่รับทราบ" กลับมา
+                Core-->>Saleng: การ์ดกลับเป็น "งานใหม่" ต้องรับทราบใหม่
+            else ซาเล้งแจ้งปัญหาหน้างาน (ปรับปรุง 2026-12-12)
+                Saleng->>Core: เหตุผล เช่น ลูกค้าไม่อยู่ (operation: Pickup Request.report_site_issue (saleng))
+                Core->>Data: site_issue_reason / site_issue_at + saleng_chat_message อัตโนมัติ (auto_message = site_issue)
+                Core-->>Admin: chip "⚠️ ซาเล้งแจ้งปัญหา: {เหตุผล}" + กล่องเตือนในการ์ด + ข้อความในแชทซาเล้ง
+                alt Admin แก้วัน-เวลานัดหลังติดต่อลูกค้า
+                    Admin->>Core: operation: Pickup Request.update_schedule (admin)
+                    Core->>Data: นัดใหม่ + ล้างความคืบหน้าทั้ง 4 (ซาเล้งต้องรับทราบใหม่)
+                else Admin กด "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)"
+                    Note over Admin,Core: cancel_reason เติมให้ "ซาเล้งแจ้งว่า{เหตุผล}" แก้ได้ ห้ามว่าง
+                    Admin->>Core: operation: Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)
+                    Core->>Data: pickup_request = cancelled, cancelled_by = admin + request_match = cancelled, ended_by = admin, cancelled_after_confirm = false (ขั้นเดียว)
+                    Core-->>User: แสดงสถานะยกเลิกพร้อมเหตุผล (จบ)
+                else ซาเล้งตกลงกับลูกค้าได้
+                    Note over Admin,Saleng: ไม่ต้องทำอะไร ซาเล้งปิดงานได้ตามปกติ
+                end
+            else ซาเล้งปฏิเสธ (ก่อนรับทราบ) / ยกเลิก (หลังรับทราบ) เองภายในกำหนดเวลา (รายละเอียดดู journey ที่ 2)
+                Note over Saleng,Matching: นับเป็นการยกเลิกหลัง confirm ทั้งสองแบบ กำหนด = เวลาเริ่มรอบนัด − 12 ชม. (ปรับปรุง 2026-12-12 แทนสูตรนับจากเวลามอบหมาย) ควรขอให้ Admin เปลี่ยนซาเล้งแทน
+                Saleng->>Matching: ปฏิเสธ/ยกเลิกพร้อมเหตุผล (operation: Request Match.cancel_by_saleng)
+                Matching->>Data: request_match = rejected (ก่อนรับทราบ) หรือ cancelled (หลังรับทราบ), cancelled_after_confirm = true, pickup_request กลับเป็น pending_admin_review + ล้างความคืบหน้า
                 Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่"
             else ซาเล้งไปรับซื้อสำเร็จ
                 Saleng->>Core: ปิดงาน + ส่งใบเสร็จ (operation: Pickup Request.complete + Receipt.create)
@@ -184,7 +212,11 @@ sequenceDiagram
 | "🔄 เปลี่ยนซาเล้ง" (atomic) | คำขอยัง `pending_match_confirm` หรือ `confirmed` (ยังไม่ `completed`) และซาเล้งปัจจุบันยังเป็นคนเดิม; รายชื่อไม่รวมคนปัจจุบัน; เหตุผลไม่บังคับ (ค่าเริ่มต้น "Admin เปลี่ยนซาเล้ง") | match เดิม `reassigned` (ไม่นับสถิติยกเลิก) + match ใหม่ `confirmed` + คำขอ `confirmed` ผูกคนใหม่ (เวลามอบหมายใหม่ = เวลาเปลี่ยน) ในขั้นเดียว — ปรับปรุง 2026-12-11 (ข้อความอัตโนมัติเมื่อเปลี่ยนซาเล้ง): + `chat_message` อัตโนมัติ 1 แถวถึงลูกค้า (`auto_message = saleng_changed`, ชื่อ/เบอร์/ทะเบียนถ้ามี) ในขั้นเดียวกัน, toast "เปลี่ยนเป็น {ชื่อ} แล้ว — แจ้งชื่อและเบอร์ซาเล้งคนใหม่ให้ลูกค้าในแชทแล้ว" | แจ้ง "คำขอนี้เปลี่ยนสถานะหรือซาเล้งไปแล้ว ลองเปิดใหม่" ไม่บันทึก (และไม่มีข้อความอัตโนมัติ); ไม่มีคนอื่นให้เลือก → แจ้งและไม่มีปุ่มเปลี่ยน | spec 002 (ปรับปรุง 2026-12-11); api-spec `Request Match.reassign` |
 | Admin ยกเลิกการจับคู่ | ต้องระบุเหตุผล | ก่อน confirm (`pending_match_confirm`): `rejected`; หลัง confirm (รวมงานที่ Admin มอบหมายทั้งหมด): `cancelled` ~~+ `cancelled_after_confirm = true`~~ — ปรับปรุง 2026-12-11 (user ตัดสิน 2026-12-11: ไม่นับ): `ended_by = admin`, `cancelled_after_confirm = false` ทั้งสองกรณี ไม่นับสถิติยกเลิกหลังยืนยัน; คำขอกลับเป็น `pending_admin_review` | ยังไม่บันทึก | spec 002 ข้อ 2, ข้อ 5; api-spec `Request Match.release` |
 | "✅ Confirm รายการนี้" | เฉพาะคำขอ `pending_match_confirm` (self-pick / งานเก่า) — **กดได้แม้ซาเล้งยังไม่ตอบรับ** (ถือว่าตกลงกับซาเล้งแล้ว ตั้ง `saleng_accepted = true`, `accepted_at` = เวลา confirm) | `confirmed` | — (งานที่มอบหมายใหม่ไม่มีปุ่มนี้เพราะ `confirmed` แล้ว) | spec 002 ข้อ 2; api-spec `Request Match.confirm` |
-| ซาเล้งยกเลิกเอง | ต้องระบุเหตุผล; `pending_match_confirm` ยกเลิกได้อิสระ; `confirmed` (รวมงานที่ Admin มอบหมาย) ได้ถึงกำหนดเวลาตามสูตร โดย `accepted_at` = เวลามอบหมาย | คำขอกลับเป็น `pending_admin_review`; หลัง confirm นับ `cancelled_after_confirm = true` | เลยกำหนด: ต้องขอผ่าน Admin ทางแชท (ทางที่แนะนำคือให้ Admin เปลี่ยนซาเล้ง) | spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` |
+| ซาเล้งยกเลิกเอง | ต้องระบุเหตุผล; `pending_match_confirm` ยกเลิกได้อิสระ; `confirmed` (รวมงานที่ Admin มอบหมาย) ได้ถึง ~~กำหนดเวลาตามสูตร โดย `accepted_at` = เวลามอบหมาย~~ **เวลาเริ่มรอบนัด − 12 ชม.** (แทนที่ 2026-12-12) — ก่อนรับทราบเรียกว่า "ปฏิเสธงาน" (match `rejected`) หลังรับทราบ "ยกเลิกงาน" (match `cancelled`) | คำขอกลับเป็น `pending_admin_review`; หลัง confirm นับ `cancelled_after_confirm = true` | เลยกำหนด: ต้องขอผ่าน Admin ทางแชท (ทางที่แนะนำคือให้ Admin เปลี่ยนซาเล้ง) | spec 002 ข้อ 5; api-spec `Request Match.cancel_by_saleng` |
+| ความคืบหน้าของซาเล้ง (ใหม่ 2026-12-12) | คำขอ `confirmed` | chip "👀 ซาเล้งยังไม่รับทราบ" (ว่าง `saleng_acknowledged_at`) / แถว "รับทราบงานแล้ว {เวลา}" / "กำลังไปรับ (กดเมื่อ {เวลา})" | — | spec 002; api-spec `Pickup Request.acknowledge` / `.mark_on_the_way` |
+| แก้วัน-เวลานัดคำขอ `confirmed` (ใหม่ 2026-12-12) | วัน-เวลาเปลี่ยนจริง | บันทึกนัดใหม่ + ล้างความคืบหน้าทั้ง 4 ในขั้นเดียว ซาเล้งต้องรับทราบใหม่ | ไม่เปลี่ยนจริง: ไม่ล้าง | api-spec `Pickup Request.update_schedule (admin)` |
+| ซาเล้งแจ้งปัญหาหน้างาน (ใหม่ 2026-12-12) | มี `site_issue_reason` บนคำขอ `confirmed` | chip เตือนบนหัวการ์ด + กล่อง "⚠️ ซาเล้งแจ้งปัญหาหน้างาน: {เหตุผล} {เวลา} — ติดต่อลูกค้า แล้วแก้วัน-เวลานัด (ด้านบน) หรือยกเลิกคำขอ" + ปุ่ม "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" | — | api-spec `Pickup Request.report_site_issue (saleng)` |
+| "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" (ใหม่ 2026-12-12) | คำขอ `confirmed` + มี `site_issue_reason`; เหตุผลห้ามว่าง (เติมให้ "ซาเล้งแจ้งว่า…") | คำขอ `cancelled` + match `cancelled` (`ended_by = admin`, `cancelled_after_confirm = false` ไม่นับสถิติซาเล้ง) ในขั้นเดียว | ยังไม่บันทึก | api-spec `Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)` |
 | Admin ดูใบเสร็จ | เกิดหลังซาเล้งปิดงาน + ส่งใบเสร็จสำเร็จเท่านั้น | บันทึกเป็นประวัติธุรกรรม | — | spec 001 Business rules; api-spec `Receipt.read (admin)` / `.list (admin)` |
 
 ## Sequence Diagram ฉบับ 2026-12-10 — superseded (พักไว้)
@@ -381,6 +413,8 @@ sequenceDiagram
 | pending_match_confirm | pending_admin_review (request_match: rejected / cancelled) | Admin ยกเลิกการจับคู่ หรือซาเล้งยกเลิก/ปฏิเสธ ก่อน confirm (self-pick / งานเก่า) |
 | confirmed | pending_admin_review (request_match: cancelled — `cancelled_after_confirm = true` เฉพาะซาเล้งยกเลิกเอง; Admin ยกเลิก = `false` ไม่นับ [ปรับปรุง 2026-12-11]) | Admin ยกเลิกการจับคู่ หรือซาเล้งยกเลิกเองภายในกำหนดเวลา (นับจากเวลามอบหมาย) |
 | confirmed | completed | ซาเล้งปิดงาน + ส่งใบเสร็จ (journey ที่ 2) |
+| confirmed (มี `site_issue_reason`) | cancelled (request_match: cancelled, `ended_by = admin`, `cancelled_after_confirm = false`) — ใหม่ 2026-12-12 | Admin "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" |
+| confirmed | confirmed (ล้างความคืบหน้าของซาเล้ง) — ใหม่ 2026-12-12 | Admin แก้วัน-เวลานัด (เปลี่ยนจริง) |
 
 ความคืบหน้าที่ลูกค้าเห็น (ปรับปรุง 2026-12-11): งานที่ Admin มอบหมายจะข้ามจาก **ส่งคำขอ** ไป **ยืนยันแล้ว** ทันที ขั้น **จับคู่ซาเล้ง** (`pending_match_confirm`) เหลือเฉพาะงาน self-pick / งานเก่า
 

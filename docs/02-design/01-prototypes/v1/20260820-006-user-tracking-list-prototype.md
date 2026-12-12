@@ -23,6 +23,7 @@
 - Filter chip — pill radius `--radius-full`, active fill `--color-primary-600` ตัวอักษรขาว, inactive border `--color-neutral-300`
 - List/job card, status pill, Bottom tab bar — ตาม DESIGN.md ตาราง "UI Components & Patterns"
 - สถานะทุก pill มี icon + label กำกับสีเสมอ (`--color-neutral-300` รอ Admin ยืนยัน, `--color-accent-amber-500` กำลังดำเนินการ/รอสาเล้ง/รอ confirm, `--color-success-600` ยืนยันแล้ว/เสร็จสิ้น, `--color-danger` ยกเลิก)
+- **ปรับปรุง 2026-12-12:** เพิ่ม pill **"ซาเล้งกำลังไป"** สำหรับคำขอ "ยืนยันแล้ว" ที่ซาเล้งกด "กำลังไปรับ" (อยู่ในหมวด "กำลังดำเนินการ") — การ์ดที่สถานะเปลี่ยนเป็น "ซาเล้งกำลังไป" มี badge อัปเดตใหม่ และนับใน badge เมนู "ติดตาม" ของ bottom tab bar (ดูแถบความคืบหน้า 5 ขั้นใน [[20260820-005-user-pickup-status-prototype|#5 สถานะการเข้ารับ]])
 
 ## States (Empty / Loading / Error)
 

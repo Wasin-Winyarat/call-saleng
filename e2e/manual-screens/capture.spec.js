@@ -405,17 +405,21 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
 
     await loginSaleng(page, S1);
     // ปิด self-pick: ไม่มีแท็บงานใหม่ — หน้างานแสดงงานที่ Admin มอบหมายให้เลย
-    await page.locator('#mineList [data-act="complete"]').first().waitFor();
+    // งานที่ Admin เพิ่งมอบหมาย: กด "รับทราบ" ก่อน แล้วจึงมีปุ่มกำลังไปรับ / แจ้งปัญหาหน้างาน / ปิดงาน
+    // กดรับทราบงาน demo_r2 (2 ประเภท — ใช้ถ่ายใบเสร็จ) งานอื่นคงเป็น "งานใหม่" ให้เห็นทั้งสองแบบในภาพ
+    const ackedJob = page.locator('#mineList .job', { hasText: 'เหล็ก, อลูมิเนียม' }).first();
+    await ackedJob.locator('[data-act="ack"]').click();
+    await ackedJob.locator('[data-act="complete"]').waitFor();
     await shot(page, 'saleng-06-my-jobs', { fullPage: true });
 
-    await page.locator('#mineList [data-act="complete"]').first().click();
+    await ackedJob.locator('[data-act="complete"]').click();
     const receiptRow = page.locator('#receiptModal .receipt-row').first();
     await receiptRow.locator('.r-weight').fill('12');
     await page.locator('#receiptModal .receipt-row').nth(1).locator('.r-weight').fill('3'); // งานนี้ลูกค้าระบุ 2 ประเภท
     await shotAround(page.locator('#receiptForm'), 'saleng-09-receipt', 16);
     await page.locator('#receiptCancelBtn').click();
 
-    await page.locator('#mineList [data-act="cancel"]').first().click();
+    await page.locator('#mineList [data-act="release"]').first().click();
     await page.locator('#reasonList .reason-item').first().waitFor();
     await shot(page, 'saleng-07-cancel-modal');
     await page.locator('#reasonCancelBtn').click();
