@@ -378,6 +378,7 @@ function buildDetail(id, data) {
     ${data.status === "completed" ? (receiptsById.has(id) ? receiptHtml(receiptsById.get(id), { escape: escapeHtml }) : '<div class="detail-row text-secondary">ไม่มีใบเสร็จสำหรับงานนี้</div>') : ""}
   `;
   detail.appendChild(buildRequestPhotos(id, data));
+  if (data.status === "completed") detail.appendChild(buildSalesRecord(id, data)); // sales-record.js
 
   detail.appendChild(buildSummarizeOne(id, data));
 

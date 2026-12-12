@@ -287,3 +287,14 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 /* แท็บสถานะ (#filterRow) ถูกย้ายขึ้นไปในหัวของหน้าโดย admin-shell.js — ซ่อนไว้ก่อนย้าย (ระหว่างรอ login) กันแท็บกระพริบในเนื้อหา */
 .request-status-tabs { display: none; }
 .admin-tabs .request-status-tabs { display: flex; }
+
+/* ---------- บันทึกยอดขาย (sales-record.js) — การ์ดงานที่เสร็จสิ้น ---------- */
+.sales-record { margin: 12px 0; padding: 12px; border: 1px solid var(--color-neutral-300); border-radius: 12px; background: #FBFAF6; }
+.sales-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.sales-optional { font-size: 12px; color: var(--color-text-secondary); }
+.sales-empty { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 8px; }
+.sales-table { margin-bottom: 10px; font-size: 14px; }
+.sales-record .sales-add { width: 100%; margin: 8px 0; }
+.sales-fee { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0 10px; }
+.sales-fee input { width: 110px; font: inherit; padding: 6px 8px; border: 1px solid var(--color-neutral-300); border-radius: 8px; }
+.sales-record .action-row { margin-top: 4px; }

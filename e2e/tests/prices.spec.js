@@ -121,3 +121,48 @@ test('Admin เห็นรูปใบเสร็จ (ใบเสร็จแ
   await expect(card.locator('.receipt')).toContainText(s1.name);
   await expect(card.locator('.receipt-table')).toHaveCount(0);
 });
+
+test('Admin บันทึกยอดขายของงานที่เสร็จสิ้นได้ (ไม่บังคับ) — ค่าเรียกเก็บตั้งต้นตามขั้นน้ำหนัก แก้ได้', async ({ page, seed }) => {
+  await seedTypes();
+  const s1 = seed.salengs.S1;
+  const id = await createRequest(seed.users.A, { status: 'completed', waste_types: ['กระดาษ'], ...matchedTo(s1) });
+  await loginAdmin(page, seed.admin);
+  const card = await openAdminCard(page, { status: 'completed', text: seed.users.A.name });
+  const box = card.locator('.sales-record');
+  await expect(box).toContainText('ยังไม่ได้บันทึก');
+  await box.locator('.sales-open-btn').click();
+
+  const row = box.locator('.receipt-row').first();
+  await expect(row.locator('.r-type')).toHaveValue('กระดาษ'); // ตั้งต้นจากประเภทในคำขอ
+  // ยังไม่กรอก → บันทึกไม่ได้
+  await box.locator('.sales-save').click();
+  await expect(page.locator('#toast')).toContainText('กรอกน้ำหนัก');
+  await row.locator('.r-weight').fill('12');
+  await row.locator('.r-amount').fill('40');
+  await box.locator('.sales-add').click();
+  const row2 = box.locator('.receipt-row').nth(1);
+  await row2.locator('.r-type').selectOption('พลาสติก');
+  await row2.locator('.r-weight').fill('5');
+  await row2.locator('.r-amount').fill('21');
+  await expect(box.locator('.sales-fee-input')).toHaveValue('10'); // 17 กก. → ขั้น 10–30 กก. = 10 บาท
+  await expect(box.locator('.sales-summary .net')).toContainText('51 บาท'); // 61 − 10
+  await box.locator('.sales-fee-input').fill('15'); // แก้ค่าเรียกเก็บเอง
+  await expect(box.locator('.sales-summary .net')).toContainText('46 บาท');
+  await box.locator('.sales-save').click();
+  await expect(page.locator('#toast')).toContainText('บันทึกยอดขายแล้ว');
+
+  const doc = await emu.getDoc(`pickup_requests/${id}`);
+  expect(doc.sales_record).toMatchObject({
+    items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 40 }, { waste_type: 'พลาสติก', weight_kg: 5, line_amount: 21 }],
+    total_weight_kg: 17, total_amount: 61, platform_fee_amount: 15, user_received_amount: 46, recorded_by: seed.admin.uid,
+  });
+  await expect(card.locator('.sales-table')).toContainText('พลาสติก');
+  await expect(card.locator('.sales-table .receipt-net')).toContainText('46 บาท');
+
+  // แก้ไขได้ภายหลัง (ค่าเดิมเติมให้)
+  await card.locator('.sales-open-btn').click();
+  await expect(card.locator('.sales-record .receipt-row')).toHaveCount(2);
+  await expect(card.locator('.sales-fee-input')).toHaveValue('15');
+  await card.locator('.sales-cancel').click();
+  await expect(card.locator('.sales-table')).toBeVisible();
+});
