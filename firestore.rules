@@ -35,7 +35,12 @@ service cloud.firestore {
     function salengMatchKeys() {
       return ['status', 'assigned_saleng_id', 'assigned_saleng_name', 'assigned_saleng_phone',
         'assigned_saleng_plate', 'match_channel', 'saleng_accepted', 'assigned_at', 'accepted_at',
-        'active_match_id', 'opened_at', 'completed_at'].concat(salengProgressKeys());
+        'active_match_id', 'opened_at', 'completed_at'].concat(salengProgressKeys()).concat(salengReturnKeys());
+    }
+
+    // ซาเล้งตีกลับงาน (ปฏิเสธ/ยกเลิก) — เก็บเหตุผลไว้บนคำขอให้ Admin เห็น badge + เหตุผล (Admin ล้างตอนมอบหมายใหม่)
+    function salengReturnKeys() {
+      return ['saleng_return_kind', 'saleng_return_reason', 'saleng_return_by', 'saleng_return_at'];
     }
 
     // field ความคืบหน้าของงานที่ยืนยันแล้ว ที่ซาเล้งเจ้าของงานกดเองได้ (สถานะยังเป็น confirmed):

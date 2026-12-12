@@ -220,11 +220,15 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 
 /* ---------- การจับคู่ซาเล้ง (matching.js) ---------- */
 .chat-unread.saleng { background: #1F5C7A; }
-.warn-chip, .action-chip, .info-chip {
+.warn-chip, .action-chip, .info-chip, .return-chip {
   display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; margin-top: 4px;
   padding: 3px 8px; border-radius: var(--radius-full);
 }
 .warn-chip { background: #FFF1D6; color: #8A5A15; }
+.return-chip { background: #C0392B; color: #fff; }
+.return-info { background: #FDECEA; border: 1px solid #F1B5AE; color: #7A2318; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.6; }
+.return-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.return-hint { font-size: 12px; opacity: .8; margin-top: 2px; }
 .action-chip { background: var(--color-primary-600); color: #fff; }
 .info-chip { background: #E3F0FB; color: #1F5C7A; }
 

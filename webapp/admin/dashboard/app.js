@@ -235,6 +235,7 @@ function subscribeRequests() {
       const linkedId = applyDeepLink();
       renderStatusCounts();
       renderRequestList();
+      updateChatBadges(); // แถบสรุป (เช่น ซาเล้งตีกลับ) ต้องอัปเดตแม้แท็บที่เปิดอยู่ไม่มีการ์ด
       if (linkedId) {
         const card = requestList.querySelector(`.request-card[data-id="${CSS.escape(linkedId)}"]`);
         if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -360,6 +361,7 @@ function buildDetail(id, data) {
 
   detail.innerHTML = `
     ${data.status === "cancelled" ? cancelInfoHtml(data) : ""}
+    ${salengReturnHtml(data)}
     <div class="detail-row"><b>รหัสคำขอ:</b> ${requestCodeHtml(id, data)}</div>
     <div class="detail-row"><b>ที่อยู่:</b> ${escapeHtml(data.address_text)} · ${escapeHtml(formatArea(data))} ${data.landmark ? `(${escapeHtml(data.landmark)})` : ""}</div>
     <div class="detail-row"><b>ปริมาณโดยประมาณ:</b> ${escapeHtml(data.estimated_quantity_description)}</div>
@@ -850,12 +852,16 @@ function updateChatBadges() {
     }
   });
 
+  const returned = allRequests.filter((r) => isSalengReturned(r.data)).length;
+
   const parts = [];
+  if (returned) parts.push(`🔙 ซาเล้งตีกลับ <b>${returned}</b> รายการ รอมอบหมายใหม่`);
   if (total) parts.push(`💬 ข้อความใหม่จากลูกค้า <b>${total}</b> ข้อความ ใน ${requestsWithNew} คำขอ`);
   if (salengTotal) parts.push(`🛺 ข้อความใหม่จากซาเล้ง <b>${salengTotal}</b> ข้อความ`);
   unreadSummary.hidden = parts.length === 0;
   unreadSummary.innerHTML = `${parts.join(" · ")}${currentFilter ? " — <u>ดูทุกสถานะ</u>" : ""}`;
-  document.title = total + salengTotal ? `(${total + salengTotal}) ${BASE_TITLE}` : BASE_TITLE;
+  const titleCount = total + salengTotal + returned;
+  document.title = titleCount ? `(${titleCount}) ${BASE_TITLE}` : BASE_TITLE;
 }
 
 // กดแถบสรุปข้อความใหม่ → สลับไปดูทุกสถานะ เพื่อให้เห็นการ์ดที่มี badge ครบ

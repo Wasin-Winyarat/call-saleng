@@ -496,6 +496,11 @@ async function releaseJob(job, kind, reason) {
     on_the_way_at: null,
     site_issue_reason: null,
     site_issue_at: null,
+    // ให้ Admin เห็นว่างานนี้ซาเล้งตีกลับ พร้อมเหตุผล (badge + กล่องเหตุผลในการ์ด)
+    saleng_return_kind: kind === "decline" ? "decline" : "cancel",
+    saleng_return_reason: reason,
+    saleng_return_by: profile.full_name || "",
+    saleng_return_at: serverTime(),
   });
   if (job.active_match_id) {
     batch.update(db.collection("request_matches").doc(job.active_match_id), {

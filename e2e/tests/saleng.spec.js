@@ -487,6 +487,37 @@ test.describe('การจับคู่', () => {
     await expect(page.locator('#toast')).toContainText('ปฏิเสธงานแล้ว');
     expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'pending_admin_review', assigned_saleng_id: null, saleng_acknowledged_at: null });
     expect(await emu.getDoc('request_matches/m7')).toMatchObject({ match_status: 'rejected', ended_by: 'saleng', end_reason: 'ไม่ว่างช่วงเวลานั้น' });
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ saleng_return_kind: 'decline', saleng_return_reason: 'ไม่ว่างช่วงเวลานั้น', saleng_return_by: s1.name });
+  });
+
+  test('ซาเล้งตีกลับงาน → Admin เห็น badge "ซาเล้งตีกลับ" + เหตุผลในรายละเอียด → มอบหมายใหม่แล้ว badge หาย', async ({ page, newPage, seed }) => {
+    const s1 = seed.salengs.S1;
+    await emu.setDoc('request_matches/m8', { request_id: 'r8', saleng_id: s1.uid, match_channel: 'admin_assign', match_status: 'confirmed' });
+    const id = await createRequest(seed.users.A, { id: 'r8', status: 'confirmed', active_match_id: 'm8', ...matchedTo(s1, { channel: 'admin_assign' }) });
+
+    await loginSaleng(page, s1);
+    await page.locator('#mineList .job [data-act="release"]').click();
+    await page.locator('#reasonList .reason-item', { hasText: 'อยู่ไกลเกินไป' }).click();
+    await page.locator('#reasonSubmitBtn').click();
+    await expect(page.locator('#toast')).toContainText('ปฏิเสธงานแล้ว');
+
+    const adminPage = await newPage();
+    await loginAdmin(adminPage, seed.admin);
+    await expect(adminPage.locator('#unreadSummary')).toContainText('ซาเล้งตีกลับ 1 รายการ');
+    await expect(adminPage).toHaveTitle(/^\(1\)/);
+    const card = await openAdminCard(adminPage, { status: 'pending_admin_review', text: seed.users.A.name });
+    await expect(card.locator('.return-chip')).toHaveText('🔙 ซาเล้งตีกลับ');
+    const info = card.locator('.return-info');
+    await expect(info).toContainText('ปฏิเสธงาน');
+    await expect(info).toContainText(s1.name);
+    await expect(info).toContainText('อยู่ไกลเกินไป');
+
+    // มอบหมายซาเล้งคนใหม่ → field ตีกลับถูกล้าง badge หาย
+    await card.locator('.match-assign-btn').click();
+    await expect(adminPage.locator('#toast')).toContainText('ยืนยันรายการเรียบร้อย');
+    expect(await emu.getDoc(`pickup_requests/${id}`)).toMatchObject({ status: 'confirmed', saleng_return_reason: null, saleng_return_kind: null });
+    await expect(adminPage.locator('#unreadSummary')).toBeHidden();
+    await expect(adminPage.locator('.return-chip')).toHaveCount(0);
   });
 
   test('ไปถึงแล้วลูกค้าไม่อยู่ → ซาเล้งแจ้งปัญหาหน้างาน → Admin เห็นป้ายเตือน + ข้อความ แล้วยกเลิกคำขอได้', async ({ page, newPage, seed }) => {

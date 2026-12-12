@@ -58,6 +58,7 @@ function salengUnread(requestId) {
 // ---------- ป้ายเตือนบนหัวการ์ด ----------
 function matchWarningsHtml(data) {
   const chips = [];
+  if (isSalengReturned(data)) chips.push('<span class="return-chip">🔙 ซาเล้งตีกลับ</span>');
   if (ASSIGNABLE_STATUSES.includes(data.status) && !data.assigned_saleng_id) {
     if (!activeSalengs().some((s) => (s.service_sub_districts || []).includes(data.sub_district))) {
       chips.push('<span class="warn-chip">⚠️ ไม่มีซาเล้งในตำบลนี้</span>');
@@ -171,11 +172,32 @@ function assignedFields(saleng, matchId) {
     active_match_id: matchId,
     // ความคืบหน้าของซาเล้งคนก่อน (ตอนเปลี่ยนซาเล้ง) ไม่ติดไปคนใหม่
     ...CLEARED_PROGRESS,
+    ...CLEARED_RETURN,
   };
 }
 
 // field ความคืบหน้าฝั่งซาเล้ง (rules: salengProgressKeys) — ล้างเมื่อเปลี่ยน/ยกเลิกการจับคู่ หรือ Admin แก้วัน-เวลานัด
 const CLEARED_PROGRESS = { saleng_acknowledged_at: null, on_the_way_at: null, site_issue_reason: null, site_issue_at: null };
+
+// ซาเล้งตีกลับงาน (ปฏิเสธ/ยกเลิกเอง) — field บนคำขอ ล้างเมื่อ Admin มอบหมายซาเล้งใหม่หรือยกเลิกการจับคู่เอง
+const CLEARED_RETURN = { saleng_return_kind: null, saleng_return_reason: null, saleng_return_by: null, saleng_return_at: null };
+const RETURN_KIND_LABEL = { decline: "ปฏิเสธงาน", cancel: "ยกเลิกงาน" };
+
+// badge บนการ์ด/แถบสรุป: นับเฉพาะงานที่ยังรอมอบหมายใหม่
+function isSalengReturned(data) {
+  return !!data.saleng_return_reason && ASSIGNABLE_STATUSES.includes(data.status) && !data.assigned_saleng_id;
+}
+
+function salengReturnHtml(data) {
+  if (!isSalengReturned(data)) return "";
+  const when = toDate(data.saleng_return_at);
+  return `<div class="return-info">
+    <div class="return-title">🔙 ซาเล้งตีกลับงาน (${RETURN_KIND_LABEL[data.saleng_return_kind] || "ปฏิเสธงาน"})</div>
+    <div><b>ซาเล้ง:</b> ${escapeHtml(data.saleng_return_by || "-")}${when ? ` · ${escapeHtml(formatDateTime(when))}` : ""}</div>
+    <div><b>เหตุผล:</b> ${escapeHtml(data.saleng_return_reason)}</div>
+    <div class="return-hint">เลือกซาเล้งคนใหม่ด้านล่าง หรือปฏิเสธคำขอ</div>
+  </div>`;
+}
 
 function confirmedMatchDoc(requestId, salengId) {
   return {
@@ -386,6 +408,7 @@ async function releaseMatch(id, data, reason, button) {
       match_confirmed_at: null,
       opened_at: SALENG_SELF_PICK_ENABLED ? serverNow() : null,
       ...CLEARED_PROGRESS,
+      ...CLEARED_RETURN,
     });
     if (data.active_match_id) {
       batch.update(db.collection("request_matches").doc(data.active_match_id), {
