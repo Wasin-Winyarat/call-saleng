@@ -1,5 +1,5 @@
 /* Green Saleng — แถบเมนูด้านล่างของหน้าฝั่ง user (ใช้คู่กับ bottom-nav.js)
-   ออกแบบสำหรับมือถือเป็นหลัก แบบเดียวกับแอปธนาคาร: 5 เมนู ปุ่มกลาง "ส่งคำร้อง" ยกเด่นขึ้นมา */
+   ออกแบบสำหรับมือถือเป็นหลัก แบบเดียวกับแอปธนาคาร: 5 เมนู ปุ่มกลาง "เรียกรถซาเล้ง" ยกเด่นขึ้นมา */
 
 body.has-bottom-nav { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 body.has-bottom-nav .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }

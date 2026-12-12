@@ -5,7 +5,7 @@
   const ITEMS = [
     { key: "home", href: "../dashboard/index.html", icon: "🏠", label: "หน้าหลัก" },
     { key: "tracking", href: "../tracking/index.html", icon: "📦", label: "ติดตาม" },
-    { key: "request", href: "../pickup-request/index.html", icon: "＋", label: "ส่งคำร้อง", primary: true },
+    { key: "request", href: "../pickup-request/index.html", icon: "＋", label: "เรียกรถซาเล้ง", primary: true },
     { key: "prices", href: "../prices/index.html", icon: "💰", label: "ราคาขยะ" },
     { key: "profile", href: "../profile/index.html", icon: "👤", label: "โปรไฟล์" },
   ];
