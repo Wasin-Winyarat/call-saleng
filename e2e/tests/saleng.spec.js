@@ -427,6 +427,8 @@ test.describe('การจับคู่', () => {
     // การ์ดกระชับ: ไม่มีป้ายตำบล/ปริมาณซ้ำใต้วันเวลา — ปริมาณและรูปขยะอยู่ในกล่องรายละเอียด
     await expect(mine.locator('.job-tags')).toHaveCount(0);
     await expect(mine.locator('.job-contact')).toContainText('ปริมาณ');
+    await expect(mine.locator('.job-title')).toHaveCount(0);
+    await expect(mine.locator('.job-contact .job-waste')).not.toBeEmpty();
     await expect(mine.locator('.job-photo-list img')).toHaveCount(1);
     await expect(mine).toContainText('กดรับงานก่อน');
     await expect(mine).not.toContainText('ไม่มีแชทตรงกับลูกค้า');

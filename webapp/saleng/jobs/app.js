@@ -183,18 +183,18 @@ function renderQuota(load) {
   document.getElementById("quotaBox").classList.toggle("full", load.active >= MAX_ACTIVE_JOBS);
 }
 
-// tags=false: การ์ดงานที่ยืนยันแล้ว — ตำบล/ปริมาณ/จุดสังเกตไปอยู่ในกล่องรายละเอียดลูกค้าแทน (ไม่แสดงซ้ำ)
-function jobHeadHtml(job, pillHtml, tags = true) {
+// summary=false: การ์ดงานที่ยืนยันแล้ว — ประเภทขยะ/ตำบล/ปริมาณ/จุดสังเกตไปอยู่ในกล่องรายละเอียดแทน (ไม่แสดงซ้ำ)
+function jobHeadHtml(job, pillHtml, summary = true) {
   return `
     <div class="job-top">
       <div class="job-body">
         <div class="job-code">${requestCodeHtml(job.id, job)}</div>
-        <div class="job-title">${escapeHtml(wasteTypesText(job) || "-")}</div>
+        ${summary ? `<div class="job-title">${escapeHtml(wasteTypesText(job) || "-")}</div>` : ""}
         <div class="job-meta">🗓️ ${escapeHtml(slotText(job))}</div>
       </div>
       ${pillHtml}
     </div>
-    ${tags ? `<div class="job-tags">
+    ${summary ? `<div class="job-tags">
       <span class="tag">📍 ${escapeHtml(formatArea(job))}</span>
       <span class="tag">⚖️ ${escapeHtml(job.estimated_quantity_description || "-")}</span>
       ${job.landmark ? `<span class="tag">🏷️ ${escapeHtml(job.landmark)}</span>` : ""}
@@ -285,9 +285,11 @@ function mineCard(job) {
     ${jobHeadHtml(job, pill, !confirmed)}
     ${confirmed ? `
       <div class="job-contact">
-        <div class="job-contact-row"><b>ลูกค้า</b><span>${escapeHtml(job.contact_name || "-")}</span></div>
-        <div class="job-contact-row"><b>โทร</b><a class="job-tel" href="tel:${escapeHtml(job.contact_phone || "")}">📞 ${escapeHtml(job.contact_phone || "-")}</a></div>
+        <div class="job-contact-row"><b>ลูกค้า</b><span class="job-customer">${escapeHtml(job.contact_name || "-")}
+          <a class="job-tel" href="tel:${escapeHtml(job.contact_phone || "")}">📞 ${escapeHtml(job.contact_phone || "-")}</a></span></div>
         <div class="job-contact-row"><b>ที่อยู่</b><span>${escapeHtml(job.address_text || "-")} · ${escapeHtml(formatArea(job))}${job.landmark ? ` (${escapeHtml(job.landmark)})` : ""}</span></div>
+        <hr class="job-divider">
+        <div class="job-contact-row"><b>ประเภท</b><span class="job-waste">${escapeHtml(wasteTypesText(job) || "-")}</span></div>
         <div class="job-contact-row"><b>ปริมาณ</b><span>${escapeHtml(job.estimated_quantity_description || "-")}</span></div>
         ${job.notes ? `<div class="job-contact-row"><b>หมายเหตุ</b><span>${escapeHtml(job.notes)}</span></div>` : ""}
         <div class="job-contact-row job-photos" hidden><b>รูป</b><span class="job-photo-list"></span></div>

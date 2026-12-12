@@ -114,7 +114,10 @@ body {
 .job-contact-row { display: flex; gap: 8px; padding: 3px 0; }
 .job-contact-row b { width: 64px; flex-shrink: 0; font-weight: 600; color: var(--color-text-secondary); }
 .job-contact a { color: var(--color-primary-600); font-weight: 700; }
-.job-contact a.job-tel { text-decoration: none; }
+.job-contact a.job-tel { text-decoration: none; white-space: nowrap; }
+.job-customer { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
+.job-divider { border: 0; border-top: 1px dashed var(--color-neutral-300); margin: 8px 0; }
+.job-waste { font-weight: 700; }
 .job-photo-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .job-photo-list img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--color-neutral-300); cursor: zoom-in; }
 .photo-zoom { position: fixed; inset: 0; z-index: 1100; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
