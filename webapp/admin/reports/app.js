@@ -87,7 +87,7 @@ async function loadRequests() {
     .get();
   state.requests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const lastDay = new Date(state.range.end.getTime() - DAY_MS);
-  rangeLabel.textContent = `คำขอที่ส่งระหว่าง ${formatThaiDate(state.range.start)} – ${formatThaiDate(lastDay)} · ${state.requests.length} รายการ`;
+  rangeLabel.textContent = `รายการที่สร้างระหว่าง ${formatThaiDate(state.range.start)} – ${formatThaiDate(lastDay)} · ${state.requests.length} รายการ`;
 }
 
 async function loadSupportingData() {
@@ -204,13 +204,15 @@ function renderOverview() {
   const maxDaily = Math.max(...daily.map((d) => d.count), 1);
 
   const cards = [
-    statCard("คำขอทั้งหมด", total, "", "primary"),
-    ...REPORT_STATUS_ORDER.map((s) => statCard(REPORT_STATUS_LABEL[s], counts[s])),
+    statCard("รายการทั้งหมด", total, "", "primary"),
+    ...REPORT_STATUS_ORDER
+      .filter((s) => !LEGACY_STATUSES.includes(s) || counts[s] > 0)
+      .map((s) => statCard(REPORT_STATUS_LABEL[s], counts[s])),
     statCard("อัตราสำเร็จ", percent(counts.completed, total), "เสร็จสิ้น ÷ ทั้งหมด", "success"),
   ].join("");
 
   const showEvery = Math.ceil(daily.length / 10);
-  const chart = `<div class="day-chart" role="img" aria-label="จำนวนคำขอรายวัน">${daily.map((d, i) => `
+  const chart = `<div class="day-chart" role="img" aria-label="จำนวนรายการรายวัน">${daily.map((d, i) => `
     <div class="day-col" title="${d.day}: ${d.count} รายการ">
       <div class="day-count">${d.count || ""}</div>
       <div class="day-bar" style="height:${(d.count / maxDaily) * 100}%"></div>
@@ -236,19 +238,19 @@ function renderOverview() {
 
   document.getElementById("tab-overview").innerHTML = `
     <div class="stat-grid">${cards}</div>
-    ${panel("🚨 ต้องจัดการด่วน <span class='panel-note'>(คำขอที่ยังไม่จบทั้งหมด ไม่ขึ้นกับตัวกรอง)</span>", urgentHtml, "urgent")}
-    ${panel("📈 จำนวนคำขอรายวัน", chart)}
+    ${panel("🚨 ต้องจัดการด่วน <span class='panel-note'>(รายการที่ยังไม่จบทั้งหมด ไม่ขึ้นกับตัวกรอง)</span>", urgentHtml, "urgent")}
+    ${panel("📈 จำนวนรายการรายวัน", chart)}
     <div class="panel-grid">
       ${panel("📍 แยกตามตำบล", barList(countBy(list, (r) => r.sub_district)))}
-      ${panel("♻️ แยกตามประเภทขยะ <span class='panel-note'>(1 คำขอเลือกได้หลายประเภท จึงนับซ้ำ)</span>", barList(countBy(list, (r) => r.waste_types || [])))}
+      ${panel("♻️ แยกตามประเภทขยะ <span class='panel-note'>(1 รายการเลือกได้หลายประเภท จึงนับซ้ำ)</span>", barList(countBy(list, (r) => r.waste_types || [])))}
       ${panel("🕒 แยกตามรอบเวลาที่นัด", barList(countBy(list, (r) => SLOT_NAMES[r.time_slot] || r.time_slot)))}
       ${panel("📅 แยกตามวันในสัปดาห์ (วันนัด)", barList(weekday.filter(([, c]) => c > 0)))}
       ${panel("⏱️ ประสิทธิภาพการทำงาน", `
-        <div class="kv"><span>ส่งคำขอ → Admin เปิดงาน (เฉลี่ย)</span><b>${formatDuration(review.avg)}</b><small>${review.n} รายการ</small></div>
+        <div class="kv"><span>สร้างรายการ → Admin เปิดงาน (เฉลี่ย)</span><b>${formatDuration(review.avg)}</b><small>${review.n} รายการ</small></div>
         <div class="kv"><span>เปิดงาน → ซาเล้งรับ (เฉลี่ย)</span><b>${formatDuration(pick.avg)}</b><small>${pick.n} รายการ</small></div>
         ${channels.map(([k, c]) => `<div class="kv"><span>${escapeHtml(channelName[k] || k)}</span><b>${c}</b><small>${percent(c, channelTotal)}</small></div>`).join("")}
       `)}
-      ${panel("❌ เหตุผลการยกเลิก", barList(countBy(list.filter((r) => r.status === "cancelled"), (r) => (r.cancel_reason || "ไม่ระบุเหตุผล").trim()).slice(0, 10), "ไม่มีคำขอที่ถูกยกเลิก"))}
+      ${panel("❌ เหตุผลการยกเลิก", barList(countBy(list.filter((r) => r.status === "cancelled"), (r) => (r.cancel_reason || "ไม่ระบุเหตุผล").trim()).slice(0, 10), "ไม่มีรายการที่ถูกยกเลิก"))}
     </div>
   `;
 }
@@ -303,7 +305,7 @@ function renderArea() {
 
   const compare = `
     <div class="table-wrap"><table class="report-table" id="areaTable">
-      <thead><tr><th>ตำบล</th><th class="num">เรียกทั้งหมด</th><th class="num">เสร็จสิ้น</th><th class="num">ยกเลิก</th><th class="num">กำลังดำเนินการ</th><th class="num">ลูกค้า</th><th class="num" title="อนุมัติแล้วและลงทะเบียนตำบลนี้ (ค่าปัจจุบัน)">ซาเล้งที่ลงทะเบียน</th><th class="num" title="ถูกจับคู่ในคำขอของตำบลนี้ตามช่วงวันที่/ตัวกรอง">ซาเล้งที่รับงาน</th></tr></thead>
+      <thead><tr><th>ตำบล</th><th class="num">เรียกทั้งหมด</th><th class="num">เสร็จสิ้น</th><th class="num">ยกเลิก</th><th class="num">กำลังดำเนินการ</th><th class="num">ลูกค้า</th><th class="num" title="อนุมัติแล้วและลงทะเบียนตำบลนี้ (ค่าปัจจุบัน)">ซาเล้งที่ลงทะเบียน</th><th class="num" title="ถูกจับคู่ในรายการของตำบลนี้ตามช่วงวันที่/ตัวกรอง">ซาเล้งที่รับงาน</th></tr></thead>
       <tbody>${rows.map((r) => `
         <tr class="clickable${r.area === area ? " selected" : ""}" data-area="${escapeHtml(r.area)}">
           <td>ตำบล${escapeHtml(r.area)}${r.inService ? "" : ' <span class="tag-warn">นอกเขต</span>'}</td>
@@ -337,7 +339,7 @@ function renderArea() {
         ${panel("🏘️ แยกตามหมู่", barList(villages))}
         ${panel("♻️ ประเภทขยะ", barList(countBy(list, (r) => r.waste_types || [])))}
       </div>
-      ${panel(`👥 จำนวนครั้งที่เรียกต่อลูกค้า <span class="panel-note">(กดชื่อเพื่อดูรายการคำขอของคนนั้น)</span>`, customers.length ? `
+      ${panel(`👥 จำนวนครั้งที่เรียกต่อลูกค้า <span class="panel-note">(กดชื่อเพื่อดูรายการของคนนั้น)</span>`, customers.length ? `
         <div class="table-wrap"><table class="report-table" id="customerTable">
           <thead><tr><th>ลูกค้า</th><th>เบอร์โทร</th><th class="num">จำนวนครั้ง</th><th class="num">เสร็จสิ้น</th><th>เรียกล่าสุด</th></tr></thead>
           <tbody>${customers.map((c) => `
@@ -346,7 +348,7 @@ function renderArea() {
               <td class="num"><b>${c.count}</b></td><td class="num">${c.completed}</td><td>${formatThaiDate(c.last)}</td>
             </tr>`).join("")}</tbody>
         </table></div>
-        <div class="table-actions no-print"><span></span><button type="button" class="btn-outline" id="customerCsvBtn">⬇️ CSV</button></div>` : '<div class="empty-small">ไม่มีคำขอในตำบลนี้ตามตัวกรอง</div>')}
+        <div class="table-actions no-print"><span></span><button type="button" class="btn-outline" id="customerCsvBtn">⬇️ CSV</button></div>` : '<div class="empty-small">ไม่มีรายการในตำบลนี้ตามตัวกรอง</div>')}
     `;
   }
 
@@ -419,7 +421,7 @@ function renderSaleng() {
       ${statCard("ซาเล้งทั้งหมด", rows.length, "", "primary")}
       ${byStatus.map(([k, c]) => statCard(k, c)).join("")}
     </div>
-    ${panel("🏆 ผลงานซาเล้ง <span class='panel-note'>(งานที่ปิดได้นับจากคำขอในช่วงวันที่/ตัวกรอง · ยกเลิกนับจากวันที่ยุติการจับคู่ในช่วงวันที่)</span>", rows.length ? `
+    ${panel("🏆 ผลงานซาเล้ง <span class='panel-note'>(งานที่ปิดได้นับจากรายการในช่วงวันที่/ตัวกรอง · ยกเลิกนับจากวันที่ยุติการจับคู่ในช่วงวันที่)</span>", rows.length ? `
       <div class="table-wrap"><table class="report-table" id="salengTable">
         <thead><tr><th>#</th><th>ซาเล้ง</th><th>ทะเบียน</th><th>ตำบลที่รับงาน</th><th>สถานะ</th><th class="num">งานที่ปิดได้</th><th class="num">ถืองานอยู่</th><th class="num">ยกเลิก/ปฏิเสธ</th><th class="num">ยกเลิกหลังยืนยัน</th></tr></thead>
         <tbody>${rows.map((r, i) => `
@@ -445,7 +447,7 @@ function renderSaleng() {
 // ---------- แท็บค้นหา ----------
 const SEARCH_COLUMNS = [
   { key: "code", label: "รหัส", value: (r) => requestCode(r.id, r), html: (r) => requestCodeHtml(r.id, r) },
-  { key: "created_at", label: "ส่งเมื่อ", value: (r) => toDate(r.created_at)?.getTime() || 0, html: (r) => formatThaiDateTime(toDate(r.created_at)) },
+  { key: "created_at", label: "สร้างเมื่อ", value: (r) => toDate(r.created_at)?.getTime() || 0, html: (r) => formatThaiDateTime(toDate(r.created_at)) },
   { key: "contact_name", label: "ลูกค้า", value: (r) => r.contact_name || "", html: (r) => `${escapeHtml(r.contact_name || "-")}<div class="cell-sub">${escapeHtml(r.contact_phone || "")}</div>` },
   { key: "area", label: "พื้นที่", value: (r) => formatArea(r), html: (r) => `${escapeHtml(formatArea(r))}<div class="cell-sub">${escapeHtml(r.address_text || "")}</div>` },
   { key: "waste", label: "ประเภทขยะ", value: (r) => wasteTypesText(r), html: (r) => escapeHtml(wasteTypesText(r)) },
@@ -476,7 +478,7 @@ function renderSearch() {
     ${results.length ? `<div class="table-wrap"><table class="report-table" id="searchTable">
       <thead><tr>${SEARCH_COLUMNS.map((c) => `<th class="sortable" data-key="${c.key}">${c.label}${arrow(c.key)}</th>`).join("")}</tr></thead>
       <tbody>${shown.map((r) => `
-        <tr class="clickable" data-id="${escapeHtml(r.id)}" title="เปิดคำขอนี้ในหน้าจัดการคำขอ">
+        <tr class="clickable" data-id="${escapeHtml(r.id)}" title="เปิดรายการนี้ในหน้าจัดการรายการ">
           ${SEARCH_COLUMNS.map((c) => `<td>${c.html(r)}</td>`).join("")}
         </tr>`).join("")}</tbody>
     </table></div>` : '<div class="empty-small">ไม่พบรายการที่ตรงกับคำค้นและตัวกรอง</div>'}
@@ -501,7 +503,7 @@ document.getElementById("searchCsvBtn").addEventListener("click", () => {
   }
   downloadCsv(
     `report-requests-${ymd(new Date())}.csv`,
-    ["รหัสคำขอ", "ส่งเมื่อ", "ลูกค้า", "เบอร์โทร", "ตำบล", "หมู่", "ที่อยู่", "จุดสังเกต", "ประเภทขยะ", "ปริมาณ", "วันนัด", "รอบเวลา", "ซาเล้ง", "ทะเบียน", "ช่องทางจับคู่", "สถานะ", "เหตุผลยกเลิก", "หมายเหตุ", "doc id"],
+    ["รหัสรายการ", "สร้างเมื่อ", "ลูกค้า", "เบอร์โทร", "ตำบล", "หมู่", "ที่อยู่", "จุดสังเกต", "ประเภทขยะ", "ปริมาณ", "วันนัด", "รอบเวลา", "ซาเล้ง", "ทะเบียน", "ช่องทางจับคู่", "สถานะ", "เหตุผลยกเลิก", "หมายเหตุ", "doc id"],
     results.map((r) => [
       requestCode(r.id, r), toDate(r.created_at) ? formatThaiDateTime(toDate(r.created_at)) : "", r.contact_name, r.contact_phone,
       r.sub_district, r.village_no, r.address_text, r.landmark, wasteTypesText(r, " / "),

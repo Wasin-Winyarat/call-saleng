@@ -18,7 +18,7 @@
   <div class="page-head">
     <div>
       <h1 class="page-head-title">รายงาน</h1>
-      <div class="page-head-sub" id="rangeLabel">สรุปคำขอเรียกรถตามช่วงวันที่ส่งคำขอ</div>
+      <div class="page-head-sub" id="rangeLabel">สรุปรายการเรียกรถตามช่วงวันที่สร้างรายการ</div>
     </div>
     <button type="button" class="btn-outline no-print" id="printBtn">🖨️ พิมพ์ / PDF</button>
   </div>
@@ -26,7 +26,7 @@
   <!-- ตัวกรองร่วมทุกแท็บ -->
   <div class="report-filters no-print" id="filters">
     <label class="rf-field">
-      <span>ช่วงวันที่ส่งคำขอ</span>
+      <span>ช่วงวันที่สร้างรายการ</span>
       <select id="rangeSelect">
         <option value="today">วันนี้</option>
         <option value="7">7 วันล่าสุด</option>
@@ -65,7 +65,7 @@
   <section class="report-tab" id="tab-saleng" hidden></section>
   <section class="report-tab" id="tab-search" hidden>
     <div class="search-bar no-print">
-      <input type="search" id="searchInput" placeholder="ค้นหา: รหัสคำขอ / ชื่อ / เบอร์โทร / ที่อยู่ / จุดสังเกต / หมายเหตุ / ชื่อหรือทะเบียนซาเล้ง" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="ค้นหา: รหัสรายการ / ชื่อ / เบอร์โทร / ที่อยู่ / จุดสังเกต / หมายเหตุ / ชื่อหรือทะเบียนซาเล้ง" autocomplete="off">
       <button type="button" class="btn-outline" id="searchCsvBtn">⬇️ CSV</button>
     </div>
     <div id="searchResult"></div>

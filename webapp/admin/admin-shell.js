@@ -1,24 +1,11 @@
-// แถบหัวของหน้า admin (ใช้ร่วมกันทุกหน้า admin) — แถวบน: แบรนด์ + เมนู "จัดการ" + บัญชี, แถวล่าง: แท็บสถานะคำขอ — คู่กับ admin-shell.css
+// แถบหัวของหน้า admin (ใช้ร่วมกันทุกหน้า admin) — แถวบน: แบรนด์ + เมนู "จัดการ" + บัญชี,
+// แถวล่าง (เฉพาะหน้าคำขอ dashboard/): แท็บกรองสถานะ #filterRow ของหน้านั้น — หน้าอื่นไม่มีแถวนี้ — คู่กับ admin-shell.css
 // renderAdminHeader({ active: "requests" | "salengs" | "banners" | "prices" | "reports", name, onAiSettings, onLogout })
 // onAiSettings ไม่ส่งมา = ไม่แสดงปุ่มตั้งค่า AI (หน้าที่ไม่มีปุ่ม AI)
 
-// แถบสถานะคำขอ = เมนูหลักของ admin (แถวที่ 2 ของหัว) — ชื่อตรงกับ #filterRow ใน dashboard/index.html
-// หน้า dashboard: ย้าย #filterRow ของหน้าขึ้นมาไว้ในหัว (ปุ่มกรองในหน้าเดิม + ตัวเลขนับ)
-// หน้าอื่น: เป็นลิงก์ไป dashboard พร้อม ?status= ให้เปิดแท็บนั้น
-const ADMIN_REQUEST_TABS = [
-  { status: "pending_admin_review", label: "รอมอบหมายซาเล้ง" },
-  { status: "open_for_saleng", label: "เปิดให้สาเล้งรับงาน", selfPickOnly: true },
-  // งานใหม่ไม่ผ่าน "รอ Confirm" แล้ว (มอบหมาย = ยืนยันทันที) — หน้าอื่นไม่นับจำนวน จึงซ่อนลิงก์นี้เว้นแต่เปิด self-pick;
-  // งานเก่าที่ค้างยังเห็นได้จากแท็บในหน้าคำขอ (ขึ้นเองเมื่อมีงาน) หรือ "ทั้งหมด"
-  { status: "pending_match_confirm", label: "รอ Confirm", selfPickOnly: true },
-  { status: "confirmed", label: "ยืนยันแล้ว" },
-  { status: "completed", label: "เสร็จสิ้น" },
-  { status: "cancelled", label: "ยกเลิกแล้ว" },
-  { status: "", label: "ทั้งหมด" },
-];
-
-// หน้าจัดการอื่นๆ รวมอยู่ในเมนู "จัดการ" (dropdown)
+// ทุกหน้า admin รวมอยู่ในเมนู "จัดการ" (dropdown) — "จัดการคำสั่ง" = หน้าคำขอเรียกรถซาเล้ง (dashboard/)
 const ADMIN_MANAGE_PAGES = [
+  { key: "requests", href: "../dashboard/index.html", icon: "📋", label: "จัดการคำสั่ง" },
   { key: "salengs", href: "../salengs/index.html", icon: "🛺", label: "ซาเล้ง" },
   { key: "prices", href: "../prices/index.html", icon: "💰", label: "ราคากลาง" },
   { key: "banners", href: "../banners/index.html", icon: "🖼️", label: "Banner" },
@@ -29,11 +16,6 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
   const header = document.getElementById("adminHeader");
   const initial = (name || "A").trim().charAt(0);
   const activePage = ADMIN_MANAGE_PAGES.find((pg) => pg.key === active);
-  const selfPick = typeof SALENG_SELF_PICK_ENABLED !== "undefined" && SALENG_SELF_PICK_ENABLED;
-  const statusLinks = ADMIN_REQUEST_TABS
-    .filter((t) => !t.selfPickOnly || selfPick)
-    .map((t) => `<a class="chip" href="../dashboard/index.html${t.status ? `?status=${t.status}` : "?status=all"}">${t.label}</a>`)
-    .join("");
 
   header.innerHTML = `
     <div class="admin-header-inner">
@@ -58,9 +40,7 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
         <button type="button" class="admin-logout" id="adminLogoutBtn">ออกจากระบบ</button>
       </div>
     </div>
-    <div class="admin-tabs" id="adminTabs">
-      <div class="admin-tabs-inner">${active === "requests" ? "" : `<nav class="chip-row" aria-label="สถานะคำขอ">${statusLinks}</nav>`}</div>
-    </div>
+    ${active === "requests" ? '<div class="admin-tabs" id="adminTabs"><div class="admin-tabs-inner"></div></div>' : ""}
   `;
 
   // หน้าคำขอ: ย้ายแท็บกรองสถานะของหน้า (event listener ติดไปด้วย) ขึ้นมาเป็นเมนูหลัก

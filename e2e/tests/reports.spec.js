@@ -32,17 +32,19 @@ test('ภาพรวม: นับตามสถานะในช่วงว
 
   await openReports(page, seed.admin);
   const tab = page.locator('#tab-overview');
-  await expect(statValue(tab, 'คำขอทั้งหมด')).toHaveText('3');
+  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('3');
   await expect(statValue(tab, 'เสร็จสิ้น')).toHaveText('1');
   await expect(statValue(tab, 'ยกเลิก')).toHaveText('1');
   await expect(statValue(tab, 'อัตราสำเร็จ')).toHaveText('33%');
+  // กล่องสถานะ flow เดิม (เปิดให้ซาเล้งรับเอง / รอ Confirm) ไม่แสดงเมื่อไม่มีงานค้าง
+  await expect(tab.locator('.stat-label')).toHaveText(['รายการทั้งหมด', 'รอมอบหมายซาเล้ง', 'ยืนยันแล้ว', 'เสร็จสิ้น', 'ยกเลิก', 'อัตราสำเร็จ']);
   await expect(tab).toContainText('ที่อยู่นอกเขตเทศบาล');
 
   await page.locator('#rangeSelect').selectOption('90');
-  await expect(statValue(tab, 'คำขอทั้งหมด')).toHaveText('4');
+  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('4');
 
   await page.locator('#areaSelect').selectOption('รอบเวียง');
-  await expect(statValue(tab, 'คำขอทั้งหมด')).toHaveText('2');
+  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('2');
 });
 
 test('ภาพรวม: รายการด่วน — รอตรวจเกิน 24 ชม. แสดงและกดไปเปิดคำขอได้', async ({ page, seed }) => {
@@ -143,7 +145,7 @@ test('ค้นหา: Export CSV มี BOM + หัวตาราง + เฉ
   const csv = fs.readFileSync(await download.path(), 'utf8');
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   const lines = csv.slice(1).split('\r\n');
-  expect(lines[0]).toContain('รหัสคำขอ,ส่งเมื่อ,ลูกค้า,เบอร์โทร,ตำบล,หมู่');
+  expect(lines[0]).toContain('รหัสรายการ,สร้างเมื่อ,ลูกค้า,เบอร์โทร,ตำบล,หมู่');
   expect(lines).toHaveLength(2);
   expect(lines[1]).toContain(seed.users.A.name);
   expect(lines[1]).toContain('"มีคำว่า ""อัญประกาศ"", และจุลภาค"');

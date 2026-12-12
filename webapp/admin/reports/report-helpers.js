@@ -6,13 +6,16 @@ const REPORT_STATUS_ORDER = [
 ];
 
 const REPORT_STATUS_LABEL = {
-  pending_admin_review: "รอตรวจสอบ",
-  open_for_saleng: "เปิดให้ซาเล้ง",
-  pending_match_confirm: "รอยืนยันจับคู่",
+  pending_admin_review: "รอมอบหมายซาเล้ง",
+  open_for_saleng: "เปิดให้ซาเล้งรับเอง",
+  pending_match_confirm: "รอ Confirm",
   confirmed: "ยืนยันแล้ว",
   completed: "เสร็จสิ้น",
   cancelled: "ยกเลิก",
 };
+
+// สถานะของ flow เดิม (self-pick ปิดอยู่ — Admin มอบหมาย = ยืนยันทันที) — กล่องสรุปภาพรวมแสดงเฉพาะเมื่อมีงานค้างในสถานะนี้
+const LEGACY_STATUSES = ["open_for_saleng", "pending_match_confirm"];
 
 // สถานะที่ถือว่า "กำลังดำเนินการ" (ยังไม่จบ)
 const IN_PROGRESS_STATUSES = ["pending_admin_review", "open_for_saleng", "pending_match_confirm", "confirmed"];

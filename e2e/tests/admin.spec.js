@@ -45,7 +45,7 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#filterRow .chip[data-status="open_for_saleng"]')).toBeHidden();
   });
 
-  test('หัวหน้า admin: แท็บสถานะคำขอเป็นเมนูหลัก + เมนู "จัดการ" รวมซาเล้ง/ราคากลาง/Banner/รายงาน', async ({ page, seed }) => {
+  test('หัวหน้า admin: แท็บสถานะเฉพาะหน้าคำขอ + เมนู "จัดการ" รวมจัดการคำสั่ง/ซาเล้ง/ราคากลาง/Banner/รายงาน', async ({ page, seed }) => {
     await createRequest(seed.users.A);
     await createRequest(seed.users.B, { status: 'completed' });
     await loginAdmin(page, seed.admin);
@@ -53,19 +53,23 @@ test.describe('ตรวจคำขอ', () => {
     await expect(page.locator('#adminHeader #filterRow .chip[data-status="pending_admin_review"]')).toBeVisible();
     await page.locator('#adminHeader #filterRow .chip[data-status="completed"]').click();
     await expect(page.locator('.request-card')).toHaveCount(1);
-    // เมนูจัดการ: ปิดอยู่ → เปิดแล้วเห็น 4 หน้า
-    await expect(page.locator('.admin-nav-item', { hasText: 'ซาเล้ง' })).toBeHidden();
+    await expect(page.locator('#adminMenu summary')).toContainText('จัดการคำสั่ง');
+    // เมนูจัดการ: ปิดอยู่ → เปิดแล้วเห็น 5 หน้า
+    await expect(page.locator('.admin-nav-item', { hasText: 'ราคากลาง' })).toBeHidden();
     await page.locator('#adminMenu summary').click();
-    await expect(page.locator('#adminMenu .admin-nav-item')).toHaveText([/ซาเล้ง/, /ราคากลาง/, /Banner/, /รายงาน/]);
-    await page.locator('.admin-nav-item', { hasText: 'ซาเล้ง' }).click();
+    await expect(page.locator('#adminMenu .admin-nav-item')).toHaveText([/จัดการคำสั่ง/, /ซาเล้ง/, /ราคากลาง/, /Banner/, /รายงาน/]);
+    await page.locator('#adminMenu .admin-nav-item', { hasText: /^🛺ซาเล้ง$/ }).click();
     await expect(page).toHaveURL(/\/admin\/salengs\//);
     await expect(page.locator('#adminMenu summary')).toContainText('ซาเล้ง');
-    // หน้าอื่น: แท็บสถานะเป็นลิงก์กลับไปหน้าคำขอที่แท็บนั้น
-    await expect(page.locator('#adminTabs a.chip')).toHaveText(['รอมอบหมายซาเล้ง', 'ยืนยันแล้ว', 'เสร็จสิ้น', 'ยกเลิกแล้ว', 'ทั้งหมด']); // ไม่มี "รอ Confirm" / "เปิดให้สาเล้งรับงาน" เมื่อปิด self-pick
-    await page.locator('#adminTabs a.chip', { hasText: 'เสร็จสิ้น' }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html\?status=completed/);
-    await expect(page.locator('#filterRow .chip.active')).toHaveAttribute('data-status', 'completed');
-    await expect(page.locator('.request-card')).toHaveCount(1);
+    // หน้าอื่น: ไม่มีแถบสถานะ
+    await expect(page.locator('#adminTabs')).toHaveCount(0);
+    await expect(page.locator('#adminHeader a.chip')).toHaveCount(0);
+    // เมนู "จัดการคำสั่ง" → กลับหน้าคำขอเรียกรถซาเล้ง
+    await page.locator('#adminMenu summary').click();
+    await page.locator('#adminMenu .admin-nav-item', { hasText: 'จัดการคำสั่ง' }).click();
+    await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html/);
+    await expect(page.locator('.page-head-title')).toHaveText('คำขอเรียกรถซาเล้ง');
+    await expect(page.locator('#adminHeader #filterRow')).toBeVisible();
   });
 
   test('แท็บตาม flow ใหม่: งานเก่าที่ค้าง "เปิดให้สาเล้งรับงาน" รวมอยู่ในแท็บรอมอบหมายซาเล้ง และมอบหมายได้', async ({ page, seed }) => {
