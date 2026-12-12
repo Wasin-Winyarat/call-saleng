@@ -45,6 +45,7 @@
       let total = 0;
       statuses.forEach((status, id) => {
         if (hasStatusUpdate(seen, id, status)) total++;
+        if (status === "completed") return; // งานเสร็จแล้วไม่มีแชท — ไม่นับข้อความค้าง
         total += countUnreadAdminMessages(seen, id, chats.get(id) || []);
       });
       badge.textContent = total > 99 ? "99+" : total;

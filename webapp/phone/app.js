@@ -144,7 +144,7 @@ function userBadgeCount() {
   const seen = loadSeenState(uid);
   return jobs.reduce((total, req) => total
     + (hasStatusUpdate(seen, req.id, progressKey(req)) ? 1 : 0)
-    + countUnreadAdminMessages(seen, req.id, chats.get(req.id) || []), 0);
+    + (req.status === "completed" ? 0 : countUnreadAdminMessages(seen, req.id, chats.get(req.id) || [])), 0);
 }
 
 function slotShort(job) {

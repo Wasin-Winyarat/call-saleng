@@ -138,14 +138,14 @@ function render() {
         </dl>
       </div>` : ""}
 
-    <a class="chat-cta" id="chatCta" href="${chatUrl(requestId)}">
+    ${data.status === "completed" ? "" : `<a class="chat-cta" id="chatCta" href="${chatUrl(requestId)}">
       <span class="chat-cta-icon" aria-hidden="true">💬<span class="unread-dot" id="chatBadge" hidden></span></span>
       <div class="chat-cta-body">
         <div class="chat-cta-title">แชทกับ Admin</div>
         <div class="chat-cta-desc" id="chatCtaDesc">สอบถามหรือแจ้งข้อมูลเพิ่มเติมเกี่ยวกับคำขอนี้</div>
       </div>
       <span class="chat-cta-chevron" aria-hidden="true">›</span>
-    </a>
+    </a>`}
 
     ${data.status === "completed" && receipt ? receiptHtml(receipt, { escape: escapeHtml }) : ""}
     ${data.status === "completed" && receipt === null ? '<div class="detail-hint">ไม่มีใบเสร็จสำหรับงานนี้</div>' : ""}

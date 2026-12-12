@@ -234,3 +234,31 @@ test('การ์ดคำขอที่ขยายไว้ ย่อกล�
   await expect(page.locator('#requestList .request-card').first()).toBeVisible();
   await expect(page.locator('.request-card.open')).toHaveCount(0);
 });
+
+test('งานที่เสร็จแล้วไม่มีปุ่ม/ช่องแชท ทั้งฝั่งลูกค้าและ Admin และไม่นับข้อความค้างเป็นแจ้งเตือน', async ({ page, seed }) => {
+  const { matchedTo } = require('../lib/seed');
+  const A = seed.users.A;
+  const done = await createRequest(A, { status: 'completed', ...matchedTo(seed.salengs.S1, { channel: 'admin_assign' }) });
+  const open = await createRequest(A);
+  // ข้อความค้างจากลูกค้า/Admin ในงานที่เสร็จแล้ว
+  await emu.setDoc(`chat_messages/m1`, { request_id: done, sender_role: 'user', sender_id: A.uid, message_text: 'ขอบคุณครับ', sent_at: new Date() });
+  await emu.setDoc(`chat_messages/m2`, { request_id: done, sender_role: 'admin', sender_id: seed.admin.uid, message_text: 'ยินดีครับ', sent_at: new Date() });
+
+  await loginAdmin(page, seed.admin);
+  const card = await openAdminCard(page, { status: 'completed', text: A.name });
+  await expect(card.locator('.chat-section')).toHaveCount(0);
+  await expect(card.locator('.card-alerts')).toBeHidden();
+  const openCard = await openAdminCard(page, { status: 'pending_admin_review', text: A.name });
+  await expect(openCard.locator('.chat-section')).toHaveCount(1);
+
+  await loginUser(page, A);
+  await page.goto('/tracking/index.html');
+  await expect(page.locator(`#chat-badge-${open}`)).toHaveCount(1);
+  await expect(page.locator(`#chat-badge-${done}`)).toHaveCount(0);
+  await expect(page.locator(`a[href*="chat/index.html?id=${done}"]`)).toHaveCount(0);
+  await page.goto(`/request-detail/index.html?id=${done}`);
+  await expect(page.locator('.receipt-box, .detail-card').first()).toBeVisible();
+  await expect(page.locator('#chatCta')).toHaveCount(0);
+  await page.goto(`/request-detail/index.html?id=${open}`);
+  await expect(page.locator('#chatCta')).toBeVisible();
+});

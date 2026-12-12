@@ -428,7 +428,8 @@ function buildDetail(id, data) {
 
   detail.appendChild(buildMatchSection(id, data)); // matching.js
   if (rejectRow) detail.appendChild(rejectRow);
-  detail.appendChild(buildChatSection(id));
+  // งานที่เสร็จแล้วไม่มีแชท (ทั้งกับลูกค้าและซาเล้ง) — ไม่นับข้อความใหม่ของงานนั้นด้วย (updateChatBadges)
+  if (data.status !== "completed") detail.appendChild(buildChatSection(id));
   return detail;
 }
 
@@ -850,8 +851,9 @@ function updateChatBadges() {
   if (!adminSeen) return;
   let total = 0;
   let requestsWithNew = 0;
+  const completedIds = new Set(allRequests.filter((r) => r.data.status === "completed").map((r) => r.id));
   chatCache.forEach((messages, requestId) => {
-    const unread = countUnreadMessages(adminSeen, requestId, messages, "user");
+    const unread = completedIds.has(requestId) ? 0 : countUnreadMessages(adminSeen, requestId, messages, "user");
     if (unread) {
       total += unread;
       requestsWithNew++;
@@ -865,8 +867,8 @@ function updateChatBadges() {
 
   // ข้อความใหม่จากซาเล้ง (matching.js) — badge แยกสีบนการ์ดเดียวกัน
   let salengTotal = 0;
-  allRequests.forEach(({ id }) => {
-    const unread = salengUnread(id);
+  allRequests.forEach(({ id, data }) => {
+    const unread = data.status === "completed" ? 0 : salengUnread(id);
     salengTotal += unread;
     const badge = document.getElementById(`saleng-unread-${id}`);
     if (badge) {
