@@ -63,14 +63,17 @@
   </form>
 </div>
 
-<!-- ใบเสร็จ: บังคับกรอกตอนปิดงาน (อย่างน้อย 1 รายการ) — ส่งแล้วงานเป็น "เสร็จสิ้น" พร้อมกัน -->
+<!-- ปิดงาน: บังคับแนบรูปใบเสร็จ 1 รูป — ส่งแล้วงานเป็น "เสร็จสิ้น" พร้อมกัน -->
 <div class="modal" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
   <form class="modal-sheet receipt-sheet" id="receiptForm" novalidate>
-    <div class="modal-title" id="receiptTitle">🧾 ใบเสร็จ + ปิดงาน</div>
-    <div class="modal-desc">กรอกขยะที่รับซื้อจริง ราคาเริ่มต้นคำนวณจากราคากลาง แก้ได้ตามที่ตกลงหน้างาน — ส่งแล้วแก้ไขไม่ได้</div>
-    <div id="receiptRows"></div>
-    <button type="button" class="btn btn-outline receipt-add" id="receiptAddBtn">+ เพิ่มรายการ</button>
-    <div class="receipt-summary" id="receiptSummary"></div>
+    <div class="modal-title" id="receiptTitle">🧾 แนบใบเสร็จ + ปิดงาน</div>
+    <div class="modal-desc">ถ่ายรูปใบเสร็จที่ให้ลูกค้า (บังคับ) — ส่งแล้วแก้ไขไม่ได้</div>
+    <label class="receipt-photo" id="receiptPhotoBox">
+      <input type="file" id="receiptPhotoInput" accept="image/*" capture="environment" hidden>
+      <img id="receiptPhotoPreview" alt="รูปใบเสร็จ" hidden>
+      <span class="receipt-photo-empty" id="receiptPhotoEmpty">📷 แตะเพื่อถ่าย / เลือกรูปใบเสร็จ</span>
+    </label>
+    <div class="receipt-photo-hint" id="receiptPhotoHint"></div>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" id="receiptCancelBtn">กลับ</button>
       <button type="submit" class="btn btn-primary" id="receiptSubmitBtn">ส่งใบเสร็จ + ปิดงาน</button>

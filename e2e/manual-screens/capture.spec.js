@@ -8,6 +8,9 @@ const { loginUser, loginAdmin, loginSaleng, openAdminCard } = require('../lib/fi
 const { seedBase, createRequest, matchedTo, futureDate, PASSWORD } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
+// รูปใบเสร็จตัวอย่าง (ภาพวาดจำลอง ไม่ใช่ใบเสร็จจริง) — ใช้ทั้งใบเสร็จที่ seed และตอนถ่ายหน้าปิดงาน
+const RECEIPT_SAMPLE = path.join(__dirname, 'receipt-sample.jpg');
+
 const OUT = path.resolve(__dirname, '../../docs/06-user-manual/images');
 const BASE_URL = 'http://127.0.0.1:5050';
 const HOUR = 60 * 60 * 1000;
@@ -139,8 +142,7 @@ async function seedDemo(browser) {
   await emu.setDoc('request_matches/demo_m3', { request_id: r3, saleng_id: S1.uid, match_channel: 'self_pick', match_status: 'completed', created_at: new Date(now - 100 * HOUR) });
   await emu.setDoc(`receipts/${r3}`, {
     request_id: r3, user_id: A.uid, saleng_id: S1.uid, saleng_name: S1.name,
-    items: [{ waste_type: 'ขวดแก้ว', weight_kg: 8, line_amount: 12 }, { waste_type: 'กระดาษ', weight_kg: 6.5, line_amount: 20 }],
-    total_weight_kg: 14.5, total_amount: 32, platform_fee_amount: 10, user_received_amount: 22, fee_tier_label: '10–30 กก.',
+    receipt_image: `data:image/jpeg;base64,${fs.readFileSync(RECEIPT_SAMPLE).toString('base64')}`,
     submitted_at: new Date(now - 72 * HOUR),
   });
 
@@ -413,9 +415,8 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await shot(page, 'saleng-06-my-jobs', { fullPage: true });
 
     await ackedJob.locator('[data-act="complete"]').click();
-    const receiptRow = page.locator('#receiptModal .receipt-row').first();
-    await receiptRow.locator('.r-weight').fill('12');
-    await page.locator('#receiptModal .receipt-row').nth(1).locator('.r-weight').fill('3'); // งานนี้ลูกค้าระบุ 2 ประเภท
+    await page.locator('#receiptPhotoInput').setInputFiles(RECEIPT_SAMPLE); // ปิดงาน = แนบรูปใบเสร็จ
+    await page.locator('#receiptPhotoPreview').waitFor();
     await shotAround(page.locator('#receiptForm'), 'saleng-09-receipt', 16);
     await page.locator('#receiptCancelBtn').click();
 

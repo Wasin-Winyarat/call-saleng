@@ -85,11 +85,21 @@ function priceText(type) {
 }
 
 // ใบเสร็จ (HTML) — ใช้ร่วมกันหน้ารายละเอียดคำขอของลูกค้า และรายละเอียดคำขอของ Admin
+// ใบเสร็จปัจจุบัน = รูปถ่าย (receipt_image) / ใบเสร็จเก่าก่อน 2026-12-12 = ตารางรายการ (items + ยอดรวม/ค่าเรียกเก็บ)
+const SAFE_RECEIPT_IMAGE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 function receiptHtml(r, { escape }) {
   if (!r) return "";
   const submitted = r.submitted_at && typeof r.submitted_at.toDate === "function"
     ? r.submitted_at.toDate().toLocaleString("th-TH", { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" })
     : "";
+  if (r.receipt_image) {
+    return `
+    <div class="receipt">
+      <div class="receipt-head"><b>🧾 ใบเสร็จรับซื้อขยะ</b><span>${escape(submitted)}</span></div>
+      ${SAFE_RECEIPT_IMAGE.test(r.receipt_image) ? `<img class="receipt-image" src="${r.receipt_image}" alt="รูปใบเสร็จ">` : '<div class="receipt-note">รูปใบเสร็จแสดงไม่ได้</div>'}
+      <div class="receipt-note">ซาเล้ง: ${escape(r.saleng_name || "-")}</div>
+    </div>`;
+  }
   return `
     <div class="receipt">
       <div class="receipt-head"><b>🧾 ใบเสร็จรับซื้อขยะ</b><span>${escape(submitted)}</span></div>

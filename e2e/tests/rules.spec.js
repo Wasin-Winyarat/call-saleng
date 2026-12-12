@@ -4,12 +4,11 @@ const { test, expect } = require('../lib/fixtures');
 const { createRequest, matchedTo, PASSWORD, salengEmail } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
-// ใบเสร็จขั้นต่ำที่ถูกต้อง + batch ปิดงาน (เหมือนที่หน้าซาเล้งส่ง)
+// ใบเสร็จ (รูปถ่ายใบเสร็จ) ที่ถูกต้อง + batch ปิดงาน (เหมือนที่หน้าซาเล้งส่ง)
 function receiptData(requestId, user, saleng, extra = {}) {
   return {
     request_id: requestId, user_id: user.uid, saleng_id: saleng.uid, saleng_name: saleng.name,
-    items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 36 }],
-    total_weight_kg: 12, total_amount: 36, platform_fee_amount: 10, user_received_amount: 26, submitted_at: new Date(),
+    receipt_image: 'data:image/jpeg;base64,/9j/AA==', submitted_at: new Date(),
     ...extra,
   };
 }
@@ -274,53 +273,31 @@ test.describe('ซาเล้ง', () => {
     // ใบเสร็จเดี่ยวๆ โดยไม่ปิดงานไม่ได้
     const job = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
     expectDenied(await asUser.create(S1.idToken, `receipts/${job}`, receiptData(job, A, S1)));
-    // ใบเสร็จว่าง (ไม่มีรายการ) ไม่ได้
-    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, { items: [] })));
+    // ไม่แนบรูปใบเสร็จไม่ได้
+    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, { receipt_image: null })));
     // ลูกค้าสร้างใบเสร็จเองไม่ได้
     expectDenied(await asUser.create(A.idToken, `receipts/${job}`, receiptData(job, A, S1)));
 
     expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(job, A, S1)));
-    expectDenied(await asUser.update(S1.idToken, `receipts/${job}`, { total_amount: 9999 }));
+    expectDenied(await asUser.update(S1.idToken, `receipts/${job}`, { receipt_image: 'data:image/jpeg;base64,AA' }));
     expectAllowed(await asUser.get(A.idToken, `receipts/${job}`));
     expectAllowed(await asUser.get(S1.idToken, `receipts/${job}`));
     expectDenied(await asUser.get(B.idToken, `receipts/${job}`));
     expectDenied(await asUser.get(S2.idToken, `receipts/${job}`));
   });
 
-  test('ใบเสร็จ: ตัวเลขต้องถูกต้อง (ผลรวม, ค่าเรียกเก็บตามขั้น, ยอดที่ได้รับ, จำนวนรายการ)', async ({ seed }) => {
+  test('ใบเสร็จ: ต้องเป็นรูป JPEG และไม่มี field อื่น (ใบเสร็จแบบกรอกรายการสร้างใหม่ไม่ได้แล้ว)', async ({ seed }) => {
     const { S1 } = seed.salengs;
     const { A } = seed.users;
     const job = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
-    const bad = (extra) => asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, extra));
-    const item = { waste_type: 'กระดาษ', weight_kg: 1, line_amount: 3 };
+    const close = (extra) => asUser.commit(S1.idToken, closeWithReceipt(job, A, S1, extra));
 
-    expectDenied(await bad({ total_amount: 9999 })); // ยอดรวมไม่ตรงผลรวมรายการ
-    expectDenied(await bad({ total_weight_kg: 50 })); // น้ำหนักรวมไม่ตรง
-    expectDenied(await bad({ platform_fee_amount: 20, user_received_amount: 16 })); // 12 กก. ต้องเป็น 10 บาท
-    expectDenied(await bad({ user_received_amount: 36 })); // ไม่หักค่าเรียกเก็บ
-    expectDenied(await bad({ items: [{ waste_type: 'กระดาษ', weight_kg: 0, line_amount: 36 }], total_weight_kg: 0 })); // น้ำหนัก 0
-    expectDenied(await bad({ items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: -5 }], total_amount: -5, platform_fee_amount: -5, user_received_amount: 0 }));
-    expectDenied(await bad({ items: [{ waste_type: '', weight_kg: 12, line_amount: 36 }] })); // ไม่มีประเภท
-    expectDenied(await bad({ items: [{ ...item, weight_kg: 12, line_amount: 36, note: 'x' }] })); // field แปลกปลอมในรายการ
-    expectDenied(await bad({ is_paid: true })); // field แปลกปลอม
-    // 7 รายการ (ตัวเลขถูกต้องหมด) — เกิน 6
-    expectDenied(await bad({ items: Array(7).fill(item), total_weight_kg: 7, total_amount: 21, platform_fee_amount: 20, user_received_amount: 1 }));
-
-    // 6 รายการพอดี → ได้
-    expectAllowed(await bad({ items: Array(6).fill(item), total_weight_kg: 6, total_amount: 18, platform_fee_amount: 18, user_received_amount: 0 }));
-
-    // ค่าขยะน้อยกว่าค่าเรียกเก็บ → หักเท่ายอดรวม ลูกค้าได้ 0
-    const small = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
-    expectDenied(await asUser.commit(S1.idToken, closeWithReceipt(small, A, S1, {
-      items: [{ waste_type: 'ขวดแก้ว', weight_kg: 3, line_amount: 12 }], total_weight_kg: 3, total_amount: 12, platform_fee_amount: 20, user_received_amount: -8 })));
-    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(small, A, S1, {
-      items: [{ waste_type: 'ขวดแก้ว', weight_kg: 3, line_amount: 12 }], total_weight_kg: 3, total_amount: 12, platform_fee_amount: 12, user_received_amount: 0 })));
-
-    // ทศนิยม: 6.1 + 5.2 (float = 11.299…) เทียบกับ 11.3 ที่ client ปัดแล้ว → ได้
-    const decimals = await createRequest(A, { status: 'confirmed', ...matchedTo(S1) });
-    expectAllowed(await asUser.commit(S1.idToken, closeWithReceipt(decimals, A, S1, {
-      items: [{ waste_type: 'กระดาษ', weight_kg: 6.1, line_amount: 18.3 }, { waste_type: 'อลูมิเนียม', weight_kg: 5.2, line_amount: 40.1 }],
-      total_weight_kg: 11.3, total_amount: 58.4, platform_fee_amount: 10, user_received_amount: 48.4 })));
+    expectDenied(await close({ receipt_image: '' }));
+    expectDenied(await close({ receipt_image: 'data:image/png;base64,AA' })); // ไม่ใช่ JPEG
+    expectDenied(await close({ receipt_image: 'https://example.com/r.jpg' }));
+    expectDenied(await close({ is_paid: true })); // field แปลกปลอม
+    expectDenied(await close({ items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 36 }] })); // แบบรายการเดิม
+    expectAllowed(await close({}));
   });
 
   test('ประเภทขยะ/ราคากลาง: ใครก็อ่านได้ (แม้ยังไม่ login) แต่แก้ได้เฉพาะ admin', async ({ seed }) => {

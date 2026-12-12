@@ -193,40 +193,28 @@ test.describe('การจับคู่', () => {
     await expect(userPage.locator('.saleng-card')).toContainText(s1.name);
     await expect(userPage.locator('.saleng-card')).toContainText(s1.plate);
 
-    // ปิดงาน = ส่งใบเสร็จ (บังคับ) — ราคาเริ่มต้นคำนวณจากราคากลาง แก้ได้
+    // ปิดงาน = แนบรูปใบเสร็จ (บังคับ)
     await mine.locator('[data-act="complete"]').click();
     const modal = salengPage.locator('#receiptModal');
     await expect(modal).toBeVisible();
-    const row = modal.locator('.receipt-row').first();
-    await expect(row.locator('.r-type')).toHaveValue('กระดาษ'); // ประเภทจากคำขอ
-    await expect(row.locator('.r-hint')).toContainText('3 บาท/กก.');
-    // ยังไม่กรอกน้ำหนัก → ส่งไม่ได้
-    await modal.locator('#receiptSubmitBtn').click();
-    await expect(salengPage.locator('#toast')).toContainText('กรอกน้ำหนัก');
-    await row.locator('.r-weight').fill('12');
-    await expect(row.locator('.r-amount')).toHaveValue('36'); // 12 × 3
-    await row.locator('.r-amount').fill('40'); // ตกลงราคาหน้างาน
-    await expect(modal.locator('#receiptSummary')).toContainText('10–30 กก.');
-    await expect(modal.locator('#receiptSummary .net')).toContainText('30 บาท'); // 40 − 10
+    await expect(modal.locator('#receiptSubmitBtn')).toBeDisabled(); // ยังไม่แนบรูป → ส่งไม่ได้
+    await modal.locator('#receiptPhotoInput').setInputFiles(pngFile('receipt.png'));
+    await expect(modal.locator('#receiptPhotoPreview')).toBeVisible();
     await modal.locator('#receiptSubmitBtn').click();
     await expect(salengPage.locator('#toast')).toContainText('ส่งใบเสร็จและปิดงานแล้ว');
 
     doc = await emu.getDoc(`pickup_requests/${id}`);
     expect(doc.status).toBe('completed');
     const receipt = await emu.getDoc(`receipts/${id}`);
-    expect(receipt).toMatchObject({
-      request_id: id, user_id: a.uid, saleng_id: s1.uid,
-      items: [{ waste_type: 'กระดาษ', weight_kg: 12, line_amount: 40 }],
-      total_weight_kg: 12, total_amount: 40, platform_fee_amount: 10, user_received_amount: 30,
-    });
+    expect(receipt).toMatchObject({ request_id: id, user_id: a.uid, saleng_id: s1.uid, saleng_name: s1.name });
+    expect(receipt.receipt_image).toMatch(/^data:image\/jpeg;base64,/);
+    expect(receipt.items).toBeUndefined();
 
-    // ลูกค้าเห็นใบเสร็จพร้อมค่าเรียกเก็บและยอดที่ได้รับ
+    // ลูกค้าเห็นรูปใบเสร็จ
     await expect(userPage.locator('#detail .status-pill')).toHaveText('เสร็จสิ้น');
     const userReceipt = userPage.locator('#detail .receipt');
-    await expect(userReceipt).toContainText('กระดาษ');
-    await expect(userReceipt.locator('.receipt-fee')).toContainText('10–30 กก.');
-    await expect(userReceipt.locator('.receipt-net')).toContainText('30 บาท');
-    await expect(userReceipt).toContainText('ไม่ต้องจ่ายล่วงหน้า');
+    await expect(userReceipt.locator('.receipt-image')).toBeVisible();
+    await expect(userReceipt).toContainText(s1.name);
   });
 
   test('คำขอใหม่ → Admin มอบหมายซาเล้ง (ตำบลเดียวกันขึ้นก่อน) → Confirm ได้ทันที → ลูกค้า/ซาเล้งเห็นกัน', async ({ page, newPage, seed }) => {

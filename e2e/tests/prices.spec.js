@@ -88,7 +88,7 @@ test('ยังไม่มีประเภทใน Firestore → ฟอร�
   await expect(page.locator('#wasteTypeGrid .checkbox-item')).toHaveCount(6); // 5 + อื่นๆ
 });
 
-test('Admin เห็นใบเสร็จในรายละเอียดคำขอที่เสร็จสิ้น / งานเก่าที่ไม่มีใบเสร็จแสดงข้อความแทน', async ({ page, seed }) => {
+test('Admin เห็นใบเสร็จแบบรายการ (ใบเสร็จเก่า) ในรายละเอียดคำขอที่เสร็จสิ้น / งานเก่าที่ไม่มีใบเสร็จแสดงข้อความแทน', async ({ page, seed }) => {
   const s1 = seed.salengs.S1;
   const withReceipt = await createRequest(seed.users.A, { status: 'completed', ...matchedTo(s1) });
   await emu.setDoc(`receipts/${withReceipt}`, {
@@ -108,18 +108,16 @@ test('Admin เห็นใบเสร็จในรายละเอีย�
   await expect(oldCard).toContainText('ไม่มีใบเสร็จสำหรับงานนี้');
 });
 
-test('ซาเล้ง: ฟอร์มใบเสร็จเพิ่มได้ไม่เกิน 6 รายการ (ตรงกับ Security Rules)', async ({ page, seed }) => {
-  await seedTypes();
+test('Admin เห็นรูปใบเสร็จ (ใบเสร็จแบบใหม่ที่ซาเล้งถ่ายรูปแนบ)', async ({ page, seed }) => {
   const s1 = seed.salengs.S1;
-  await createRequest(seed.users.A, { status: 'confirmed', saleng_acknowledged_at: new Date(), ...matchedTo(s1) });
-  await loginSaleng(page, s1);
-  await page.locator('#mineList [data-act="complete"]').first().click();
-  const add = page.locator('#receiptAddBtn');
-  for (let i = 1; i < 6; i += 1) await add.click();
-  await expect(page.locator('#receiptModal .receipt-row')).toHaveCount(6);
-  await expect(add).toBeDisabled();
-  await expect(add).toContainText('ครบ 6 รายการแล้ว');
-  // ลบ 1 รายการ → เพิ่มได้อีก
-  await page.locator('#receiptModal .r-remove').first().click();
-  await expect(add).toBeEnabled();
+  const id = await createRequest(seed.users.A, { status: 'completed', ...matchedTo(s1) });
+  await emu.setDoc(`receipts/${id}`, {
+    request_id: id, user_id: seed.users.A.uid, saleng_id: s1.uid, saleng_name: s1.name,
+    receipt_image: 'data:image/jpeg;base64,/9j/AA==', submitted_at: new Date(),
+  });
+  await loginAdmin(page, seed.admin);
+  const card = await openAdminCard(page, { status: 'completed', text: seed.users.A.name });
+  await expect(card.locator('.receipt .receipt-image')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await expect(card.locator('.receipt')).toContainText(s1.name);
+  await expect(card.locator('.receipt-table')).toHaveCount(0);
 });

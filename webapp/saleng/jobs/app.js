@@ -514,116 +514,63 @@ async function releaseJob(job, kind, reason) {
   await batch.commit();
 }
 
-// ---------- ปิดงาน = ส่งใบเสร็จ (บังคับ) ----------
-// ใบเสร็จ receipts/{requestId} + เปลี่ยนสถานะเป็น completed ใน batch เดียว (rules บังคับให้มีใบเสร็จตอนปิดงาน)
+// ---------- ปิดงาน = แนบรูปใบเสร็จ (บังคับ) ----------
+// receipts/{requestId} (รูป JPEG base64 ใน receipt_image) + เปลี่ยนสถานะเป็น completed ใน batch เดียว
+// (rules บังคับให้มีใบเสร็จตอนปิดงาน) — ไม่ต้องกรอกรายการ/น้ำหนัก/ราคาแล้ว
 const receiptModal = document.getElementById("receiptModal");
-const receiptRows = document.getElementById("receiptRows");
-const receiptSummary = document.getElementById("receiptSummary");
 const receiptSubmitBtn = document.getElementById("receiptSubmitBtn");
+const receiptPhotoInput = document.getElementById("receiptPhotoInput");
+const receiptPhotoPreview = document.getElementById("receiptPhotoPreview");
+const receiptPhotoEmpty = document.getElementById("receiptPhotoEmpty");
+const receiptPhotoHint = document.getElementById("receiptPhotoHint");
 let receiptJob = null;
-let receiptTypes = []; // ประเภทขยะที่เปิดใช้งาน (พร้อมราคากลาง)
-const MAX_RECEIPT_ITEMS = 6; // ตรงกับ validReceipt() ใน firestore.rules (ลิมิต 1000 expressions ของ rules)
-const receiptAddBtn = document.getElementById("receiptAddBtn");
+let receiptImage = null; // data URL หลังบีบอัด
 
-function syncReceiptAddBtn() {
-  const full = receiptRows.children.length >= MAX_RECEIPT_ITEMS;
-  receiptAddBtn.disabled = full;
-  receiptAddBtn.textContent = full ? `ครบ ${MAX_RECEIPT_ITEMS} รายการแล้ว` : "+ เพิ่มรายการ";
+function setReceiptPhoto(dataUrl) {
+  receiptImage = dataUrl;
+  receiptPhotoPreview.hidden = !dataUrl;
+  receiptPhotoEmpty.hidden = !!dataUrl;
+  if (dataUrl) receiptPhotoPreview.src = dataUrl;
+  else receiptPhotoPreview.removeAttribute("src");
+  receiptPhotoHint.textContent = dataUrl ? "แตะรูปเพื่อถ่ายใหม่" : "";
+  receiptSubmitBtn.disabled = !dataUrl;
 }
 
-async function completeJob(job) {
+function completeJob(job) {
   receiptJob = job;
-  receiptTypes = await loadWasteTypes();
-  // ประเภทที่ลูกค้าระบุในคำขอแต่ Admin ปิดใช้งานไปแล้ว ยังเลือกได้ในใบเสร็จของงานนี้
-  (job.waste_types || []).forEach((name) => {
-    if (!receiptTypes.some((t) => t.name === name)) receiptTypes.push({ name, price_per_kg: null });
-  });
-  receiptRows.innerHTML = "";
-  const initial = (job.waste_types || []).filter((n) => receiptTypes.some((t) => t.name === n));
-  // เริ่มไม่เกิน MAX_RECEIPT_ITEMS แถว (คำขอที่เลือกประเภทเกิน 6 อย่าง ให้ซาเล้งรวม/เลือกเอง)
-  (initial.length ? initial : [receiptTypes[0] && receiptTypes[0].name]).slice(0, MAX_RECEIPT_ITEMS).forEach((name) => addReceiptRow(name));
-  updateReceiptSummary();
-  receiptSubmitBtn.disabled = false;
+  receiptPhotoInput.value = "";
+  setReceiptPhoto(null);
   receiptModal.classList.add("open");
 }
 
-function addReceiptRow(typeName) {
-  const row = document.createElement("div");
-  row.className = "receipt-row";
-  row.innerHTML = `
-    <select class="r-type" aria-label="ประเภทขยะ">${receiptTypes.map((t) => `<option value="${escapeHtml(t.name)}" ${t.name === typeName ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}</select>
-    <label class="r-field"><input type="number" class="r-weight" min="0" step="0.1" inputmode="decimal" placeholder="0" aria-label="น้ำหนัก (กก.)"><span>กก.</span></label>
-    <label class="r-field"><input type="number" class="r-amount" min="0" step="0.5" inputmode="decimal" placeholder="0" aria-label="ราคา (บาท)"><span>บาท</span></label>
-    <button type="button" class="r-remove" aria-label="ลบรายการ">✕</button>
-    <div class="r-hint"></div>`;
-  const typeSel = row.querySelector(".r-type");
-  const weight = row.querySelector(".r-weight");
-  const amount = row.querySelector(".r-amount");
-  // ราคาเริ่มต้น = น้ำหนัก × ราคากลาง จนกว่าซาเล้งจะพิมพ์ราคาเอง
-  const autoFill = () => {
-    const type = receiptTypes.find((t) => t.name === typeSel.value);
-    row.querySelector(".r-hint").textContent = `ราคากลาง ${priceText(type)}`;
-    if (amount.dataset.manual === "1" || !type || type.price_per_kg == null) return;
-    const w = parseFloat(weight.value);
-    amount.value = Number.isFinite(w) ? round2(w * type.price_per_kg) : "";
-  };
-  typeSel.addEventListener("change", () => { autoFill(); updateReceiptSummary(); });
-  weight.addEventListener("input", () => { autoFill(); updateReceiptSummary(); });
-  amount.addEventListener("input", () => { amount.dataset.manual = amount.value === "" ? "" : "1"; updateReceiptSummary(); });
-  row.querySelector(".r-remove").addEventListener("click", () => {
-    if (receiptRows.children.length > 1) row.remove();
-    syncReceiptAddBtn();
-    updateReceiptSummary();
-  });
-  receiptRows.appendChild(row);
-  autoFill();
-  syncReceiptAddBtn();
-}
-
-function readReceiptItems() {
-  return Array.from(receiptRows.querySelectorAll(".receipt-row")).map((row) => {
-    const w = parseFloat(row.querySelector(".r-weight").value);
-    const a = parseFloat(row.querySelector(".r-amount").value);
-    return { waste_type: row.querySelector(".r-type").value, weight_kg: round2(w), line_amount: round2(a), valid: w > 0 && a >= 0 };
-  });
-}
-
-function updateReceiptSummary() {
-  const t = receiptTotals(readReceiptItems().filter((i) => i.valid));
-  receiptSummary.innerHTML = `
-    <div><span>น้ำหนักรวม</span><b>${formatKg(t.total_weight_kg)}</b></div>
-    <div><span>ยอดรวม</span><b>${formatBaht(t.total_amount)}</b></div>
-    <div><span>ค่าเรียกเก็บขยะ (${t.fee_tier_label})</span><b>− ${formatBaht(t.platform_fee_amount)}</b></div>
-    <div class="net"><span>ลูกค้าได้รับ</span><b>${formatBaht(t.user_received_amount)}</b></div>
-    <div class="fee-note">${FEE_NOTICE} — ${FEE_TIERS.map((x) => `${x.label} ${x.fee} บาท`).join(" · ")}</div>`;
-}
+receiptPhotoInput.addEventListener("change", async () => {
+  const file = receiptPhotoInput.files && receiptPhotoInput.files[0];
+  if (!file) return;
+  receiptSubmitBtn.disabled = true;
+  receiptPhotoHint.textContent = "กำลังเตรียมรูป...";
+  try {
+    setReceiptPhoto(await compressImage(file));
+  } catch (err) {
+    console.error(err);
+    setReceiptPhoto(null);
+    showToast("อ่านรูปไม่ได้ ลองถ่าย/เลือกรูปใหม่", true);
+  }
+});
 
 function closeReceiptModal() {
   receiptModal.classList.remove("open");
   receiptJob = null;
 }
 
-receiptAddBtn.addEventListener("click", () => {
-  if (receiptRows.children.length >= MAX_RECEIPT_ITEMS) return;
-  addReceiptRow(receiptTypes[0] && receiptTypes[0].name);
-  updateReceiptSummary();
-});
 document.getElementById("receiptCancelBtn").addEventListener("click", closeReceiptModal);
 document.getElementById("receiptForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const job = receiptJob;
   if (!job) return;
-  const raw = readReceiptItems();
-  if (!raw.length || raw.some((i) => !i.valid)) {
-    showToast("กรอกน้ำหนัก (มากกว่า 0) และราคาให้ครบทุกรายการ", true);
+  if (!receiptImage) {
+    showToast("กรุณาแนบรูปใบเสร็จก่อนปิดงาน", true);
     return;
   }
-  // ขอบบนเดียวกับ validReceipt() ใน firestore.rules — ดักก่อนส่งให้รู้สาเหตุ
-  if (raw.some((i) => i.weight_kg > 2000 || i.line_amount > 1000000)) {
-    showToast("น้ำหนักต่อรายการไม่เกิน 2,000 กก. และราคาไม่เกิน 1,000,000 บาท", true);
-    return;
-  }
-  const items = raw.map(({ waste_type, weight_kg, line_amount }) => ({ waste_type, weight_kg, line_amount }));
   receiptSubmitBtn.disabled = true;
   try {
     const batch = db.batch();
@@ -632,8 +579,7 @@ document.getElementById("receiptForm").addEventListener("submit", async (e) => {
       user_id: job.user_id,
       saleng_id: uid,
       saleng_name: profile.full_name || "",
-      items,
-      ...receiptTotals(items),
+      receipt_image: receiptImage,
       submitted_at: serverTime(),
     });
     batch.update(db.collection("pickup_requests").doc(job.id), { status: "completed", completed_at: serverTime() });

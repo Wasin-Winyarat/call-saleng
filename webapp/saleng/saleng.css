@@ -112,6 +112,7 @@ body {
 
 .job-contact { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--color-neutral-bg); font-size: 14px; }
 .job-contact-row { display: flex; gap: 8px; padding: 3px 0; }
+.job-contact-row[hidden] { display: none; }
 .job-contact-row b { width: 64px; flex-shrink: 0; font-weight: 600; color: var(--color-text-secondary); }
 .job-contact a { color: var(--color-primary-600); font-weight: 700; }
 .job-contact a.job-tel { text-decoration: none; white-space: nowrap; }

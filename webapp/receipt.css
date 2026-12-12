@@ -14,6 +14,12 @@
 .receipt-table tfoot td { border-top: 1px solid var(--color-neutral-300, #E5E4DF); font-weight: 600; }
 .receipt-table tfoot .receipt-fee td { border-top: none; font-weight: 400; color: var(--color-text-secondary, #7A7F7A); }
 .receipt-table tfoot .receipt-net td { font-size: 16px; font-weight: 700; color: var(--color-primary-700, #1F5C3D); }
+.receipt-image { display: block; width: 100%; max-height: 480px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--color-neutral-300, #E5E4DF); }
+.receipt-photo { display: flex; align-items: center; justify-content: center; min-height: 180px; margin: 8px 0 4px; border: 2px dashed var(--color-neutral-300, #E5E4DF); border-radius: 12px; background: var(--color-neutral-bg, #F7F6F2); cursor: pointer; overflow: hidden; }
+.receipt-photo img { display: block; width: 100%; max-height: 52vh; object-fit: contain; }
+.receipt-photo img[hidden], .receipt-photo-empty[hidden] { display: none; }
+.receipt-photo-empty { font-weight: 600; color: var(--color-primary-700, #1F5C3D); padding: 24px; text-align: center; }
+.receipt-photo-hint { font-size: 12px; color: var(--color-text-secondary, #7A7F7A); min-height: 16px; margin-bottom: 12px; }
 .receipt-note { font-size: 12px; color: var(--color-text-secondary, #7A7F7A); margin-top: 6px; }
 
 /* ตารางขั้นค่าเรียกเก็บขยะ */
