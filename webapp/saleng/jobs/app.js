@@ -183,7 +183,8 @@ function renderQuota(load) {
   document.getElementById("quotaBox").classList.toggle("full", load.active >= MAX_ACTIVE_JOBS);
 }
 
-function jobHeadHtml(job, pillHtml) {
+// tags=false: การ์ดงานที่ยืนยันแล้ว — ตำบล/ปริมาณ/จุดสังเกตไปอยู่ในกล่องรายละเอียดลูกค้าแทน (ไม่แสดงซ้ำ)
+function jobHeadHtml(job, pillHtml, tags = true) {
   return `
     <div class="job-top">
       <div class="job-body">
@@ -193,11 +194,11 @@ function jobHeadHtml(job, pillHtml) {
       </div>
       ${pillHtml}
     </div>
-    <div class="job-tags">
+    ${tags ? `<div class="job-tags">
       <span class="tag">📍 ${escapeHtml(formatArea(job))}</span>
       <span class="tag">⚖️ ${escapeHtml(job.estimated_quantity_description || "-")}</span>
       ${job.landmark ? `<span class="tag">🏷️ ${escapeHtml(job.landmark)}</span>` : ""}
-    </div>`;
+    </div>` : ""}`;
 }
 
 function openCard(job, load) {
@@ -261,8 +262,7 @@ function mineCard(job) {
 
   let stepHtml = "";
   if (confirmed && !acked) {
-    stepHtml = `<div class="job-note">📌 Admin มอบหมายงานนี้ให้คุณ — กด "รับทราบ" เพื่อแจ้งว่าเห็นงานแล้ว ถ้าไม่ว่างกด "ปฏิเสธงาน" พร้อมเหตุผล</div>
-    <div class="job-actions">${cancelHtml}<button type="button" class="btn btn-primary" data-act="ack">👍 รับทราบงาน</button></div>
+    stepHtml = `<div class="job-actions">${cancelHtml}<button type="button" class="btn btn-primary" data-act="ack">👍 รับทราบงาน</button></div>
     <div class="job-actions">${chatHtml}</div>`;
   } else if (confirmed) {
     stepHtml = `${job.site_issue_reason ? `<div class="job-note block">⚠️ แจ้ง Admin แล้ว: ${escapeHtml(job.site_issue_reason)} — รอ Admin ติดต่อลูกค้า (ถ้าเจอลูกค้าแล้ว ปิดงานได้ตามปกติ)</div>` : ""}
@@ -276,17 +276,23 @@ function mineCard(job) {
     stepHtml = `<div class="job-actions">${chatHtml}${cancelHtml}</div>`;
   }
 
+  // ก่อนรับทราบ: เตือนเส้นตาย / หลังรับทราบ: บอกสั้นๆ ว่ายกเลิกเองได้ถึงเมื่อไหร่
+  const deadlineHtml = !deadline ? ""
+    : !acked ? `<div class="job-note">⏰ กดรับงานก่อน <b>${escapeHtml(formatDateTime(deadline))}</b> ไม่เช่นนั้นจะถือว่าปฏิเสธงาน</div>`
+    : `<div class="job-hint">ยกเลิกงานเองได้ถึง ${escapeHtml(formatDateTime(deadline))}</div>`;
+
   card.innerHTML = `
-    ${jobHeadHtml(job, pill)}
+    ${jobHeadHtml(job, pill, !confirmed)}
     ${confirmed ? `
       <div class="job-contact">
         <div class="job-contact-row"><b>ลูกค้า</b><span>${escapeHtml(job.contact_name || "-")}</span></div>
-        <div class="job-contact-row"><b>โทร</b><a href="tel:${escapeHtml(job.contact_phone || "")}">📞 ${escapeHtml(job.contact_phone || "-")}</a></div>
+        <div class="job-contact-row"><b>โทร</b><a class="job-tel" href="tel:${escapeHtml(job.contact_phone || "")}">📞 ${escapeHtml(job.contact_phone || "-")}</a></div>
         <div class="job-contact-row"><b>ที่อยู่</b><span>${escapeHtml(job.address_text || "-")} · ${escapeHtml(formatArea(job))}${job.landmark ? ` (${escapeHtml(job.landmark)})` : ""}</span></div>
+        <div class="job-contact-row"><b>ปริมาณ</b><span>${escapeHtml(job.estimated_quantity_description || "-")}</span></div>
         ${job.notes ? `<div class="job-contact-row"><b>หมายเหตุ</b><span>${escapeHtml(job.notes)}</span></div>` : ""}
-      </div>
-      <div class="job-hint">คุยกับลูกค้าทางโทรศัพท์ได้ — ไม่มีแชทตรงกับลูกค้า เรื่องอื่นแจ้งผ่านแชท Admin</div>` : `<div class="job-note">รอ Admin ยืนยันการจับคู่ — ที่อยู่และเบอร์ลูกค้าจะแสดงหลังยืนยัน</div>`}
-    ${deadline ? `<div class="job-note">${releaseWord}เองได้ถึง ${escapeHtml(formatDateTime(deadline))} (12 ชม.ก่อนรอบนัด) — หลังจากนั้นต้องขอผ่าน Admin</div>` : ""}
+        <div class="job-contact-row job-photos" hidden><b>รูป</b><span class="job-photo-list"></span></div>
+      </div>` : `<div class="job-note">รอ Admin ยืนยันการจับคู่ — ที่อยู่และเบอร์ลูกค้าจะแสดงหลังยืนยัน</div>`}
+    ${deadlineHtml}
     ${stepHtml}`;
 
   const on = (act, fn) => {
@@ -298,7 +304,50 @@ function mineCard(job) {
   on("go", (btn) => updateProgress(job, btn, { on_the_way_at: serverTime() }, "แจ้งลูกค้าแล้วว่ากำลังไปรับ"));
   on("issue", () => openReasonModal("issue", job));
   on("complete", () => completeJob(job));
+  if (confirmed) loadJobPhotos(job, card.querySelector(".job-photos"));
   return card;
+}
+
+function showPhoto(url) {
+  const box = document.createElement("div");
+  box.className = "photo-zoom";
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = "รูปขยะ";
+  box.appendChild(img);
+  box.addEventListener("click", () => box.remove());
+  document.body.appendChild(box);
+}
+
+// รูปถ่ายขยะที่ลูกค้าแนบ (request_photos) — rules ให้ซาเล้งที่ได้รับมอบหมายงานนั้นอ่านได้
+// cache ต่องาน เพราะการ์ดถูกสร้างใหม่ทุกครั้งที่ข้อมูลเปลี่ยน; กรอง user_id ให้ตรงเจ้าของคำขอแบบเดียวกับฝั่ง admin
+const photoCache = new Map();
+function loadJobPhotos(job, row) {
+  if (!row) return;
+  if (!photoCache.has(job.id)) {
+    photoCache.set(job.id, db.collection("request_photos")
+      .where("request_id", "==", job.id)
+      .where("user_id", "==", job.user_id || "")
+      .get()
+      .then((snap) => snap.docs.map((d) => d.data())
+        .filter((p) => SAFE_IMAGE_DATA.test(p.image_data || ""))
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
+        .map((p) => p.image_data))
+      .catch((err) => { console.warn("โหลดรูปขยะไม่สำเร็จ", err); photoCache.delete(job.id); return []; }));
+  }
+  photoCache.get(job.id).then((urls) => {
+    if (!urls.length) return;
+    const list = row.querySelector(".job-photo-list");
+    urls.forEach((url) => {
+      // browser ไม่ให้เปิด data: URL ในแท็บใหม่ — แตะรูปแล้วขยายเต็มจอแทน
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "รูปขยะ";
+      img.addEventListener("click", () => showPhoto(url));
+      list.appendChild(img);
+    });
+    row.hidden = false;
+  });
 }
 
 // ---------- แท็บ ----------

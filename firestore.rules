@@ -247,8 +247,11 @@ service cloud.firestore {
     // เก็บ user_id ซ้ำไว้ใน doc เพื่อเช็กสิทธิ์โดยไม่ต้อง get() pickup_request (ปัญหาเดียวกับ chat_messages ข้างล่าง)
     // ช่องโหว่ที่เหลือแบบเดียวกับแชท: user อาจแนบรูปกับ request_id ของคนอื่นได้ แต่ admin dashboard
     // แสดงเฉพาะรูปที่ user_id ตรงกับเจ้าของคำขอ และจำนวนสูงสุด 5 รูปบังคับฝั่ง client เท่านั้น
+    // ซาเล้งอ่านได้เฉพาะรูปของงานที่ได้รับมอบหมายอยู่ (query ต้อง where request_id == ... ให้ rules ประเมินได้)
     match /request_photos/{photoId} {
-      allow read: if isAdmin() || isOwner(resource.data.user_id);
+      allow read: if isAdmin() || isOwner(resource.data.user_id) ||
+        (isActiveSaleng() &&
+         get(/databases/$(database)/documents/pickup_requests/$(resource.data.request_id)).data.assigned_saleng_id == request.auth.uid);
 
       allow create: if isOwner(request.resource.data.user_id) &&
         request.resource.data.request_id is string &&

@@ -401,6 +401,7 @@ test.describe('การจับคู่', () => {
     const s1 = seed.salengs.S1;
     const a = seed.users.A;
     const id = await createRequest(a, { status: 'confirmed', ...matchedTo(s1, { channel: 'admin_assign' }) });
+    await emu.setDoc('request_photos/ph1', { request_id: id, user_id: a.uid, image_data: 'data:image/jpeg;base64,/9j/AA==', display_order: 0 });
 
     // หน้าจอมือถือจำลอง: badge 1 = งานที่ยังไม่รับทราบ
     await loginSaleng(page, s1);
@@ -423,10 +424,17 @@ test.describe('การจับคู่', () => {
 
     const mine = page.locator('#mineList .job').first();
     await expect(mine.locator('[data-act="release"]')).toHaveText('ปฏิเสธงาน');
+    // การ์ดกระชับ: ไม่มีป้ายตำบล/ปริมาณซ้ำใต้วันเวลา — ปริมาณและรูปขยะอยู่ในกล่องรายละเอียด
+    await expect(mine.locator('.job-tags')).toHaveCount(0);
+    await expect(mine.locator('.job-contact')).toContainText('ปริมาณ');
+    await expect(mine.locator('.job-photo-list img')).toHaveCount(1);
+    await expect(mine).toContainText('กดรับงานก่อน');
+    await expect(mine).not.toContainText('ไม่มีแชทตรงกับลูกค้า');
     await mine.locator('[data-act="ack"]').click();
     await expect(page.locator('#toast')).toContainText('รับทราบงานแล้ว');
     await expect(mine.locator('.pill')).toHaveText('รับทราบแล้ว');
     await expect(mine.locator('[data-act="release"]')).toHaveText('ยกเลิกงาน');
+    await expect(mine).toContainText('ยกเลิกงานเองได้ถึง');
     expect((await emu.getDoc(`pickup_requests/${id}`)).saleng_acknowledged_at).toBeTruthy();
     await expect(page).toHaveTitle(/^\(1\)/); // เหลือข้อความที่ยังไม่อ่าน
 
@@ -465,7 +473,8 @@ test.describe('การจับคู่', () => {
     await loginSaleng(page, s1);
     const early = page.locator('#mineList .job').filter({ has: page.locator('[data-act="release"]') });
     await expect(early).toHaveCount(1);
-    await expect(early).toContainText('(12 ชม.ก่อนรอบนัด)');
+    await expect(early).toContainText('กดรับงานก่อน');
+    await expect(early).toContainText('ไม่เช่นนั้นจะถือว่าปฏิเสธงาน');
     const late = page.locator('#mineList .job').filter({ has: page.locator(`a[href*="id=${lateId}&draft=cancel"]`) });
     await expect(late).toContainText('ขอปฏิเสธงานผ่าน Admin');
 

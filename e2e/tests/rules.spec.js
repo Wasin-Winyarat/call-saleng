@@ -83,6 +83,17 @@ test.describe('ลูกค้า — แยกข้อมูลระหว่
     expectDenied(await asUser.get(B.idToken, 'chat_messages/c1'));
   });
 
+  test('รูปขยะ: ซาเล้งที่ได้รับมอบหมายอ่านได้ (ทั้ง get และ query) ซาเล้งคนอื่นอ่านไม่ได้', async ({ seed }) => {
+    const { A } = seed.users;
+    const { S1, S2 } = seed.salengs;
+    const id = await createRequest(A, { status: 'confirmed', ...matchedTo(S1, { channel: 'admin_assign' }) });
+    await emu.setDoc('request_photos/sp1', { request_id: id, user_id: A.uid, image_data: 'data:image/jpeg;base64,AA', display_order: 0 });
+    expectAllowed(await asUser.get(S1.idToken, 'request_photos/sp1'));
+    expectAllowed(await asUser.queryEq(S1.idToken, 'request_photos', 'request_id', id));
+    expectDenied(await asUser.get(S2.idToken, 'request_photos/sp1'));
+    expectDenied(await asUser.queryEq(S2.idToken, 'request_photos', 'request_id', id));
+  });
+
   test('ส่งแชทปลอมเป็น admin ไม่ได้', async ({ seed }) => {
     const { A } = seed.users;
     const id = await createRequest(A);
