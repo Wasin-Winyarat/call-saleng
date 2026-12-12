@@ -16,16 +16,46 @@ let knownAckIds = null; // งานที่รอรับทราบที�
 const openedAt = Date.now();
 const seenMessageKeys = new Set();
 
-// ---------- นาฬิกา ----------
+// ---------- นาฬิกา / ปฏิทิน (status bar, widget, ไอคอนปฏิทินและนาฬิกา) ----------
+function drawTicks(groupId, cx, r1, r2, width) {
+  const g = document.getElementById(groupId);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const inner = i % 3 === 0 ? r1 - 3 : r1;
+    line.setAttribute("x1", cx + inner * Math.sin(a));
+    line.setAttribute("y1", cx - inner * Math.cos(a));
+    line.setAttribute("x2", cx + r2 * Math.sin(a));
+    line.setAttribute("y2", cx - r2 * Math.cos(a));
+    line.setAttribute("stroke-width", width);
+    g.appendChild(line);
+  }
+}
+drawTicks("ticks", 50, 38, 42, 2);
+drawTicks("iconTicks", 30, 18, 21, 1.4);
+
+function rotate(id, cx, deg) {
+  document.getElementById(id).setAttribute("transform", `rotate(${deg} ${cx} ${cx})`);
+}
+
 function tickClock() {
   const now = new Date();
-  const hm = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-  document.getElementById("sbTime").textContent = hm;
-  document.getElementById("bigTime").textContent = hm;
-  document.getElementById("bigDate").textContent = now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
+  document.getElementById("sbTime").textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const weekday = now.toLocaleDateString("th-TH", { weekday: "long" });
+  document.getElementById("wdDay").textContent = weekday.toUpperCase();
+  document.getElementById("wdNum").textContent = now.getDate();
+  document.getElementById("calDay").textContent = now.toLocaleDateString("th-TH", { weekday: "short" });
+  document.getElementById("calNum").textContent = now.getDate();
+  const h = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
+  const m = now.getMinutes() * 6 + now.getSeconds() * 0.1;
+  rotate("handH", 50, h);
+  rotate("handM", 50, m);
+  rotate("handS", 50, now.getSeconds() * 6);
+  rotate("icH", 30, h);
+  rotate("icM", 30, m);
 }
 tickClock();
-setInterval(tickClock, 10000);
+setInterval(tickClock, 1000);
 
 // ---------- เปิดแอป ----------
 function launch(url, fromEl) {
