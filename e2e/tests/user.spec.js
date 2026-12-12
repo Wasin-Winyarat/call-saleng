@@ -503,3 +503,29 @@ test.describe('หน้าจอมือถือจำลอง (demo) ฝั
     await page.waitForURL('**/saleng/login/index.html');
   });
 });
+
+test('หน้าติดตาม: แท็บ "ประวัติ" แสดงทุกรายการแบบย่อ (รหัส · วันเวลานัด · สถานะ) พร้อมปุ่มรายละเอียด/แชท', async ({ page, seed }) => {
+  const A = seed.users.A;
+  const open = await createRequest(A, { notes: 'ไม่ควรเห็นในการ์ดย่อ' });
+  const done = await createRequest(A, { status: 'completed' });
+  await loginUser(page, A);
+  await page.goto('/tracking/index.html');
+  const tab = page.locator('.track-tab[data-group="all"]');
+  await expect(tab).toContainText('ประวัติ');
+  await expect(tab.locator('.track-tab-count')).toHaveText('2');
+  await tab.click();
+  const cards = page.locator('#requestList .request-card.compact');
+  await expect(cards).toHaveCount(2);
+  const openCard = cards.filter({ has: page.locator(`a[href*="id=${open}"]`) }).first();
+  await expect(openCard.locator('.request-card-code')).not.toBeEmpty();
+  await expect(openCard.locator('.compact-date')).toContainText('·');
+  await expect(openCard.locator('.request-card-thumb, .request-card-title')).toHaveCount(0);
+  await expect(openCard.locator('.action-row a', { hasText: 'ดูรายละเอียด' })).toBeVisible();
+  await expect(openCard.locator('.action-row a', { hasText: 'แชทกับ Admin' })).toBeVisible();
+  const doneCard = cards.filter({ has: page.locator(`a[href*="id=${done}"]`) }).first();
+  await expect(doneCard.locator('.action-row a', { hasText: 'แชทกับ Admin' })).toHaveCount(0);
+  // แท็บอื่นยังเป็นการ์ดเต็ม
+  await page.locator('.track-tab[data-group="active"]').click();
+  await expect(page.locator('#requestList .request-card.compact')).toHaveCount(0);
+  await expect(page.locator('#requestList .request-card-title').first()).toBeVisible();
+});

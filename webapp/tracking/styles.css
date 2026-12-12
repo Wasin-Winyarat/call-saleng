@@ -150,3 +150,13 @@ a.request-card-link { color: inherit; text-decoration: none; align-items: center
   font-size: 12px; color: var(--color-danger); background: #FBEBE3; border-radius: 10px;
   padding: 6px 10px; margin-top: 8px;
 }
+
+/* ---------- การ์ดย่อ (แท็บ "ประวัติ") ---------- */
+.request-card.compact { padding: 10px 12px; }
+.compact-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.compact-row .request-card-code { margin: 0; }
+.compact-row .request-card-code { position: relative; }
+.new-dot { position: absolute; top: -3px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-danger); border: 2px solid var(--color-neutral-card); }
+.compact-date { flex: 1 0 auto; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; }
+.request-card.compact .action-row { margin-top: 8px; }
+.request-card.compact .action-row .btn { padding-top: 7px; padding-bottom: 7px; font-size: 13px; }

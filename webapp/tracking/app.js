@@ -6,9 +6,9 @@ const requestList = document.getElementById("requestList");
 const trackTabs = document.getElementById("trackTabs");
 const trackSearch = document.getElementById("trackSearch");
 let currentDocs = []; // คำขอทั้งหมดของฉันจาก snapshot ล่าสุด (กรองแท็บ/ค้นหาฝั่ง client)
-let currentGroup = null; // null = ยังไม่เลือก → ตอนโหลดครั้งแรกเลือก "กำลังดำเนินการ" ถ้ามี ไม่งั้น "ทั้งหมด"
+let currentGroup = null; // null = ยังไม่เลือก → ตอนโหลดครั้งแรกเลือก "กำลังดำเนินการ" ถ้ามี ไม่งั้น "ประวัติ" (all)
 
-// แท็บกรอง: กำลังดำเนินการ / เสร็จสิ้น / ยกเลิก / ทั้งหมด
+// แท็บกรอง: กำลังดำเนินการ / เสร็จสิ้น / ยกเลิก / ประวัติ (= ทุกรายการ แสดงการ์ดแบบย่อ)
 const GROUP_FILTER = {
   active: (status) => !FINISHED_STATUSES.includes(status),
   completed: (status) => status === "completed",
@@ -113,10 +113,41 @@ function renderList() {
     return;
   }
   requestList.innerHTML = "";
+  const compact = !query && currentGroup === "all"; // แท็บประวัติ: การ์ดย่อ (รหัส · วันเวลานัด · สถานะ + ปุ่ม)
   visible.forEach((r) => {
-    requestList.appendChild(renderRequestCard(r.id, r.data));
+    requestList.appendChild(compact ? renderCompactCard(r.id, r.data) : renderRequestCard(r.id, r.data));
     renderChatBadge(r.id);
   });
+}
+
+// ปุ่มรายละเอียด + แชท (งานที่เสร็จแล้วไม่มีแชท) — ใช้ทั้งการ์ดเต็มและการ์ดย่อ
+function actionRowHtml(id, data) {
+  return `
+    <div class="action-row">
+      <a class="btn btn-secondary" href="${detailUrl(id)}">ดูรายละเอียด</a>
+      ${data.status === "completed" ? "" : `<a class="btn btn-secondary" href="${chatUrl(id)}">💬 แชทกับ Admin <span class="count-badge" id="chat-badge-${id}" hidden></span></a>`}
+    </div>`;
+}
+
+// "2026-12-17" → "17 ธ.ค. 69"
+function shortDate(ymd) {
+  const d = ymd ? new Date(`${ymd}T00:00:00`) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }) : "-";
+}
+
+// การ์ดย่อในแท็บ "ประวัติ": รหัสคำขอ · วัน-เวลานัด · สถานะ
+function renderCompactCard(id, data) {
+  const card = document.createElement("div");
+  card.className = "request-card compact";
+  card.innerHTML = `
+    <a class="request-card-link compact-row" href="${detailUrl(id)}">
+      <span class="request-card-code">${requestCodeHtml(id, data)}${hasStatusUpdate(seenAtLoad, id, progressKey(data)) ? '<span class="new-dot" title="อัปเดตใหม่" aria-label="อัปเดตใหม่"></span>' : ""}</span>
+      <span class="compact-date">🗓️ ${escapeHtml(shortDate(data.requested_date))} · ${escapeHtml(data.time_slot || "-")}</span>
+      ${statusPillHtml(progressKey(data))}
+    </a>
+    ${actionRowHtml(id, data)}
+  `;
+  return card;
 }
 
 function renderRequestCard(id, data) {
@@ -138,10 +169,7 @@ function renderRequestCard(id, data) {
       <span class="request-card-chevron" aria-hidden="true">›</span>
     </a>
     ${data.status === "cancelled" ? `<div class="cancel-note"><b>เหตุผลที่ยกเลิก:</b> ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
-    <div class="action-row">
-      <a class="btn btn-secondary" href="${detailUrl(id)}">ดูรายละเอียด</a>
-      <a class="btn btn-secondary" href="${chatUrl(id)}">💬 แชทกับ Admin <span class="count-badge" id="chat-badge-${id}" hidden></span></a>
-    </div>
+    ${actionRowHtml(id, data)}
   `;
   return card;
 }
