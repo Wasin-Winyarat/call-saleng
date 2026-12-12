@@ -567,6 +567,12 @@ test.describe('การจับคู่', () => {
     await salengPage.locator('#chatSend').click();
 
     await loginAdmin(page, seed.admin);
+    // ป้ายแดงมุมบนซ้ายของการ์ด (ก่อนเปิดอ่าน)
+    await page.locator('#filterRow .chip[data-status="confirmed"]').click();
+    const closed = page.locator('#requestList .request-card').filter({ hasText: seed.users.A.name }).first();
+    await expect(closed.locator('.card-alerts')).toBeVisible();
+    await expect(closed.locator(`#saleng-unread-${id}`)).toHaveText('🛺 ข้อความใหม่จากซาเล้ง (1)');
+    await expect(closed.locator(`#chat-unread-${id}`)).toBeHidden();
     const card = await openAdminCard(page, { status: 'confirmed', text: seed.users.A.name });
     const chat = card.locator('.saleng-chat');
     await expect(chat.locator(`#saleng-chat-${id}`)).toContainText('ถึงหน้าบ้านแล้วครับ');
@@ -574,6 +580,7 @@ test.describe('การจับคู่', () => {
     await chat.locator('button').click();
 
     await expect(salengPage.locator('#chatThread')).toContainText('รับทราบครับ');
+    await expect(card.locator('.card-alerts')).toBeHidden(); // เปิดอ่านแล้วป้ายหาย
   });
 });
 

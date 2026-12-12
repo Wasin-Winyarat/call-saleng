@@ -312,8 +312,6 @@ function renderRequestCard(id, data) {
     ${data.status === "cancelled" ? `<div class="cancel-preview">❌ ${escapeHtml(data.cancel_reason || "ไม่ได้ระบุเหตุผล")}</div>` : ""}
     <div class="status-row">
       <div class="status-pill ${data.status}">${STATUS_LABEL[data.status] || data.status}</div>
-      <span class="chat-unread" id="chat-unread-${id}" hidden></span>
-      <span class="chat-unread saleng" id="saleng-unread-${id}" hidden></span>
       ${matchWarningsHtml(data)}
     </div>
   `;
@@ -336,6 +334,16 @@ function renderRequestCard(id, data) {
     }
   });
 
+  // ป้ายแดงมุมบนซ้ายของการ์ด: ข้อความใหม่จากลูกค้า / ซาเล้ง (updateChatBadges เติมตัวเลข แล้วซ่อนแถบถ้าไม่มี)
+  const alerts = document.createElement("div");
+  alerts.className = "card-alerts";
+  alerts.id = `card-alerts-${id}`;
+  alerts.hidden = true;
+  alerts.innerHTML = `
+    <span class="chat-unread" id="chat-unread-${id}" hidden></span>
+    <span class="chat-unread saleng" id="saleng-unread-${id}" hidden></span>`;
+
+  card.appendChild(alerts);
   card.appendChild(header);
   card.appendChild(buildDetail(id, data));
 
@@ -835,7 +843,7 @@ function updateChatBadges() {
     }
     const badge = document.getElementById(`chat-unread-${requestId}`);
     if (badge) {
-      badge.textContent = `💬 ข้อความใหม่ ${unread}`;
+      badge.textContent = `💬 ข้อความใหม่จากลูกค้า (${unread})`;
       badge.hidden = unread === 0;
     }
   });
@@ -847,9 +855,12 @@ function updateChatBadges() {
     salengTotal += unread;
     const badge = document.getElementById(`saleng-unread-${id}`);
     if (badge) {
-      badge.textContent = `🛺 ซาเล้งทักมา ${unread}`;
+      badge.textContent = `🛺 ข้อความใหม่จากซาเล้ง (${unread})`;
       badge.hidden = unread === 0;
     }
+  });
+  document.querySelectorAll(".card-alerts").forEach((el) => {
+    el.hidden = !el.querySelector(".chat-unread:not([hidden])");
   });
 
   const returned = allRequests.filter((r) => isSalengReturned(r.data)).length;

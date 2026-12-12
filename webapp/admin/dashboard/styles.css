@@ -132,11 +132,17 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 
 /* --- chat thread (admin side) --- */
 .status-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* ป้ายข้อความใหม่ — แถบแดงติดมุมบนซ้ายของการ์ด (ลูกค้า/ซาเล้ง แยกป้ายแต่สีแดงทั้งคู่ให้เห็นชัด) */
+.card-alerts { display: flex; flex-wrap: wrap; gap: 4px; }
+.card-alerts[hidden] { display: none; }
 .chat-unread {
-  display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; margin-top: 4px;
-  padding: 3px 8px; border-radius: var(--radius-full); background: var(--color-danger); color: #fff;
+  display: inline-flex; align-items: center; font-size: 12px; font-weight: 700;
+  padding: 5px 12px; background: #D93025; color: #fff; border-radius: 0 0 10px 0;
+  box-shadow: 0 2px 6px rgba(217, 48, 37, 0.35); animation: unread-pulse 1.6s ease-in-out infinite;
 }
+.chat-unread:not([hidden]) + .chat-unread { border-radius: 0 0 10px 10px; }
 .chat-unread[hidden] { display: none; }
+@keyframes unread-pulse { 50% { background: #B3261E; } }
 .unread-summary {
   display: block; width: 100%; margin-bottom: 12px; padding: 10px 14px; text-align: left;
   border: none; border-radius: var(--radius-md); background: #FBEBE3; color: #8A3B1F;
@@ -219,7 +225,6 @@ button.photo-thumb { padding: 0; border: none; background: none; cursor: zoom-in
 .toast.error { background: var(--color-danger); }
 
 /* ---------- การจับคู่ซาเล้ง (matching.js) ---------- */
-.chat-unread.saleng { background: #1F5C7A; }
 .warn-chip, .action-chip, .info-chip, .return-chip {
   display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; margin-top: 4px;
   padding: 3px 8px; border-radius: var(--radius-full);
