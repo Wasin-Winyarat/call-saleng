@@ -6,6 +6,7 @@ const emu = require('../lib/emulator');
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (n) => new Date(Date.now() - n * DAY);
+const legendValue = (scope, status) => scope.locator(`.legend-row[data-status="${status}"] .legend-value`);
 const statValue = (scope, label) => scope.locator('.stat-card', { has: scope.page().locator('.stat-label', { hasText: new RegExp(`^${label}$`) }) }).locator('.stat-value');
 
 async function openReports(page, admin) {
@@ -32,33 +33,22 @@ test('ภาพรวม: นับตามสถานะในช่วงว
 
   await openReports(page, seed.admin);
   const tab = page.locator('#tab-overview');
-  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('3');
-  await expect(statValue(tab, 'เสร็จสิ้น')).toHaveText('1');
-  await expect(statValue(tab, 'ยกเลิก')).toHaveText('1');
-  await expect(statValue(tab, 'อัตราสำเร็จ')).toHaveText('33%');
-  // กล่องสถานะ flow เดิม (เปิดให้ซาเล้งรับเอง / รอ Confirm) ไม่แสดงเมื่อไม่มีงานค้าง
-  await expect(tab.locator('.stat-label')).toHaveText(['รายการทั้งหมด', 'รอมอบหมายซาเล้ง', 'ยืนยันแล้ว', 'เสร็จสิ้น', 'ยกเลิก', 'อัตราสำเร็จ']);
+  // ไม่มีกล่องตัวเลข / กล่องต้องจัดการด่วนแล้ว — ยอดรวมอยู่กลางกราฟโดนัทสถานะ
+  await expect(tab.locator('.stat-card')).toHaveCount(0);
+  await expect(tab.locator('.urgent-item')).toHaveCount(0);
+  await expect(tab.locator('.donut-total')).toHaveText('3');
+  await expect(legendValue(tab, 'completed')).toHaveText('1');
+  await expect(legendValue(tab, 'cancelled')).toHaveText('1');
+  await expect(tab.locator('.legend-rate b')).toHaveText('33%');
+  // สถานะ flow เดิม (เปิดให้ซาเล้งรับเอง / รอ Confirm) ไม่แสดงเมื่อไม่มีงานค้าง
+  await expect(tab.locator('.legend-label')).toHaveText(['รอมอบหมายซาเล้ง', 'ยืนยันแล้ว', 'เสร็จสิ้น', 'ยกเลิก']);
   await expect(tab).toContainText('ที่อยู่นอกเขตเทศบาล');
 
   await page.locator('#rangeSelect').selectOption('90');
-  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('4');
+  await expect(tab.locator('.donut-total')).toHaveText('4');
 
   await page.locator('#areaSelect').selectOption('รอบเวียง');
-  await expect(statValue(tab, 'รายการทั้งหมด')).toHaveText('2');
-});
-
-test('ภาพรวม: รายการด่วน — รอตรวจเกิน 24 ชม. แสดงและกดไปเปิดคำขอได้', async ({ page, seed }) => {
-  const id = await createRequest(seed.users.A, { created_at: daysAgo(2) });
-  await openReports(page, seed.admin);
-  const urgent = page.locator('.urgent-item', { hasText: seed.users.A.name });
-  await expect(urgent).toContainText('รอตรวจสอบนาน');
-  await urgent.click();
-  await expect(page.locator(`.request-card.open[data-id="${id}"]`)).toBeVisible();
-  // ?open= ถูกลบออกจาก URL ทันที → refresh แล้วการ์ดย่อกลับหมด
-  await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html$/);
-  await page.reload();
-  await expect(page.locator(`.request-card[data-id="${id}"]`)).toBeVisible();
-  await expect(page.locator('.request-card.open')).toHaveCount(0);
+  await expect(tab.locator('.donut-total')).toHaveText('2');
 });
 
 test('ตามตำบล: เลือกตำบล → จำนวนครั้งต่อลูกค้า → กดชื่อไปค้นหารายการของคนนั้น', async ({ page, seed }) => {
@@ -131,6 +121,12 @@ test('ค้นหา: เบอร์มีขีด / ทะเบียนซ
   await expect(rows).toHaveCount(1);
   await rows.first().click();
   await expect(page.locator(`.request-card.open[data-id="${matchedId}"]`)).toBeVisible();
+  // ?open= ถูกลบออกจาก URL ทันที → refresh แล้วการ์ดย่อกลับหมด
+  await expect(page).toHaveURL(/\/admin\/dashboard\/index\.html$/);
+  await page.reload();
+  await expect(page.locator('#filterRow .chip.active')).toBeVisible();
+  await expect(page.locator('.request-card').first()).toBeVisible();
+  await expect(page.locator('.request-card.open')).toHaveCount(0);
 });
 
 test('ค้นหา: Export CSV มี BOM + หัวตาราง + เฉพาะรายการที่ค้นเจอ', async ({ page, seed }) => {

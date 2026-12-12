@@ -125,26 +125,6 @@ function dailyCounts(requests, range) {
   return out;
 }
 
-// รายการที่ต้องจัดการด่วน (ไม่ขึ้นกับช่วงวันที่ — ดูจากคำขอที่ยังไม่จบทั้งหมด)
-function urgentItems(activeRequests, now = new Date()) {
-  const today = ymd(now);
-  const items = [];
-  activeRequests.forEach((r) => {
-    const created = toDate(r.created_at);
-    const opened = toDate(r.opened_at);
-    if (r.status === "pending_admin_review" && created && now - created > DAY_MS) {
-      items.push({ r, reason: `รอตรวจสอบนาน ${formatDuration(now - created)}` });
-    } else if (r.status === "open_for_saleng" && !r.assigned_saleng_id && opened && now - opened > DAY_MS) {
-      items.push({ r, reason: `เปิดให้ซาเล้งแล้ว ${formatDuration(now - opened)} ยังไม่มีคนรับ` });
-    }
-    if (["pending_admin_review", "open_for_saleng", "pending_match_confirm"].includes(r.status)
-      && r.requested_date && r.requested_date <= today) {
-      items.push({ r, reason: r.requested_date === today ? "ถึงวันนัดวันนี้ แต่ยังไม่ยืนยันการจับคู่" : "เลยวันนัดแล้ว แต่ยังไม่ยืนยันการจับคู่" });
-    }
-  });
-  return items;
-}
-
 // ---------- ค้นหา ----------
 // รวมข้อความที่ค้นได้ของคำขอ 1 รายการ (ตัวพิมพ์เล็ก + เบอร์แบบไม่มีขีด/เว้นวรรค)
 function searchableText(r) {

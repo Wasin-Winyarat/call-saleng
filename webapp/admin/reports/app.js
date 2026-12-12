@@ -16,7 +16,7 @@ const rangeLabel = document.getElementById("rangeLabel");
 const state = {
   range: null,
   requests: [], // คำขอในช่วงวันที่ [{ id, ...data }]
-  activeRequests: [], // คำขอที่ยังไม่จบทั้งหมด (ใช้กับรายการด่วน + งานที่ซาเล้งถืออยู่)
+  activeRequests: [], // คำขอที่ยังไม่จบทั้งหมด (ใช้นับงานที่ซาเล้งถืออยู่)
   salengs: [], // saleng_accounts [{ id, ...data }]
   matches: [], // request_matches [{ id, ...data }]
   tab: "overview",
@@ -196,6 +196,50 @@ function requestLink(id) {
 }
 
 // ---------- แท็บภาพรวม ----------
+const STATUS_COLOR = {
+  pending_admin_review: "#E0A43B",
+  open_for_saleng: "#8FB3C9",
+  pending_match_confirm: "#B39DDB",
+  confirmed: "#3F8FB5",
+  completed: "#2E7D4F",
+  cancelled: "#C8553D",
+};
+
+// กราฟโดนัทสถานะ: ตรงกลาง = จำนวนรายการทั้งหมด, ข้างๆ = จำนวน/% ต่อสถานะ + อัตราสำเร็จ
+// สถานะ flow เดิม (เปิดให้ซาเล้งรับเอง / รอ Confirm) แสดงเฉพาะเมื่อมีรายการค้าง
+function statusDonut(counts, total) {
+  const statuses = REPORT_STATUS_ORDER.filter((s) => !LEGACY_STATUSES.includes(s) || counts[s] > 0);
+  const r = 52;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+  const arcs = total ? statuses.filter((s) => counts[s] > 0).map((s) => {
+    const len = (counts[s] / total) * circ;
+    const arc = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${STATUS_COLOR[s]}" stroke-width="22"
+      stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}"><title>${REPORT_STATUS_LABEL[s]}: ${counts[s]}</title></circle>`;
+    offset += len;
+    return arc;
+  }).join("") : "";
+  return `
+    <div class="status-donut">
+      <svg viewBox="0 0 140 140" role="img" aria-label="สถานะรายการ ทั้งหมด ${total} รายการ">
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--color-neutral-300)" stroke-width="22"></circle>
+        <g transform="rotate(-90 70 70)">${arcs}</g>
+        <text x="70" y="68" text-anchor="middle" class="donut-total">${total}</text>
+        <text x="70" y="88" text-anchor="middle" class="donut-caption">รายการทั้งหมด</text>
+      </svg>
+      <div class="status-legend">
+        ${statuses.map((s) => `
+          <div class="legend-row" data-status="${s}">
+            <span class="legend-dot" style="background:${STATUS_COLOR[s]}"></span>
+            <span class="legend-label">${escapeHtml(REPORT_STATUS_LABEL[s])}</span>
+            <b class="legend-value">${counts[s]}</b>
+            <small>${percent(counts[s], total)}</small>
+          </div>`).join("")}
+        <div class="legend-rate">อัตราสำเร็จ <b>${percent(counts.completed, total)}</b> <small>(เสร็จสิ้น ÷ ทั้งหมด)</small></div>
+      </div>
+    </div>`;
+}
+
 function renderOverview() {
   const list = filtered();
   const counts = statusCounts(list);
@@ -203,13 +247,7 @@ function renderOverview() {
   const daily = dailyCounts(list, state.range);
   const maxDaily = Math.max(...daily.map((d) => d.count), 1);
 
-  const cards = [
-    statCard("รายการทั้งหมด", total, "", "primary"),
-    ...REPORT_STATUS_ORDER
-      .filter((s) => !LEGACY_STATUSES.includes(s) || counts[s] > 0)
-      .map((s) => statCard(REPORT_STATUS_LABEL[s], counts[s])),
-    statCard("อัตราสำเร็จ", percent(counts.completed, total), "เสร็จสิ้น ÷ ทั้งหมด", "success"),
-  ].join("");
+  const statusChart = statusDonut(counts, total);
 
   const showEvery = Math.ceil(daily.length / 10);
   const chart = `<div class="day-chart" role="img" aria-label="จำนวนรายการรายวัน">${daily.map((d, i) => `
@@ -225,21 +263,13 @@ function renderOverview() {
   const channelName = { self_pick: "ซาเล้งกดรับเอง", admin_assign: "Admin มอบหมาย" };
   const channelTotal = channels.reduce((s, [, c]) => s + c, 0);
 
-  const urgent = urgentItems(state.activeRequests);
-  const urgentHtml = urgent.length
-    ? `<div class="urgent-list">${urgent.map(({ r, reason }) => `
-        <a class="urgent-item" href="${requestLink(r.id)}">
-          <div>${requestCodeHtml(r.id, r)} <b>${escapeHtml(r.contact_name || "-")}</b> · ${escapeHtml(formatArea(r))} · นัด ${escapeHtml(r.requested_date || "-")}</div>
-          <div class="urgent-reason">⚠️ ${escapeHtml(reason)}</div>
-        </a>`).join("")}</div>`
-    : '<div class="empty-small">ไม่มีรายการค้าง 👍</div>';
-
   const weekday = WEEKDAY_NAMES.map((name, i) => [name, list.filter((r) => r.requested_date && new Date(`${r.requested_date}T00:00:00`).getDay() === i).length]);
 
   document.getElementById("tab-overview").innerHTML = `
-    <div class="stat-grid">${cards}</div>
-    ${panel("🚨 ต้องจัดการด่วน <span class='panel-note'>(รายการที่ยังไม่จบทั้งหมด ไม่ขึ้นกับตัวกรอง)</span>", urgentHtml, "urgent")}
-    ${panel("📈 จำนวนรายการรายวัน", chart)}
+    <div class="overview-top">
+      ${panel("📊 สถานะรายการ", statusChart, "status-panel")}
+      ${panel("📈 จำนวนรายการรายวัน", chart)}
+    </div>
     <div class="panel-grid">
       ${panel("📍 แยกตามตำบล", barList(countBy(list, (r) => r.sub_district)))}
       ${panel("♻️ แยกตามประเภทขยะ <span class='panel-note'>(1 รายการเลือกได้หลายประเภท จึงนับซ้ำ)</span>", barList(countBy(list, (r) => r.waste_types || [])))}
