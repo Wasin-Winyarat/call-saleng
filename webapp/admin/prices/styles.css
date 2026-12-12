@@ -16,7 +16,8 @@ code { font-size: 12px; }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 
 .price-edit { display: flex; gap: 6px; align-items: center; }
-.price-input { width: 110px; padding: 8px 10px; font: inherit; border: 1.5px solid var(--color-neutral-300); border-radius: 10px; }
+.th-note { font-weight: 400; font-size: 12px; color: var(--color-text-secondary); }
+.price-input { width: 200px; padding: 8px 10px; font: inherit; border: 1.5px solid var(--color-neutral-300); border-radius: 10px; }
 .type-table .btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 
 .state-pill { display: inline-flex; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: var(--radius-full); white-space: nowrap; }
@@ -27,4 +28,13 @@ code { font-size: 12px; }
 .type-add-title { font-weight: 700; margin-bottom: 10px; }
 .type-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .type-add-row input { flex: 1 1 160px; min-width: 0; padding: 10px 12px; font: inherit; border: 1.5px solid var(--color-neutral-300); border-radius: 10px; }
-.type-add-row input[type=number] { flex: 0 1 140px; }
+#newPrice { flex: 0 1 280px; }
+
+/* ---------- แก้ค่าเรียกเก็บขยะ ---------- */
+.fee-edit-rows { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.fee-edit-row { display: grid; grid-template-columns: 64px 80px 32px 20px 80px auto; align-items: center; gap: 8px; font-size: 14px; }
+.fee-edit-row.mid > span:first-child { grid-column: span 3; }
+.fee-edit-row input { width: 80px; padding: 7px 10px; font: inherit; border: 1.5px solid var(--color-neutral-300); border-radius: 10px; background: #fff; }
+.fee-edit-arrow { color: var(--color-text-secondary); margin: 0 4px; }
+.fee-edit-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.fee-edit-meta { flex: 1; font-size: 12px; color: var(--color-text-secondary); }

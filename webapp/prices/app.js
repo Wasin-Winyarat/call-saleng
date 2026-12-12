@@ -10,12 +10,12 @@ function escapeHtml(str) {
 }
 
 async function renderPrices() {
-  const types = await loadWasteTypes();
+  const [types] = await Promise.all([loadWasteTypes(), loadFeeSettings()]);
   priceList.innerHTML = `
     <div class="price-category">
       <div class="price-category-header">
         <div class="price-category-icon">♻️</div>
-        <div class="price-category-title">ราคากลางต่อกิโลกรัม</div>
+        <div class="price-category-title">ราคากลางรับซื้อ</div>
       </div>
       <div class="price-table">
         ${types.map((t) => `
@@ -29,7 +29,7 @@ async function renderPrices() {
       <div class="fee-box-title">ค่าเรียกเก็บขยะ</div>
       <div class="fee-box-desc">${escapeHtml(FEE_NOTICE)} คิดตามน้ำหนักรวมที่ซาเล้งรับซื้อจริง</div>
       ${feeTiersHtml()}
-      <div class="fee-box-desc" style="margin:6px 0 0;">ตัวอย่าง: ขาย 15 กก. ได้ 170 บาท → หักค่าเรียกเก็บ 10 บาท ได้รับ 160 บาท</div>
+      <div class="fee-box-desc" style="margin:6px 0 0;">${escapeHtml(feeExampleText())}</div>
     </div>
     <div class="price-note">ราคากลางเป็นข้อมูลอ้างอิง ราคาจริงตกลงกับซาเล้งหน้างานเป็นเงินสด และแสดงในใบเสร็จหลังงานเสร็จ</div>`;
 }

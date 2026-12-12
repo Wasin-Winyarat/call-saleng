@@ -111,6 +111,7 @@ auth.onAuthStateChanged(async (user) => {
     });
 
     adminSeen = loadSeenState(currentAdminUid);
+    loadFeeSettings(); // ค่าเรียกเก็บที่ Admin ตั้ง — ใช้คำนวณตอนบันทึกยอดขาย (sales-record.js)
     subscribeRequests();
     subscribeAllChats();
     subscribeSalengs(); // matching.js

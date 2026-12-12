@@ -44,14 +44,71 @@ test('Admin: ยังไม่มีประเภท → เพิ่มช�
   await page.locator('#addBtn').click();
   await expect(page.locator('#toast')).toContainText('มีประเภท "ทองแดง" อยู่แล้ว');
 
+  // ราคาเป็นข้อความได้ (ของที่ไม่ได้ซื้อเป็นกิโล)
+  await page.locator('#newName').fill('เครื่องใช้ไฟฟ้าเก่า');
+  await page.locator('#newPrice').fill('ตามสภาพ 50–300 บาท/ชิ้น');
+  await page.locator('#addBtn').click();
+  await expect(rows).toHaveCount(7);
+  await expect(rows.filter({ hasText: 'เครื่องใช้ไฟฟ้าเก่า' }).locator('.price-input')).toHaveValue('ตามสภาพ 50–300 บาท/ชิ้น');
+  // แก้ราคาตัวเลขเป็นข้อความ แล้วกลับเป็นตัวเลข
+  const plastic = rows.filter({ hasText: 'พลาสติก' });
+  await plastic.locator('.price-input').fill('รับซื้อตามชนิด');
+  await plastic.locator('[data-act="save"]').click();
+  await expect(page.locator('#toast')).toContainText('บันทึกราคาพลาสติกแล้ว');
+  await expect.poll(async () => (await emu.listDocs('waste_types')).find((t) => t.name === 'พลาสติก').price_text).toBe('รับซื้อตามชนิด');
+  await plastic.locator('.price-input').fill('1,200');
+  await plastic.locator('[data-act="save"]').click();
+  await expect.poll(async () => (await emu.listDocs('waste_types')).find((t) => t.name === 'พลาสติก').price_per_kg).toBe(1200);
+
   const glass = rows.filter({ hasText: 'ขวดแก้ว' });
   await glass.locator('[data-act="toggle"]').click(); // confirm() กดตกลงอัตโนมัติ
   await expect(glass.locator('.state-pill')).toHaveText('ปิดใช้งาน');
 
   const types = await emu.listDocs('waste_types');
   expect(types.find((t) => t.name === 'กระดาษ')).toMatchObject({ price_per_kg: 3.5, is_active: true, updated_by: seed.admin.uid });
-  expect(types.find((t) => t.name === 'ทองแดง')).toMatchObject({ price_per_kg: 250, is_active: true });
+  expect(types.find((t) => t.name === 'ทองแดง')).toMatchObject({ price_per_kg: 250, price_text: null, is_active: true });
+  expect(types.find((t) => t.name === 'เครื่องใช้ไฟฟ้าเก่า')).toMatchObject({ price_per_kg: null, price_text: 'ตามสภาพ 50–300 บาท/ชิ้น' });
+  expect(types.find((t) => t.name === 'พลาสติก')).toMatchObject({ price_per_kg: 1200, price_text: null });
   expect(types.find((t) => t.name === 'ขวดแก้ว')).toMatchObject({ is_active: false });
+});
+
+test('Admin แก้ค่าเรียกเก็บขยะ → หน้าราคา / ฟอร์มเรียกรถของลูกค้าแสดงค่าใหม่', async ({ page, seed }) => {
+  await loginAdmin(page, seed.admin);
+  await page.goto('/admin/prices/index.html');
+  await expect(page.locator('#feeLowKg')).toHaveValue('10'); // ยังไม่เคยตั้ง = ค่าเริ่มต้น
+  await expect(page.locator('#feeMeta')).toContainText('ค่าเริ่มต้น');
+  // ขั้นสุดท้ายน้อยกว่าขั้นแรก → ไม่บันทึก
+  await page.locator('#feeHighKg').fill('5');
+  await page.locator('#feeSaveBtn').click();
+  await expect(page.locator('#toast')).toContainText('น้ำหนักขั้นสุดท้ายต้องมากกว่า');
+  await page.locator('#feeLowKg').fill('8');
+  await page.locator('#feeHighKg').fill('25');
+  await expect(page.locator('#feeMidLabel')).toHaveText('8–25');
+  await page.locator('#feeLow').fill('25');
+  await page.locator('#feeMid').fill('12');
+  await page.locator('#feeHigh').fill('0');
+  await page.locator('#feeSaveBtn').click();
+  await expect(page.locator('#toast')).toContainText('บันทึกค่าเรียกเก็บขยะแล้ว');
+  await expect.poll(async () => (await emu.getDoc('app_settings/fee_tiers'))).toMatchObject({ low_kg: 8, high_kg: 25, fee_low: 25, fee_mid: 12, fee_high: 0, updated_by: seed.admin.uid });
+  await expect(page.locator('#feeMeta')).toContainText('แก้ไขล่าสุด');
+
+  await page.goto('/prices/index.html');
+  const tiers = page.locator('#priceList .fee-tiers li');
+  await expect(tiers).toHaveText([/น้อยกว่า 8 กก.\s*25 บาท/, /8–25 กก.\s*12 บาท/, /มากกว่า 25 กก.\s*0 บาท/]);
+  await expect(page.locator('#priceList')).toContainText('หักค่าเรียกเก็บ 12 บาท ได้รับ 158 บาท');
+
+  await loginUser(page, seed.users.A);
+  await page.goto('/pickup-request/index.html');
+  await expect(page.locator('#feeBox .fee-tiers li').first()).toContainText('น้อยกว่า 8 กก.');
+});
+
+test('ลูกค้า: ราคากลางแบบข้อความ (ไม่ได้ซื้อเป็นกิโล) แสดงข้อความนั้นในหน้าราคา', async ({ page }) => {
+  await seedTypes();
+  await emu.setDoc('waste_types/appliance', { name: 'เครื่องใช้ไฟฟ้าเก่า', is_active: true, price_per_kg: null, price_text: 'ตามสภาพ 50–300 บาท/ชิ้น', display_order: 3 });
+  await page.goto('/prices/index.html');
+  const row = page.locator('#priceList .price-row', { has: page.locator('.price-row-name', { hasText: /^เครื่องใช้ไฟฟ้าเก่า$/ }) }).first(); // เทสต์ Admin ในไฟล์เดียวกันอาจเพิ่มชื่อเดียวกันไว้แล้ว
+  await expect(row).toContainText('ตามสภาพ 50–300 บาท/ชิ้น');
+  await expect(row).not.toContainText('บาท/กก.');
 });
 
 test('ลูกค้า: หน้าราคาและฟอร์มเรียกรถแสดงเฉพาะประเภทที่เปิดใช้งาน พร้อมราคาและเงื่อนไขค่าเรียกเก็บ', async ({ page, seed }) => {

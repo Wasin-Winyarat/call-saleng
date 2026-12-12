@@ -89,6 +89,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ค่าเรียกเก็บขยะ 3 ขั้นตามน้ำหนัก (app_settings/fee_tiers) — อ่านได้ทุกคน (หน้าราคา/ฟอร์มเรียกรถ) เขียนได้เฉพาะ admin
+    match /app_settings/fee_tiers {
+      allow read: if true;
+      allow write: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['low_kg', 'high_kg', 'fee_low', 'fee_mid', 'fee_high', 'updated_at', 'updated_by']) &&
+        request.resource.data.low_kg is number && request.resource.data.high_kg is number &&
+        request.resource.data.fee_low is number && request.resource.data.fee_mid is number && request.resource.data.fee_high is number &&
+        request.resource.data.low_kg > 0 && request.resource.data.high_kg > request.resource.data.low_kg &&
+        request.resource.data.fee_low >= 0 && request.resource.data.fee_mid >= 0 && request.resource.data.fee_high >= 0 &&
+        request.resource.data.updated_by == request.auth.uid;
+    }
+
     // ใบเสร็จ 1 ใบต่อคำขอ (doc id = request id) ซาเล้งส่งพร้อมกับปิดงานใน batch เดียวกัน (rules ฝั่ง pickup_requests
     // บังคับ existsAfter ใบเสร็จตอน confirmed → completed) — แก้/ลบไม่ได้หลังส่ง
     match /receipts/{requestId} {

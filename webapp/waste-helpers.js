@@ -21,12 +21,53 @@ function wasteTypesText(data, separator = ", ") {
 }
 
 // ค่าธรรมเนียมเรียกใช้งานตามน้ำหนักรวมในใบเสร็จ — หักจากค่าขยะที่ขายได้ ลูกค้าไม่ต้องจ่ายล่วงหน้า
-// < 10 กก. = 20 บาท · 10–30 กก. = 10 บาท · > 30 กก. = 5 บาท
-const FEE_TIERS = [
-  { label: "น้อยกว่า 10 กก.", fee: 20, matches: (kg) => kg < 10 },
-  { label: "10–30 กก.", fee: 10, matches: (kg) => kg >= 10 && kg <= 30 },
-  { label: "มากกว่า 30 กก.", fee: 5, matches: (kg) => kg > 30 },
-];
+// 3 ขั้น: < low_kg · low_kg–high_kg · > high_kg — Admin แก้ได้ที่ admin/prices/ (เก็บใน app_settings/fee_tiers)
+// ยังไม่เคยตั้ง/อ่านไม่ได้ = ค่าเริ่มต้น < 10 กก. = 20 บาท · 10–30 กก. = 10 บาท · > 30 กก. = 5 บาท
+const DEFAULT_FEE_SETTINGS = { low_kg: 10, high_kg: 30, fee_low: 20, fee_mid: 10, fee_high: 5 };
+
+function buildFeeTiers(cfg) {
+  const n = (v) => Number(v).toLocaleString("th-TH", { maximumFractionDigits: 2 });
+  return [
+    { label: `น้อยกว่า ${n(cfg.low_kg)} กก.`, fee: cfg.fee_low, matches: (kg) => kg < cfg.low_kg },
+    { label: `${n(cfg.low_kg)}–${n(cfg.high_kg)} กก.`, fee: cfg.fee_mid, matches: (kg) => kg >= cfg.low_kg && kg <= cfg.high_kg },
+    { label: `มากกว่า ${n(cfg.high_kg)} กก.`, fee: cfg.fee_high, matches: (kg) => kg > cfg.high_kg },
+  ];
+}
+
+// ค่าที่ใช้อยู่ — เปลี่ยนเมื่อ loadFeeSettings() อ่านค่าจาก Firestore แล้ว
+let FEE_SETTINGS = { ...DEFAULT_FEE_SETTINGS };
+let FEE_TIERS = buildFeeTiers(FEE_SETTINGS);
+
+function validFeeSettings(cfg) {
+  if (!cfg) return false;
+  const keys = ["low_kg", "high_kg", "fee_low", "fee_mid", "fee_high"];
+  return keys.every((k) => typeof cfg[k] === "number" && Number.isFinite(cfg[k]) && cfg[k] >= 0) && cfg.low_kg > 0 && cfg.high_kg > cfg.low_kg;
+}
+
+function applyFeeSettings(cfg) {
+  FEE_SETTINGS = validFeeSettings(cfg) ? { ...DEFAULT_FEE_SETTINGS, ...cfg } : { ...DEFAULT_FEE_SETTINGS };
+  FEE_TIERS = buildFeeTiers(FEE_SETTINGS);
+  return FEE_SETTINGS;
+}
+
+// อ่านค่าเรียกเก็บจาก app_settings/fee_tiers (อ่านได้ทุกคนแม้ไม่ login) — เรียกก่อนแสดงตาราง/คำนวณ
+async function loadFeeSettings() {
+  try {
+    const snap = await db.collection("app_settings").doc("fee_tiers").get();
+    return applyFeeSettings(snap.exists ? snap.data() : null);
+  } catch (err) {
+    console.error("โหลดค่าเรียกเก็บขยะไม่สำเร็จ — ใช้ค่าเริ่มต้น", err);
+    return applyFeeSettings(null);
+  }
+}
+
+// ตัวอย่างการหักค่าเรียกเก็บ (ข้อความ) ตามค่าที่ใช้อยู่
+function feeExampleText() {
+  const kg = 15;
+  const amount = 170;
+  const fee = Math.min(feeTierFor(kg).fee, amount);
+  return `ตัวอย่าง: ขาย ${kg} กก. ได้ ${amount} บาท → หักค่าเรียกเก็บ ${fee} บาท ได้รับ ${amount - fee} บาท`;
+}
 
 const FEE_NOTICE = "ค่าเรียกเก็บขยะหักจากค่าขยะที่ขายได้ ลูกค้าไม่ต้องจ่ายล่วงหน้า";
 
@@ -80,7 +121,9 @@ async function loadWasteTypes({ includeInactive = false } = {}) {
   return DEFAULT_WASTE_TYPES.map((name, i) => ({ id: null, name, is_active: true, price_per_kg: null, display_order: i }));
 }
 
+// ราคากลางเป็นข้อความได้ (price_text เช่น "ตามสภาพ 50–300 บาท/ชิ้น") สำหรับของที่ไม่ได้ซื้อเป็นกิโล — มีข้อความใช้ข้อความก่อน
 function priceText(type) {
+  if (type && type.price_text) return type.price_text;
   return type && type.price_per_kg != null ? `${Number(type.price_per_kg).toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท/กก.` : "ยังไม่ระบุราคา";
 }
 

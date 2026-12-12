@@ -69,10 +69,12 @@ const wasteTypesReady = loadWasteTypes().then((types) => {
   addWasteTypeOption({ name: OTHER_WASTE_TYPE });
 });
 
-document.getElementById("feeBox").innerHTML = `
-  <div class="fee-box-title">ค่าเรียกเก็บขยะ</div>
-  <div class="fee-box-desc">${FEE_NOTICE} คิดตามน้ำหนักรวมที่ซาเล้งรับซื้อจริง (ดูยอดจริงในใบเสร็จหลังงานเสร็จ)</div>
-  ${feeTiersHtml()}`;
+loadFeeSettings().then(() => {
+  document.getElementById("feeBox").innerHTML = `
+    <div class="fee-box-title">ค่าเรียกเก็บขยะ</div>
+    <div class="fee-box-desc">${FEE_NOTICE} คิดตามน้ำหนักรวมที่ซาเล้งรับซื้อจริง (ดูยอดจริงในใบเสร็จหลังงานเสร็จ)</div>
+    ${feeTiersHtml()}`;
+});
 
 // ---------- radio visual state ----------
 

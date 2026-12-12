@@ -309,6 +309,19 @@ test.describe('ซาเล้ง', () => {
     expectAllowed(await asUser.update(seed.admin.idToken, 'waste_types/paper', { price_per_kg: 4 }));
   });
 
+  test('ค่าเรียกเก็บขยะ (app_settings/fee_tiers): ใครก็อ่านได้ แก้ได้เฉพาะ admin และต้องเป็นตัวเลขที่สมเหตุผล', async ({ seed }) => {
+    const ok = { low_kg: 8, high_kg: 25, fee_low: 25, fee_mid: 12, fee_high: 0, updated_by: seed.admin.uid };
+    expectDenied(await asUser.create(seed.users.A.idToken, 'app_settings/fee_tiers', { ...ok, updated_by: seed.users.A.uid }));
+    expectDenied(await asUser.create(seed.salengs.S1.idToken, 'app_settings/fee_tiers', { ...ok, updated_by: seed.salengs.S1.uid }));
+    expectDenied(await asUser.create(seed.admin.idToken, 'app_settings/fee_tiers', { ...ok, high_kg: 5 })); // ขั้นสุดท้ายต้องมากกว่าขั้นแรก
+    expectDenied(await asUser.create(seed.admin.idToken, 'app_settings/fee_tiers', { ...ok, fee_low: -1 }));
+    expectDenied(await asUser.create(seed.admin.idToken, 'app_settings/fee_tiers', { ...ok, fee_mid: '12' }));
+    expectDenied(await asUser.create(seed.admin.idToken, 'app_settings/fee_tiers', { ...ok, extra: 1 }));
+    expectAllowed(await asUser.create(seed.admin.idToken, 'app_settings/fee_tiers', ok));
+    expectAllowed(await asUser.get(null, 'app_settings/fee_tiers'));
+    expectDenied(await asUser.get(null, 'app_settings/other'));
+  });
+
   test('อนุมัติตัวเอง / สมัครแบบอนุมัติแล้ว ไม่ได้', async ({ seed }) => {
     const p = seed.salengs.PENDING;
     expectDenied(await asUser.update(p.idToken, `saleng_accounts/${p.uid}`, { approval_status: 'approved' }));

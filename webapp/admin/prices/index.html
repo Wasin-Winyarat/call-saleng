@@ -19,7 +19,7 @@
   <div class="page-head">
     <div>
       <h1 class="page-head-title">ประเภทขยะและราคากลาง</h1>
-      <div class="page-head-sub">ราคากลางต่อ กก. เป็นข้อมูลอ้างอิงให้ลูกค้า และเป็นราคาเริ่มต้นในใบเสร็จของซาเล้ง (ราคาจริงตกลงหน้างาน)</div>
+      <div class="page-head-sub">ราคากลาง (บาท/กก. หรือข้อความสำหรับของที่ไม่ได้ซื้อเป็นกิโล) เป็นข้อมูลอ้างอิงให้ลูกค้า — ราคาจริงตกลงกับซาเล้งหน้างาน · ค่าเรียกเก็บขยะตั้งได้ด้านล่าง</div>
     </div>
   </div>
 
@@ -29,17 +29,36 @@
     <div class="type-add-title">เพิ่มประเภทขยะ</div>
     <div class="type-add-row">
       <input type="text" id="newName" maxlength="40" placeholder="ชื่อประเภท เช่น ทองแดง" aria-label="ชื่อประเภทขยะ">
-      <input type="number" id="newPrice" min="0" step="0.1" inputmode="decimal" placeholder="ราคา/กก." aria-label="ราคากลางต่อ กก.">
+      <input type="text" id="newPrice" maxlength="60" placeholder="ราคา/กก. หรือข้อความ เช่น 50 บาท/ชิ้น" aria-label="ราคากลาง (ตัวเลข = บาท/กก. หรือพิมพ์ข้อความ)">
       <button type="submit" class="btn btn-primary" id="addBtn">เพิ่ม</button>
     </div>
-    <div class="hint">ชื่อแก้ไม่ได้หลังเพิ่ม — ประเภทที่เลิกรับซื้อให้กด "ปิดใช้งาน" แทนการลบ</div>
+    <div class="hint">ราคา: ใส่ตัวเลขล้วน = บาท/กก. · ของที่ไม่ได้ซื้อเป็นกิโล (เช่น เครื่องใช้ไฟฟ้าเก่า) พิมพ์เป็นข้อความได้ เช่น "ตามสภาพ 50–300 บาท/ชิ้น" · ชื่อแก้ไม่ได้หลังเพิ่ม — ประเภทที่เลิกรับซื้อให้กด "ปิดใช้งาน" แทนการลบ</div>
   </form>
 
-  <div class="fee-box">
-    <div class="fee-box-title">ค่าเรียกเก็บขยะ (คิดตามน้ำหนักรวมในใบเสร็จ)</div>
+  <form class="fee-box fee-edit" id="feeForm" novalidate>
+    <div class="fee-box-title">ค่าเรียกเก็บขยะ (คิดตามน้ำหนักรวมที่ซาเล้งรับซื้อ)</div>
     <div class="fee-box-desc" id="feeDesc"></div>
-    <div id="feeTiers"></div>
-  </div>
+    <div class="fee-edit-rows">
+      <div class="fee-edit-row">
+        <span>น้อยกว่า</span><input type="number" id="feeLowKg" min="0" step="0.5" inputmode="decimal" aria-label="น้ำหนักขั้นแรก (กก.)"><span>กก.</span>
+        <span class="fee-edit-arrow">→</span><input type="number" id="feeLow" min="0" step="1" inputmode="decimal" aria-label="ค่าเรียกเก็บขั้นแรก (บาท)"><span>บาท</span>
+      </div>
+      <div class="fee-edit-row mid">
+        <span><b id="feeMidLabel">10–30</b> กก.</span>
+        <span class="fee-edit-arrow">→</span><input type="number" id="feeMid" min="0" step="1" inputmode="decimal" aria-label="ค่าเรียกเก็บขั้นกลาง (บาท)"><span>บาท</span>
+      </div>
+      <div class="fee-edit-row">
+        <span>มากกว่า</span><input type="number" id="feeHighKg" min="0" step="0.5" inputmode="decimal" aria-label="น้ำหนักขั้นสุดท้าย (กก.)"><span>กก.</span>
+        <span class="fee-edit-arrow">→</span><input type="number" id="feeHigh" min="0" step="1" inputmode="decimal" aria-label="ค่าเรียกเก็บขั้นสุดท้าย (บาท)"><span>บาท</span>
+      </div>
+    </div>
+    <div class="fee-edit-actions">
+      <span class="fee-edit-meta" id="feeMeta"></span>
+      <button type="button" class="btn btn-secondary" id="feeResetBtn">คืนค่าที่บันทึกไว้</button>
+      <button type="submit" class="btn btn-primary" id="feeSaveBtn">บันทึกค่าเรียกเก็บ</button>
+    </div>
+    <div class="hint">มีผลกับหน้าราคาและฟอร์มเรียกรถของลูกค้า และค่าเรียกเก็บตั้งต้นตอนบันทึกยอดขาย — ยอดขายที่บันทึกไปแล้วไม่เปลี่ยน</div>
+  </form>
 </div>
 
 <div class="toast" id="toast"></div>
