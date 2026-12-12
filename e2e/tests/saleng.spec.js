@@ -572,6 +572,53 @@ test.describe('การจับคู่', () => {
   });
 });
 
+test.describe('ประวัติการรับงาน', () => {
+  test('เมนูประวัติ → รายการที่จบแล้วของฉัน แสดงรหัสคำขอ / ขยายดูลูกค้า ที่อยู่ ขยะ ใบเสร็จ (ไม่มีเบอร์โทร ไม่มีปุ่มแก้ไข)', async ({ page, seed }) => {
+    const { S1, S2 } = seed.salengs;
+    const a = seed.users.A;
+    const done = await createRequest(a, { status: 'completed', waste_types: ['กระดาษ', 'เหล็ก'], landmark: 'หลังวัด', ...matchedTo(S1, { channel: 'admin_assign' }) });
+    await emu.setDoc(`receipts/${done}`, { request_id: done, user_id: a.uid, saleng_id: S1.uid, saleng_name: S1.name, receipt_image: 'data:image/jpeg;base64,/9j/AA==', submitted_at: new Date() });
+    const cancelled = await createRequest(a, { status: 'cancelled', cancel_reason: 'ลูกค้าไม่อยู่', ...matchedTo(S1, { channel: 'admin_assign' }) });
+    await createRequest(a, { status: 'confirmed', ...matchedTo(S1, { channel: 'admin_assign' }) }); // ยังไม่จบ → ไม่อยู่ในประวัติ
+    await createRequest(a, { status: 'completed', ...matchedTo(S2, { channel: 'admin_assign' }) }); // ของคนอื่น
+
+    await loginSaleng(page, S1);
+    await page.locator('.s-nav a', { hasText: 'ประวัติการรับงาน' }).click();
+    await page.waitForURL('**/saleng/history/index.html');
+    const items = page.locator('.history-item');
+    await expect(items).toHaveCount(2);
+    await expect(page.locator('#historySummary')).toContainText('ทั้งหมด 2 งาน');
+    await expect(page.locator('.history-detail:visible')).toHaveCount(0); // ปิดไว้ทุกรายการ
+
+    const doneItem = page.locator(`.history-item[data-id="${done}"]`);
+    await expect(doneItem.locator('.history-code')).not.toBeEmpty();
+    await expect(doneItem.locator('.pill')).toHaveText('เสร็จสิ้น');
+    await doneItem.locator('.history-head').click();
+    const detail = doneItem.locator('.history-detail');
+    await expect(detail).toContainText(a.name);
+    await expect(detail).toContainText('หลังวัด');
+    await expect(detail).toContainText('กระดาษ, เหล็ก');
+    await expect(detail.locator('.receipt-image')).toBeVisible();
+    await expect(detail).not.toContainText(a.phone.replace(/-/g, '')); // ไม่แสดงเบอร์โทร
+    await expect(detail.locator('a[href^="tel:"]')).toHaveCount(0);
+    await expect(page.locator('.history-item input, .history-item textarea, .history-item [data-act]')).toHaveCount(0); // แก้ไขไม่ได้
+
+    const cancelledItem = page.locator(`.history-item[data-id="${cancelled}"]`);
+    await expect(cancelledItem.locator('.pill')).toHaveText('ยกเลิก');
+    await cancelledItem.locator('.history-head').click();
+    await expect(cancelledItem.locator('.history-detail')).toContainText('ลูกค้าไม่อยู่');
+
+    // refresh → ย่อกลับหมด
+    await page.reload();
+    await expect(items).toHaveCount(2);
+    await expect(page.locator('.history-detail:visible')).toHaveCount(0);
+
+    // กลับไปหน้างานของฉันได้
+    await page.locator('.s-nav a', { hasText: 'งานของฉัน' }).click();
+    await page.waitForURL('**/saleng/jobs/index.html');
+  });
+});
+
 test.describe('หน้า seed', () => {
   test('ปุ่ม "สร้างซาเล้งตัวอย่าง ตำบลละ 2 คน" → ซาเล้งอนุมัติแล้วครบทุกตำบล และไม่สร้างคำขอ', async ({ page, seed }) => {
     // admin ของ fixture ใช้รหัสผ่าน e2e — ให้หน้า seed ใช้รหัสเดียวกัน (production ใช้ DEMO_PASSWORD ในไฟล์)

@@ -179,3 +179,29 @@ body {
 .pill.issue { background: #FBEBE3; color: var(--color-danger); }
 .job-hint { margin-top: 6px; font-size: 12px; color: var(--color-text-secondary); }
 
+
+/* ---------- เมนูหน้า: งานของฉัน / ประวัติการรับงาน ---------- */
+.s-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+.s-nav a {
+  display: flex; align-items: center; justify-content: center; padding: 10px 8px; border-radius: var(--radius-md);
+  font-size: 14px; font-weight: 700; text-decoration: none; color: var(--color-text-secondary);
+  background: var(--color-neutral-card); border: 1px solid var(--color-neutral-300);
+}
+.s-nav a.active { color: #fff; background: var(--color-primary-600); border-color: var(--color-primary-600); }
+
+/* ---------- ประวัติการรับงาน (saleng/history) — อ่านอย่างเดียว ---------- */
+.history-summary { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 10px; }
+.history-summary[hidden] { display: none; }
+.history-item { background: var(--color-neutral-card); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md); margin-bottom: 8px; overflow: hidden; }
+.history-head {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: none; background: none;
+  font: inherit; text-align: left; cursor: pointer; color: inherit;
+}
+.history-code { font-weight: 700; }
+.history-date { flex: 1; min-width: 0; font-size: 12px; color: var(--color-text-secondary); }
+.history-chevron { font-size: 20px; color: var(--color-text-secondary); transition: transform .15s; }
+.history-item.open .history-chevron { transform: rotate(90deg); }
+.history-detail { padding: 0 14px 14px; font-size: 14px; border-top: 1px solid var(--color-neutral-300); padding-top: 10px; }
+.history-detail[hidden] { display: none; }
+.history-receipt { margin-top: 10px; }
+.history-receipt .receipt-image { cursor: zoom-in; }

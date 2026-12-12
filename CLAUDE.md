@@ -57,7 +57,7 @@ webapp/
   tracking/, prices/, profile/   หน้า user เพิ่มเติม
   request-detail/         รายละเอียดคำขอ 1 รายการ (?id=) + แก้ไข/ลบ
   chat/                   แชทกับ Admin แยกต่อคำขอ (?id=) เต็มจอ
-  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), chat/ (แชทกับ Admin ต่องาน)
+  saleng/                 ฝั่งซาเล้ง (mobile-first): register/, login/, jobs/ (งานใหม่ + งานของฉัน), history/ (ประวัติการรับงาน — งานที่จบแล้ว อ่านอย่างเดียว ไม่แสดงเบอร์ลูกค้า; เมนู `.s-nav` สลับกับ jobs/), chat/ (แชทกับ Admin ต่องาน)
   saleng-helpers.js       กติกาซาเล้ง: โควตา 3 งาน/รอบ + 6 งานค้าง, ปฏิเสธ/ยกเลิกเองได้ถึง 12 ชม.ก่อนรอบนัด (cancelDeadline), salengBadgeCount, SITE_ISSUE_REASONS, salengPhoneToEmail (synthetic email แยก domain จากลูกค้า)
   admin/                  admin login + admin/dashboard/ (accept/cancel/change-time, chat) + admin/salengs/ (อนุมัติ/ระงับซาเล้ง) + admin/dashboard/matching.js (มอบหมาย/ยืนยัน/ยกเลิกการจับคู่) + admin/prices/ (ประเภทขยะ + ราคากลาง) + admin/banners/ (จัดการ banner หน้าหลัก user) + admin/reports/ (รายงาน/ค้นหา อ่านอย่างเดียว — `?open=<id>` ใน admin/dashboard เปิดการ์ดคำขอนั้น) — แถบหัวร่วม admin/admin-shell.js/.css
   manual/                 คู่มือ PDF ของแต่ละ role (สร้างจาก docs/06-user-manual/ ด้วย `cd e2e; npm run manual:pdf` — อย่าแก้ PDF ตรงๆ)

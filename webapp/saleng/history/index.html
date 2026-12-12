@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ประวัติการรับงาน — กรีนซาเล้ง</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../saleng.css">
+<link rel="stylesheet" href="../../receipt.css">
+</head>
+<!-- ประวัติการรับงานของซาเล้ง (อ่านอย่างเดียว) — เปิดไฟล์นี้ตรงๆ ได้ ไม่ต้องรัน server -->
+<body>
+<header class="s-header">
+  <div class="s-header-inner">
+    <div class="s-avatar" aria-hidden="true">🛺</div>
+    <div class="s-header-body">
+      <div class="s-hello" id="helloName">กำลังโหลด...</div>
+      <div class="s-areas" id="areaText"></div>
+    </div>
+    <a class="s-logout" href="../../manual/saleng-manual.pdf" target="_blank" rel="noopener" title="คู่มือการใช้งาน (PDF)" style="text-decoration:none;">📘 คู่มือ</a>
+    <button type="button" class="s-logout" id="logoutBtn">ออกจากระบบ</button>
+  </div>
+</header>
+
+<main class="s-page">
+  <nav class="s-nav" aria-label="เมนูซาเล้ง">
+    <a href="../jobs/index.html">🛺 งานของฉัน</a>
+    <a href="index.html" class="active" aria-current="page">🕘 ประวัติการรับงาน</a>
+  </nav>
+
+  <div class="history-summary" id="historySummary" hidden></div>
+  <div id="historyList"><div class="empty-note">กำลังโหลด...</div></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="../../firebase-config.js"></script>
+<script src="../../request-code.js"></script>
+<script src="../../area-helpers.js"></script>
+<script src="../../notify-helpers.js"></script>
+<script src="../../saleng-helpers.js"></script>
+<script src="../../waste-helpers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
