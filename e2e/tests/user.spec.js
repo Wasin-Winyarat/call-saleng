@@ -489,4 +489,17 @@ test.describe('หน้าจอมือถือจำลอง (demo) ฝั
     await homeBar.click();
     await page.waitForURL('**/phone/index.html?app=user');
   });
+
+  test('ยังไม่ login → แตะไอคอนไปหน้าเข้าสู่ระบบ / login ค้างด้วยบัญชีลูกค้าแต่เปิดจอซาเล้ง → ไปหน้าเข้าสู่ระบบซาเล้ง', async ({ page, seed }) => {
+    await page.goto('/phone/index.html?app=user');
+    await expect(page.locator('#hint')).toContainText('ยังไม่ได้เข้าสู่ระบบ');
+    await page.locator('#salengApp').click();
+    await page.waitForURL('**/login/index.html');
+
+    await loginUser(page, seed.users.A);
+    await page.goto('/phone/index.html?app=saleng');
+    await expect(page.locator('#hint')).toContainText('ไม่ใช่ซาเล้ง');
+    await page.locator('#salengApp').click();
+    await page.waitForURL('**/saleng/login/index.html');
+  });
 });

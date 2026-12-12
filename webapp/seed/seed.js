@@ -321,3 +321,108 @@ salengBtn.addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+// ---------- งานทดสอบฝั่งซาเล้ง: คำขอใหม่ 8 รายการ ที่ Admin มอบหมายแล้ว (confirmed, ยังไม่รับทราบ) ----------
+// แบ่งให้ซาเล้งตัวอย่าง 2 คนแรก คนละ 4 งานตามตำบลที่รับ (โควตางานค้างคนละ 6 — ดู MAX_ACTIVE_JOBS ใน saleng-helpers.js)
+// แต่ละคนมี 1 งานที่เหลือเวลาไม่ถึง 12 ชม. (ปฏิเสธเองไม่ได้ ต้องขอผ่าน Admin) + 3 งานวันถัดไป
+// กดซ้ำได้ — ได้คำขอชุดใหม่ทุกครั้ง (doc id สุ่ม) ไม่ทับของเดิม
+const SALENG_TEST_JOBS = [
+  // ลุงดำ (เวียง, รอบเวียง)
+  { saleng: 0, user: 0, day: "soon", sub_district: "เวียง", village_no: "", address_text: "101 ถ.ธนาลัย", landmark: "ข้างร้านกาแฟ", waste_types: ["พลาสติก", "ขวดแก้ว"], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  { saleng: 0, user: 1, day: 1, time_slot: "08:00-13:00", sub_district: "รอบเวียง", village_no: "5", address_text: "22/7 ซอยแม่กรณ์", landmark: "หน้าหมู่บ้าน", waste_types: ["กระดาษ"], estimated_quantity_description: "มาก (>15 กก.)" },
+  { saleng: 0, user: 2, day: 2, time_slot: "13:00-18:00", sub_district: "เวียง", village_no: "", address_text: "56 ถ.พหลโยธิน", landmark: "ตรงข้ามธนาคาร", waste_types: ["เหล็ก", "อลูมิเนียม"], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 0, user: 3, day: 3, time_slot: "08:00-13:00", sub_district: "รอบเวียง", village_no: "12", address_text: "8 ซอย 2", landmark: "", waste_types: ["พลาสติก", "กระดาษ"], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  // ป้าแดง (ริมกก, สันทราย)
+  { saleng: 1, user: 1, day: "soon", sub_district: "ริมกก", village_no: "4", address_text: "77 ถ.ริมกก", landmark: "ใกล้สะพาน", waste_types: ["ขวดแก้ว"], estimated_quantity_description: "มาก (>15 กก.)" },
+  { saleng: 1, user: 0, day: 1, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "7", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", waste_types: ["พลาสติก"], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 1, user: 3, day: 2, time_slot: "08:00-13:00", sub_district: "ริมกก", village_no: "9", address_text: "3 ถ.เด่นห้า", landmark: "", waste_types: ["กระดาษ", "เหล็ก"], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  { saleng: 1, user: 2, day: 3, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "2", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", waste_types: ["อลูมิเนียม", "ขวดแก้ว"], estimated_quantity_description: "น้อย (<5 กก.)" },
+];
+
+// วันที่เวลาไทย YYYY-MM-DD ของ "วันนี้ + n วัน"
+function thaiDate(offsetDays) {
+  const t = new Date(Date.now() + 7 * 3600 * 1000 + offsetDays * 86400 * 1000);
+  return t.toISOString().slice(0, 10);
+}
+
+// รอบนัดถัดไปที่เริ่มภายใน 12 ชม. (ใช้ทดสอบ "เลยกำหนดปฏิเสธเอง") — ไม่มีก็ใช้พรุ่งนี้รอบเช้า
+function soonSlot() {
+  const thaiHour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
+  if (thaiHour < 13) return { requested_date: thaiDate(0), time_slot: "13:00-18:00" };
+  return { requested_date: thaiDate(1), time_slot: "08:00-13:00" };
+}
+
+const salengJobsBtn = document.getElementById("seedSalengJobsBtn");
+salengJobsBtn.addEventListener("click", async () => {
+  [salengJobsBtn, salengBtn, btn].forEach((b) => { b.disabled = true; });
+  logEl.innerHTML = "";
+  log(`เริ่มสร้างงานทดสอบซาเล้ง ${SALENG_TEST_JOBS.length} รายการ...`);
+  try {
+    // 1) ซาเล้ง 2 คนแรก (มีแล้วไม่ทับ) — ได้ uid ไว้มอบหมาย
+    const salengs = SALENGS.slice(0, 2);
+    const salengUids = await createSalengAccounts(salengs);
+
+    // 2) ลูกค้าสร้างคำขอเอง (rules: สร้างได้เฉพาะ pending_admin_review ในนามเจ้าของ)
+    const created = [];
+    for (let u = 0; u < 4; u += 1) {
+      const user = USERS[u];
+      const { uid } = await getOrCreateAuthUser(phoneToEmail(user.phone_number), DEMO_PASSWORD);
+      for (const job of SALENG_TEST_JOBS.filter((j) => j.user === u)) {
+        const { saleng, user: _u, day, ...fields } = job;
+        const when = day === "soon" ? soonSlot() : { requested_date: thaiDate(day), time_slot: job.time_slot };
+        const ref = db.collection("pickup_requests").doc();
+        await createPickupRequest(ref, {
+          ...fields,
+          ...when,
+          status: "pending_admin_review",
+          user_id: uid,
+          contact_name: user.full_name,
+          contact_phone: normalizePhone(user.phone_number),
+          photo_urls: [],
+          created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+        created.push({ id: ref.id, saleng, when });
+        log(`✔ ${user.full_name}: คำขอ ${ref.id} · ${fields.sub_district} · ${when.requested_date} ${when.time_slot}`, "ok");
+      }
+      await auth.signOut();
+    }
+
+    // 3) Admin มอบหมาย = ยืนยันทันที (field เดียวกับ admin/dashboard/matching.js assignedFields + request_matches)
+    const adminUid = await signInSeedAdmin();
+    if (!adminUid) return;
+    await approveSalengs(salengUids, adminUid);
+    const now = () => firebase.firestore.FieldValue.serverTimestamp();
+    for (const job of created) {
+      const s = salengs[job.saleng];
+      const sUid = salengUids[job.saleng].uid;
+      const matchRef = db.collection("request_matches").doc();
+      const batch = db.batch();
+      batch.update(db.collection("pickup_requests").doc(job.id), {
+        admin_reviewed_at: now(), admin_reviewed_by: adminUid,
+        status: "confirmed",
+        assigned_saleng_id: sUid,
+        assigned_saleng_name: s.full_name,
+        assigned_saleng_phone: normalizePhone(s.phone_number),
+        assigned_saleng_plate: s.vehicle_plate,
+        match_channel: "admin_assign",
+        saleng_accepted: true,
+        assigned_at: now(), accepted_at: now(), match_confirmed_at: now(),
+        active_match_id: matchRef.id,
+        saleng_acknowledged_at: null, on_the_way_at: null, site_issue_reason: null, site_issue_at: null,
+      });
+      batch.set(matchRef, {
+        request_id: job.id, saleng_id: sUid, match_channel: "admin_assign", match_status: "confirmed",
+        created_at: now(), created_by: adminUid, confirmed_at: now(), confirmed_by: adminUid,
+      });
+      await batch.commit();
+      log(`✔ มอบหมาย ${job.id} → ${s.full_name}`, "ok");
+    }
+    await auth.signOut();
+    log(`เสร็จสิ้น — ซาเล้ง login: ${salengs.map((s) => `${s.full_name} ${s.phone_number}`).join(" / ")} + password "${DEMO_PASSWORD}"`, "ok");
+  } catch (err) {
+    console.error(err);
+    log(seedErrorMessage(err), "err");
+  } finally {
+    [salengJobsBtn, salengBtn, btn].forEach((b) => { b.disabled = false; });
+  }
+});

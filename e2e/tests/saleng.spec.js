@@ -552,4 +552,26 @@ test.describe('หน้า seed', () => {
     }
     expect(await emu.listDocs('pickup_requests')).toHaveLength(0);
   });
+
+  test('ปุ่ม "สร้างงานทดสอบซาเล้ง 8 รายการ" → คำขอ confirmed ที่ Admin มอบหมาย ลุงดำ 4 + ป้าแดง 4 ยังไม่รับทราบ', async ({ page, seed }) => {
+    await page.route('**/seed/seed.js', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('"Demo1234!"', JSON.stringify(PASSWORD)) });
+    });
+    await page.goto('/seed/index.html');
+    await page.locator('#seedSalengJobsBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น', { timeout: 60000 });
+
+    const requests = await emu.listDocs('pickup_requests');
+    expect(requests).toHaveLength(8);
+    for (const r of requests) {
+      expect(r).toMatchObject({ status: 'confirmed', match_channel: 'admin_assign', saleng_accepted: true, saleng_acknowledged_at: null });
+      expect(r.request_code).toBeTruthy();
+    }
+    const byName = (name) => requests.filter((r) => r.assigned_saleng_name === name);
+    expect(byName('ลุงดำ ขยันเก็บ')).toHaveLength(4);
+    expect(byName('ป้าแดง เก็บไว')).toHaveLength(4);
+    const matches = await emu.listDocs('request_matches');
+    expect(matches.filter((m) => m.match_status === 'confirmed')).toHaveLength(8);
+  });
 });

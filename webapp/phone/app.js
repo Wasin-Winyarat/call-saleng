@@ -11,10 +11,12 @@ const APP = new URLSearchParams(window.location.search).get("app") === "saleng" 
 const ROLE = APP === "saleng"
   ? { home: "../saleng/jobs/index.html", login: "../saleng/login/index.html", open: "แตะไอคอนกรีนซาเล้งเพื่อดูงาน",
       idle: "ยังไม่มีงานหรือข้อความใหม่", signedOut: "ยังไม่ได้เข้าสู่ระบบซาเล้ง — แตะไอคอนเพื่อเข้าสู่ระบบ",
-      wrong: "บัญชีที่ login อยู่ไม่ใช่ซาเล้งที่อนุมัติแล้ว — แตะไอคอนเพื่อเปิดแอป" }
+      wrong: "บัญชีที่ login อยู่ไม่ใช่ซาเล้งที่อนุมัติแล้ว — แตะไอคอนเพื่อเปิดแอป",
+      otherRole: "login ค้างอยู่ด้วยบัญชีที่ไม่ใช่ซาเล้ง — แตะไอคอนเพื่อเข้าสู่ระบบซาเล้ง", accounts: "saleng_accounts" }
   : { home: "../dashboard/index.html", login: "../login/index.html", open: "แตะไอคอนกรีนซาเล้งเพื่อดูคำขอ",
       idle: "ยังไม่มีอัปเดตคำขอหรือข้อความใหม่", signedOut: "ยังไม่ได้เข้าสู่ระบบ — แตะไอคอนเพื่อเข้าสู่ระบบ",
-      wrong: "โหลดข้อมูลคำขอไม่สำเร็จ — ตรวจว่า login ด้วยบัญชีลูกค้า" };
+      wrong: "โหลดข้อมูลคำขอไม่สำเร็จ — ตรวจว่า login ด้วยบัญชีลูกค้า",
+      otherRole: "login ค้างอยู่ด้วยบัญชีที่ไม่ใช่ลูกค้า — แตะไอคอนเพื่อเข้าสู่ระบบ", accounts: "user_accounts" };
 document.title = `หน้าจอมือถือ${APP === "saleng" ? "ซาเล้ง" : "ลูกค้า"} (demo) — กรีนซาเล้ง`;
 
 const appBadge = document.getElementById("appBadge");
@@ -22,6 +24,7 @@ const notif = document.getElementById("notif");
 const hint = document.getElementById("hint");
 
 let uid = null;
+let roleOk = false; // บัญชีที่ login ตรงกับฝั่งของหน้าจอนี้ (ลูกค้า = มี user_accounts / ซาเล้ง = มี saleng_accounts)
 let jobs = []; // ฝั่งซาเล้ง: งานที่ถูกมอบหมาย / ฝั่งลูกค้า: คำขอของตัวเอง
 let chats = new Map(); // requestId → ข้อความ
 let jobsLoaded = false;
@@ -92,7 +95,8 @@ function launch(url, fromEl) {
 
 const salengApp = document.getElementById("salengApp");
 salengApp.addEventListener("click", () => {
-  launch(uid ? ROLE.home : ROLE.login, salengApp.querySelector(".app-icon"));
+  // ยังไม่ login หรือ login ค้างไว้ด้วยบัญชีอีกฝั่ง → หน้าเข้าสู่ระบบของฝั่งนี้ (เหมือนเปิดแอปจริงครั้งแรก)
+  launch(uid && roleOk ? ROLE.home : ROLE.login, salengApp.querySelector(".app-icon"));
 });
 
 // ---------- แจ้งเตือนเด้ง ----------
@@ -186,7 +190,8 @@ function notifyProgress() {
 }
 
 // ---------- ข้อมูล (real-time) ----------
-auth.onAuthStateChanged((user) => {
+auth.onAuthStateChanged(async (user) => {
+  roleOk = false;
   if (!user) {
     uid = null;
     appBadge.hidden = true;
@@ -194,6 +199,17 @@ auth.onAuthStateChanged((user) => {
     return;
   }
   uid = user.uid;
+  // browser เดียวกันใช้ login ร่วมทุกหน้า — เช็กว่าบัญชีนี้เป็นของฝั่งนี้จริง
+  try {
+    roleOk = (await db.collection(ROLE.accounts).doc(uid).get()).exists;
+  } catch (err) {
+    roleOk = false;
+  }
+  if (!roleOk) {
+    appBadge.hidden = true;
+    hint.textContent = ROLE.otherRole;
+    return;
+  }
   const onError = (err) => {
     console.error(err);
     hint.textContent = ROLE.wrong;
