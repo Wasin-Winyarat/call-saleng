@@ -584,5 +584,42 @@ test.describe('หน้า seed', () => {
     expect(byName('ป้าแดง เก็บไว')).toHaveLength(4);
     const matches = await emu.listDocs('request_matches');
     expect(matches.filter((m) => m.match_status === 'confirmed')).toHaveLength(8);
+
+    // รูปขยะตามประเภท: 1 รูปต่อประเภท เป็น JPEG ของเจ้าของคำขอ
+    const photos = await emu.listDocs('request_photos');
+    const typeCount = requests.reduce((n, r) => n + r.waste_types.length, 0);
+    expect(photos).toHaveLength(typeCount);
+    for (const p of photos) {
+      const req = requests.find((r) => r.id === p.request_id);
+      expect(p.image_data).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/);
+      expect(p.image_data.length).toBeLessThan(700000);
+      expect(req && req.user_id).toBe(p.user_id);
+    }
+
+    // ปุ่มเติมรูป: คำขอที่มีรูปแล้วไม่ถูกเติมซ้ำ
+    await page.locator('#seedPhotosBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น — เพิ่มรูปให้ 0 คำขอ', { timeout: 60000 });
+    expect(await emu.listDocs('request_photos')).toHaveLength(typeCount);
+  });
+
+  test('ปุ่ม "เพิ่มรูปขยะให้คำขอตัวอย่างที่ยังไม่มีรูป" → เติมรูปตามประเภทให้คำขอที่ยังไม่มีรูป', async ({ page, seed }) => {
+    await page.route('**/seed/seed.js', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('"Demo1234!"', JSON.stringify(PASSWORD)) });
+    });
+    await page.goto('/seed/index.html');
+    await page.locator('#seedBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น', { timeout: 60000 });
+    const before = (await emu.listDocs('pickup_requests')).filter((r) => r.contact_phone && r.user_id);
+    expect(await emu.listDocs('request_photos')).toHaveLength(0);
+
+    await page.locator('#seedPhotosBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น — เพิ่มรูปให้', { timeout: 60000 });
+    const photos = await emu.listDocs('request_photos');
+    const seedReqs = before.filter((r) => photos.some((p) => p.request_id === r.id));
+    expect(seedReqs.length).toBeGreaterThan(0);
+    for (const r of seedReqs) {
+      expect(photos.filter((p) => p.request_id === r.id)).toHaveLength(Math.min(5, r.waste_types.length || 1));
+    }
   });
 });

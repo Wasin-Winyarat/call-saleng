@@ -352,6 +352,72 @@ function soonSlot() {
   return { requested_date: thaiDate(1), time_slot: "08:00-13:00" };
 }
 
+// ---------- รูปขยะตัวอย่าง (request_photos) ----------
+// วาดภาพประกอบตามประเภทขยะด้วย canvas (กองไอคอน emoji บนพื้นสีของประเภทนั้น + ป้าย "รูปตัวอย่าง")
+// ไม่ใช้รูปจากอินเทอร์เน็ต — เป็น JPEG base64 แบบเดียวกับที่ลูกค้าแนบจริง (SAFE_IMAGE_DATA) ขนาดเล็กกว่าลิมิตมาก
+const WASTE_PHOTO_STYLE = {
+  "พลาสติก": { bg: ["#D8EEF7", "#A9D3E6"], icons: ["🧴", "🥤", "🛍️", "🧃"] },
+  "กระดาษ": { bg: ["#F3E7D3", "#DCC5A0"], icons: ["📦", "📰", "📄", "🗞️"] },
+  "ขวดแก้ว": { bg: ["#DDEFE0", "#A8D5B0"], icons: ["🍾", "🍶", "🫙", "🍷"] },
+  "เหล็ก": { bg: ["#E3E5E8", "#B7BCC3"], icons: ["🔩", "⚙️", "🔧", "⛓️"] },
+  "อลูมิเนียม": { bg: ["#EEF0F3", "#C9CED6"], icons: ["🥫", "🥫", "🥤", "🥫"] },
+};
+const DEFAULT_PHOTO_STYLE = { bg: ["#E8F3EA", "#BFDCC4"], icons: ["♻️", "🗑️", "📦", "🧴"] };
+
+function wastePhotoDataUrl(type, variant = 0) {
+  const style = WASTE_PHOTO_STYLE[type] || DEFAULT_PHOTO_STYLE;
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 480;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, style.bg[0]);
+  g.addColorStop(1, style.bg[1]);
+  x.fillStyle = g;
+  x.fillRect(0, 0, c.width, c.height);
+
+  // สุ่มแบบกำหนดค่าเริ่ม (seed ตามประเภท+variant) ให้รูปเดิมทุกครั้ง — กองขยะหนาแน่นด้านล่าง
+  let seed = [...type].reduce((n, ch) => n + ch.charCodeAt(0), 0) + variant * 97;
+  const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  for (let i = 0; i < 26; i += 1) {
+    const size = 60 + rand() * 60;
+    const px = 40 + rand() * (c.width - 80);
+    const py = 150 + Math.pow(rand(), 0.6) * 250;
+    x.save();
+    x.translate(px, py);
+    x.rotate((rand() - 0.5) * 1.2);
+    x.font = `${Math.round(size)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+    x.fillText(style.icons[Math.floor(rand() * style.icons.length)], 0, 0);
+    x.restore();
+  }
+
+  x.fillStyle = "rgba(0,0,0,0.55)";
+  x.fillRect(0, c.height - 56, c.width, 56);
+  x.fillStyle = "#fff";
+  x.font = 'bold 26px "Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
+  x.fillText(`รูปตัวอย่าง · ${type}`, c.width / 2, c.height - 28);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+// เพิ่มรูปให้คำขอ 1 รายการ (ในนามเจ้าของคำขอที่ login อยู่ — rules ให้เจ้าของสร้างเท่านั้น) 1 รูปต่อประเภท สูงสุด 5 รูป
+async function addWastePhotos(requestId, uid, wasteTypes) {
+  const types = (wasteTypes && wasteTypes.length ? wasteTypes : ["อื่นๆ"]).slice(0, 5);
+  const batch = db.batch();
+  types.forEach((type, index) => {
+    batch.set(db.collection("request_photos").doc(), {
+      request_id: requestId,
+      user_id: uid,
+      image_data: wastePhotoDataUrl(type, index),
+      display_order: index,
+      uploaded_at: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  });
+  await batch.commit();
+  return types.length;
+}
+
 const salengJobsBtn = document.getElementById("seedSalengJobsBtn");
 salengJobsBtn.addEventListener("click", async () => {
   [salengJobsBtn, salengBtn, btn].forEach((b) => { b.disabled = true; });
@@ -381,8 +447,9 @@ salengJobsBtn.addEventListener("click", async () => {
           photo_urls: [],
           created_at: firebase.firestore.FieldValue.serverTimestamp(),
         });
+        const photoCount = await addWastePhotos(ref.id, uid, fields.waste_types);
         created.push({ id: ref.id, saleng, when });
-        log(`✔ ${user.full_name}: คำขอ ${ref.id} · ${fields.sub_district} · ${when.requested_date} ${when.time_slot}`, "ok");
+        log(`✔ ${user.full_name}: คำขอ ${ref.id} · ${fields.sub_district} · ${when.requested_date} ${when.time_slot} · รูป ${photoCount}`, "ok");
       }
       await auth.signOut();
     }
@@ -424,5 +491,46 @@ salengJobsBtn.addEventListener("click", async () => {
     log(seedErrorMessage(err), "err");
   } finally {
     [salengJobsBtn, salengBtn, btn].forEach((b) => { b.disabled = false; });
+  }
+});
+
+// ปุ่ม "เพิ่มรูปขยะให้คำขอตัวอย่างที่ยังไม่มีรูป" — login เป็นลูกค้าตัวอย่างทีละคน แล้วเติมรูปตามประเภทขยะ
+// ให้คำขอของคนนั้นที่ยังไม่มีรูปเลย (คำขอที่มีรูปแล้วไม่แตะ) กดซ้ำได้ไม่เพิ่มรูปซ้ำ
+const photosBtn = document.getElementById("seedPhotosBtn");
+photosBtn.addEventListener("click", async () => {
+  const all = [photosBtn, salengJobsBtn, salengBtn, btn];
+  all.forEach((b) => { b.disabled = true; });
+  logEl.innerHTML = "";
+  log("เริ่มเพิ่มรูปขยะให้คำขอตัวอย่าง...");
+  let total = 0;
+  try {
+    for (const user of USERS) {
+      let uid;
+      try {
+        uid = (await auth.signInWithEmailAndPassword(phoneToEmail(user.phone_number), DEMO_PASSWORD)).user.uid;
+      } catch (err) {
+        log(`• ${user.full_name}: ยังไม่มีบัญชี / login ไม่ได้ — ข้าม`);
+        continue;
+      }
+      const [reqSnap, photoSnap] = await Promise.all([
+        db.collection("pickup_requests").where("user_id", "==", uid).get(),
+        db.collection("request_photos").where("user_id", "==", uid).get(),
+      ]);
+      const hasPhoto = new Set(photoSnap.docs.map((d) => d.data().request_id));
+      for (const doc of reqSnap.docs) {
+        if (hasPhoto.has(doc.id)) continue;
+        const data = doc.data();
+        const count = await addWastePhotos(doc.id, uid, data.waste_types);
+        total += 1;
+        log(`✔ ${user.full_name}: ${data.request_code || doc.id} (${(data.waste_types || []).join(", ") || "-"}) · รูป ${count}`, "ok");
+      }
+      await auth.signOut();
+    }
+    log(`เสร็จสิ้น — เพิ่มรูปให้ ${total} คำขอ`, "ok");
+  } catch (err) {
+    console.error(err);
+    log(seedErrorMessage(err), "err");
+  } finally {
+    all.forEach((b) => { b.disabled = false; });
   }
 });
