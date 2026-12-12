@@ -119,6 +119,11 @@
     <div style="font-size:13px; color:#7A7F7A;">ลูกค้าส่งคำขอ (+รูปขยะ) → Admin มอบหมาย → ซาเล้งรับทราบ → ปิดงานพร้อมรูปใบเสร็จกระดาษ (ภาพจำลอง) · ลุงดำ 3 งาน · ป้าแดง 3 งาน · นัดย้อนหลัง 1–7 วัน — ไว้ดูเมนู "ประวัติการรับงาน" ของซาเล้ง · กดซ้ำได้ ได้ชุดใหม่ทุกครั้ง</div>
   </div>
   <button class="btn" id="seedCompletedJobsBtn">สร้างงานที่เสร็จแล้ว + รูปใบเสร็จ ซาเล้งละ 3</button>
+  <div class="card" style="margin-top:16px;">
+    <div style="font-weight:700; margin-bottom:6px;">ที่อยู่ที่บันทึกไว้ของลูกค้าตัวอย่าง — คนละ 1–2 ที่อยู่</div>
+    <div style="font-size:13px; color:#7A7F7A;">เขียน user_addresses ให้ลูกค้าตัวอย่างทั้ง 5 คน (ในนามลูกค้าแต่ละคน) · ทุกที่อยู่อยู่ในพื้นที่ให้บริการ ใช้ส่งคำขอได้ทันที · กดซ้ำ = เขียนทับชุดเดิม</div>
+  </div>
+  <button class="btn" id="seedAddressesBtn">สร้างที่อยู่ให้ลูกค้าตัวอย่าง</button>
   <div class="log" id="log">ยังไม่ได้กด — กดปุ่มด้านบนเพื่อเริ่ม</div>
 
   <div class="text-secondary" style="margin-top:20px;">
@@ -131,6 +136,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 <script src="../firebase-config.js"></script>
 <script src="../auth-helpers.js"></script>
+<script src="../area-helpers.js"></script>
 <script src="../request-code.js"></script>
 <script src="seed.js"></script>
 </body>

@@ -334,9 +334,9 @@ const SALENG_TEST_JOBS = [
   { saleng: 0, user: 3, day: 3, time_slot: "08:00-13:00", sub_district: "รอบเวียง", village_no: "12", address_text: "8 ซอย 2", landmark: "", waste_types: ["พลาสติก", "กระดาษ"], estimated_quantity_description: "กลาง (5–15 กก.)" },
   // ป้าแดง (ริมกก, สันทราย)
   { saleng: 1, user: 1, day: "soon", sub_district: "ริมกก", village_no: "4", address_text: "77 ถ.ริมกก", landmark: "ใกล้สะพาน", waste_types: ["ขวดแก้ว"], estimated_quantity_description: "มาก (>15 กก.)" },
-  { saleng: 1, user: 0, day: 1, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "7", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", waste_types: ["พลาสติก"], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 1, user: 0, day: 1, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "6", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", waste_types: ["พลาสติก"], estimated_quantity_description: "น้อย (<5 กก.)" },
   { saleng: 1, user: 3, day: 2, time_slot: "08:00-13:00", sub_district: "ริมกก", village_no: "9", address_text: "3 ถ.เด่นห้า", landmark: "", waste_types: ["กระดาษ", "เหล็ก"], estimated_quantity_description: "กลาง (5–15 กก.)" },
-  { saleng: 1, user: 2, day: 3, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "2", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", waste_types: ["อลูมิเนียม", "ขวดแก้ว"], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 1, user: 2, day: 3, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "13", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", waste_types: ["อลูมิเนียม", "ขวดแก้ว"], estimated_quantity_description: "น้อย (<5 กก.)" },
 ];
 
 // วันที่เวลาไทย YYYY-MM-DD ของ "วันนี้ + n วัน"
@@ -545,8 +545,8 @@ const COMPLETED_TEST_JOBS = [
   { saleng: 0, user: 3, day: -6, time_slot: "08:00-13:00", sub_district: "เวียง", village_no: "", address_text: "56 ถ.พหลโยธิน", landmark: "ตรงข้ามธนาคาร", items: [["เหล็ก", 12, 50], ["อลูมิเนียม", 1.5, 68]], estimated_quantity_description: "กลาง (5–15 กก.)" },
   // ป้าแดง (ริมกก, สันทราย)
   { saleng: 1, user: 1, day: -2, time_slot: "13:00-18:00", sub_district: "ริมกก", village_no: "4", address_text: "77 ถ.ริมกก", landmark: "ใกล้สะพาน", items: [["ขวดแก้ว", 20, 30]], estimated_quantity_description: "มาก (>15 กก.)" },
-  { saleng: 1, user: 0, day: -4, time_slot: "08:00-13:00", sub_district: "สันทราย", village_no: "7", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", items: [["พลาสติก", 3, 25], ["กระดาษ", 5, 15]], estimated_quantity_description: "น้อย (<5 กก.)" },
-  { saleng: 1, user: 2, day: -7, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "2", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", items: [["อลูมิเนียม", 2, 90], ["เหล็ก", 8, 33]], estimated_quantity_description: "กลาง (5–15 กก.)" },
+  { saleng: 1, user: 0, day: -4, time_slot: "08:00-13:00", sub_district: "สันทราย", village_no: "6", address_text: "15/3 ซอยสันทราย", landmark: "หลังวัด", items: [["พลาสติก", 3, 25], ["กระดาษ", 5, 15]], estimated_quantity_description: "น้อย (<5 กก.)" },
+  { saleng: 1, user: 2, day: -7, time_slot: "13:00-18:00", sub_district: "สันทราย", village_no: "13", address_text: "40 ซอยร่วมใจ", landmark: "ข้างตลาดนัด", items: [["อลูมิเนียม", 2, 90], ["เหล็ก", 8, 33]], estimated_quantity_description: "กลาง (5–15 กก.)" },
 ];
 
 // วาดใบเสร็จกระดาษเขียนมือ (ภาพจำลอง) → JPEG data URL
@@ -724,6 +724,54 @@ completedJobsBtn.addEventListener("click", async () => {
     log(seedErrorMessage(err), "err");
   } finally {
     all.forEach((b) => { b.disabled = false; });
+  }
+});
+
+// ---------- ที่อยู่ที่บันทึกไว้ของลูกค้าตัวอย่าง (user_addresses/{uid}) คนละ 1–2 ที่อยู่ ----------
+// rules ให้เขียนได้เฉพาะเจ้าของ → login เป็นลูกค้าแต่ละคนแล้วเขียนเอง (เหมือนบันทึกจากหน้าโปรไฟล์)
+// ทุกที่อยู่อยู่ในพื้นที่ให้บริการ (ตำบล/หมู่ตาม SERVICE_AREAS) ใช้ส่งคำขอได้ทันที — กดซ้ำ = เขียนทับชุดเดิม
+const USER_ADDRESS_SEED = [
+  { address_1: { sub_district: "เวียง", village_no: "", address_text: "99/1 ถ.พหลโยธิน", landmark: "ใกล้ตลาดสดเทศบาล" },
+    address_2: { sub_district: "รอบเวียง", village_no: "3", address_text: "45 ซ.แม่กรณ์ 2", landmark: "บ้านแม่ (ประตูสีเขียว)" } },
+  { address_1: { sub_district: "ริมกก", village_no: "4", address_text: "77 ถ.ริมกก", landmark: "ใกล้สะพาน" } },
+  { address_1: { sub_district: "รอบเวียง", village_no: "12", address_text: "22/7 ซ.สันโค้ง", landmark: "หน้าหมู่บ้าน" },
+    address_2: { sub_district: "สันทราย", village_no: "13", address_text: "8 ถ.เชียงราย-แม่จัน", landmark: "ร้านค้า (ที่ทำงาน)" } },
+  { address_1: { sub_district: "เวียง", village_no: "", address_text: "56 ถ.ธนาลัย", landmark: "ตรงข้ามธนาคาร" } },
+  { address_1: { sub_district: "สันทราย", village_no: "6", address_text: "15/3 ซ.สันทราย 1", landmark: "หลังวัด" },
+    address_2: { sub_district: "ริมกก", village_no: "2", address_text: "120 หมู่บ้านริมน้ำ", landmark: "ซอยข้างโรงเรียน" } },
+];
+
+const addressesBtn = document.getElementById("seedAddressesBtn");
+addressesBtn.addEventListener("click", async () => {
+  addressesBtn.disabled = true;
+  logEl.innerHTML = "";
+  log(`เริ่มสร้างที่อยู่ให้ลูกค้าตัวอย่าง ${USERS.length} คน...`);
+  try {
+    for (let i = 0; i < USERS.length; i += 1) {
+      const user = USERS[i];
+      const { uid } = await getOrCreateAuthUser(phoneToEmail(user.phone_number), DEMO_PASSWORD);
+      const profileRef = db.collection("user_accounts").doc(uid);
+      if (!(await profileRef.get()).exists) { // ยังไม่มีโปรไฟล์ (ยังไม่เคยกด seed หลัก) — สร้างแบบเดียวกับปุ่มหลัก
+        await profileRef.set({
+          full_name: user.full_name,
+          phone_number: normalizePhone(user.phone_number),
+          status: user.status,
+          created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+      const addr = USER_ADDRESS_SEED[i];
+      // เขียนทั้ง doc (ไม่ merge) — ชุดที่มีแค่ 1 ที่อยู่จะล้างช่องที่ 2 เดิมออก
+      await db.collection("user_addresses").doc(uid).set({ address_1: addr.address_1, ...(addr.address_2 ? { address_2: addr.address_2 } : {}) });
+      const text = [addr.address_1, addr.address_2].filter(Boolean).map((a) => `${a.address_text} · ${formatArea(a)}`).join(" | ");
+      log(`✔ ${user.full_name}: ${text}`, "ok");
+      await auth.signOut();
+    }
+    log(`เสร็จสิ้น — login ลูกค้าด้วยเบอร์ข้างบน + password "${DEMO_PASSWORD}" แล้วดูที่หน้าโปรไฟล์ / ฟอร์มเรียกรถ`, "ok");
+  } catch (err) {
+    console.error(err);
+    log(seedErrorMessage(err), "err");
+  } finally {
+    addressesBtn.disabled = false;
   }
 });
 

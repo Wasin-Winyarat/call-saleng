@@ -675,6 +675,30 @@ test.describe('หน้า seed', () => {
     expect(await emu.listDocs('request_photos')).toHaveLength(typeCount);
   });
 
+  test('ปุ่ม "สร้างที่อยู่ให้ลูกค้าตัวอย่าง" → ลูกค้า 5 คนมี user_addresses คนละ 1–2 ที่อยู่ ในพื้นที่ให้บริการทั้งหมด', async ({ page }) => {
+    await page.route('**/seed/seed.js', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('"Demo1234!"', JSON.stringify(PASSWORD)) });
+    });
+    await page.goto('/seed/index.html');
+    await page.locator('#seedAddressesBtn').click();
+    await expect(page.locator('#log')).toContainText('เสร็จสิ้น', { timeout: 60000 });
+    const docs = await emu.listDocs('user_addresses');
+    const users = await emu.listDocs('user_accounts');
+    const seedPhones = ['0891234567', '0823456789', '0898765432', '0865551234', '0912223344'];
+    for (const phone of seedPhones) {
+      const u = users.find((x) => x.phone_number === phone);
+      expect(u, phone).toBeTruthy();
+      const addr = docs.find((d) => d.id === u.id);
+      expect(addr, phone).toBeTruthy();
+      const list = [addr.address_1, addr.address_2].filter(Boolean);
+      expect(list.length).toBeGreaterThanOrEqual(1);
+      expect(list.length).toBeLessThanOrEqual(2);
+      const problems = await page.evaluate((l) => l.map((a) => addressProblem(a)), list);
+      expect(problems).toEqual(list.map(() => null));
+    }
+  });
+
   test('ปุ่ม "สร้างงานที่เสร็จแล้ว + รูปใบเสร็จ ซาเล้งละ 3" → completed + ใบเสร็จรูป ลุงดำ 3 + ป้าแดง 3 → ขึ้นในประวัติการรับงาน', async ({ page, seed }) => {
     await page.route('**/seed/seed.js', async (route) => {
       const res = await route.fetch();
