@@ -100,6 +100,29 @@ test.describe('ลูกค้า — แยกข้อมูลระหว่
     expectDenied(await asUser.create(A.idToken, 'chat_messages/fake2', { request_id: id, sender_role: 'user', sender_id: seed.users.B.uid, message_text: 'x' }));
     expectAllowed(await asUser.create(A.idToken, 'chat_messages/ok', { request_id: id, sender_role: 'user', sender_id: A.uid, message_text: 'x' }));
   });
+
+  test('งานเสร็จสิ้นแล้วส่งแชทไม่ได้ทุกฝ่าย (ลูกค้า / ซาเล้ง / Admin) — งานที่ยังไม่เสร็จส่งได้', async ({ seed }) => {
+    const { matchedTo } = require('../lib/seed');
+    const { A } = seed.users;
+    const { S1 } = seed.salengs;
+    const admin = seed.admin;
+    const done = await createRequest(A, { status: 'completed', ...matchedTo(S1, { channel: 'admin_assign' }) });
+    const live = await createRequest(A, { status: 'confirmed', ...matchedTo(S1, { channel: 'admin_assign' }) });
+    const userMsg = (id) => ({ request_id: id, sender_role: 'user', sender_id: A.uid, message_text: 'x' });
+    const adminMsg = (id) => ({ request_id: id, sender_role: 'admin', sender_id: admin.uid, message_text: 'x' });
+    const salengMsg = (id) => ({ request_id: id, saleng_id: S1.uid, sender_role: 'saleng', sender_id: S1.uid, message_text: 'x' });
+    const adminToSaleng = (id) => ({ request_id: id, saleng_id: S1.uid, sender_role: 'admin', sender_id: admin.uid, message_text: 'x' });
+
+    expectDenied(await asUser.create(A.idToken, 'chat_messages/d1', userMsg(done)));
+    expectDenied(await asUser.create(admin.idToken, 'chat_messages/d2', adminMsg(done)));
+    expectDenied(await asUser.create(S1.idToken, 'saleng_chat_messages/d3', salengMsg(done)));
+    expectDenied(await asUser.create(admin.idToken, 'saleng_chat_messages/d4', adminToSaleng(done)));
+
+    expectAllowed(await asUser.create(A.idToken, 'chat_messages/l1', userMsg(live)));
+    expectAllowed(await asUser.create(admin.idToken, 'chat_messages/l2', adminMsg(live)));
+    expectAllowed(await asUser.create(S1.idToken, 'saleng_chat_messages/l3', salengMsg(live)));
+    expectAllowed(await asUser.create(admin.idToken, 'saleng_chat_messages/l4', adminToSaleng(live)));
+  });
 });
 
 test.describe('ลูกค้า — สร้าง/แก้/ลบคำขอ', () => {

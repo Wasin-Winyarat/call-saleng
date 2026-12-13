@@ -15,6 +15,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // แชทปิดเมื่องานเสร็จสิ้น (ทั้งแชทลูกค้า↔Admin และซาเล้ง↔Admin) — คำขอที่ไม่มีอยู่ไม่บล็อก (พฤติกรรมเดิม)
+    function chatOpenFor(requestId) {
+      return requestId is string &&
+        (!exists(/databases/$(database)/documents/pickup_requests/$(requestId)) ||
+         get(/databases/$(database)/documents/pickup_requests/$(requestId)).data.status != 'completed');
+    }
+
     function isAdmin() {
       return request.auth != null &&
         exists(/databases/$(database)/documents/admin_accounts/$(request.auth.uid));
@@ -311,6 +318,7 @@ service cloud.firestore {
       allow read: if isAdmin() || isOwner(resource.data.saleng_id);
       allow create: if request.auth != null &&
         request.resource.data.sender_id == request.auth.uid &&
+        chatOpenFor(request.resource.data.request_id) &&
         (
           (request.resource.data.sender_role == 'admin' && isAdmin()) ||
           (request.resource.data.sender_role == 'saleng' &&
@@ -332,6 +340,7 @@ service cloud.firestore {
       // (อ่านยังถูกจำกัดด้วย allow read ข้างบนตามปกติ) แค่ user อาจแนบข้อความผิด request_id ได้
       allow create: if request.auth != null &&
         request.resource.data.sender_id == request.auth.uid &&
+        chatOpenFor(request.resource.data.request_id) &&
         (
           (request.resource.data.sender_role == 'admin' && isAdmin()) ||
           (request.resource.data.sender_role == 'user' && !isAdmin())

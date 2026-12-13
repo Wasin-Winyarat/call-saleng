@@ -107,6 +107,8 @@ Collection อื่นที่มีอยู่ใน `database-schema.md` �
 - `completed` — ซาเล้งกด "ปิดงาน" พร้อมส่งใบเสร็จ (`receipts/{id}`) ใน batch เดียว — rules ไม่ให้ปิดงานโดยไม่มีใบเสร็จ; Admin บันทึกยอดขายจากรูปใบเสร็จได้ (ไม่บังคับ) เป็น map `sales_record` บนคำขอ {items, total_weight_kg, total_amount, platform_fee_amount, user_received_amount, recorded_by/_name/_at} ([webapp/admin/dashboard/sales-record.js](webapp/admin/dashboard/sales-record.js)) — ลูกค้าไม่เห็นส่วนนี้
 - `cancelled` — admin กด "Reject" พร้อม `cancel_reason`
 
+แชทปิดเมื่องาน `completed`: rules ปฏิเสธการสร้าง `chat_messages`/`saleng_chat_messages` ของคำขอที่เสร็จแล้วทุกฝ่าย (`chatOpenFor()` ใน firestore.rules) และหน้าแชทซ่อนช่องพิมพ์ (`closeChat()`) — ข้อความอัตโนมัติใหม่ต้องไม่เขียนลงคำขอที่ completed
+
 ข้อจำกัดที่รู้อยู่: กำหนดเวลาปฏิเสธ/ยกเลิกของซาเล้ง (12 ชม.) และโควตาคิว ตรวจฝั่ง client เท่านั้น (rules ตรวจแค่ว่าเปลี่ยนสถานะ/field ได้ตามสิทธิ์) และ rules ไม่ได้บังคับเรื่องตำบลตอนซาเล้งอ่านงานเปิด
 
 ### ข้อห้าม — ห้ามใส่คีย์ลงไฟล์ที่ push

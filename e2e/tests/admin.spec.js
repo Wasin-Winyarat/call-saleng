@@ -1,5 +1,5 @@
 // ฝั่ง Admin: login / Confirm / Reject (ต้องมีเหตุผล) / แก้วัน-เวลานัด / แชทกับลูกค้า
-const { test, expect, loginUser, loginAdmin, openAdminCard, enableSelfPick } = require('../lib/fixtures');
+const { test, expect, loginUser, loginAdmin, openAdminCard, enableSelfPick, loginSaleng } = require('../lib/fixtures');
 const { createRequest, futureDate, PASSWORD } = require('../lib/seed');
 const emu = require('../lib/emulator');
 
@@ -261,4 +261,19 @@ test('งานที่เสร็จแล้วไม่มีปุ่ม/�
   await expect(page.locator('#chatCta')).toHaveCount(0);
   await page.goto(`/request-detail/index.html?id=${open}`);
   await expect(page.locator('#chatCta')).toBeVisible();
+
+  // เปิด URL แชทของงานที่เสร็จแล้วตรงๆ: อ่านข้อความเก่าได้ แต่ไม่มีช่องพิมพ์
+  await page.goto(`/chat/index.html?id=${done}`);
+  await expect(page.locator('#chatThread .chat-bubble')).toHaveCount(2);
+  await expect(page.locator('#chatClosed')).toContainText('เสร็จสิ้นแล้ว');
+  await expect(page.locator('#chatForm')).toBeHidden();
+  await page.goto(`/chat/index.html?id=${open}`);
+  await expect(page.locator('#chatForm')).toBeVisible();
+  await expect(page.locator('#chatClosed')).toHaveCount(0);
+
+  // ซาเล้งเปิดแชทของงานที่ปิดแล้วตรงๆ ก็ไม่มีช่องพิมพ์
+  await loginSaleng(page, seed.salengs.S1);
+  await page.goto(`/saleng/chat/index.html?id=${done}`);
+  await expect(page.locator('#chatClosed')).toContainText('ประวัติการรับงาน');
+  await expect(page.locator('#chatForm')).toBeHidden();
 });

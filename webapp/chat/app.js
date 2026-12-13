@@ -20,6 +20,7 @@ const backLink = document.getElementById("backLink");
 const toast = document.getElementById("toast");
 
 let currentUserId = null;
+let chatClosed = false;
 
 function showToast(message, isError = false) {
   toast.textContent = message;
@@ -34,6 +35,19 @@ backLink.addEventListener("click", (e) => {
     window.history.back();
   }
 });
+
+// งานเสร็จสิ้นแล้ว = ปิดแชท (ซ่อนช่องพิมพ์ ยังอ่านข้อความเก่าได้) — rules ปฏิเสธการส่งด้วยอีกชั้น
+function closeChat() {
+  if (chatClosed) return;
+  chatClosed = true;
+  chatInput.disabled = true;
+  chatForm.hidden = true;
+  const note = document.createElement("div");
+  note.className = "chat-closed";
+  note.id = "chatClosed";
+  note.innerHTML = `คำขอนี้เสร็จสิ้นแล้ว แชทจึงปิด — <a href="${detailUrl(requestId)}">ดูรายละเอียดและใบเสร็จ</a>`;
+  chatForm.after(note);
+}
 
 function showNotFound() {
   requestSummary.textContent = "";
@@ -77,6 +91,10 @@ auth.onAuthStateChanged(async (user) => {
   }
   updateSendState();
   subscribeMessages();
+  // ติดตามสถานะคำขอ — งานเสร็จระหว่างเปิดหน้านี้อยู่ก็ปิดช่องพิมพ์ทันที
+  db.collection("pickup_requests").doc(requestId).onSnapshot((doc) => {
+    if (doc.exists && doc.data().status === "completed") closeChat();
+  }, (err) => console.error(err));
 });
 
 function subscribeMessages() {
@@ -138,7 +156,7 @@ chatInput.addEventListener("input", updateSendState);
 chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = chatInput.value.trim();
-  if (!text || !currentUserId) return;
+  if (!text || !currentUserId || chatClosed) return;
 
   chatInput.value = "";
   updateSendState();
