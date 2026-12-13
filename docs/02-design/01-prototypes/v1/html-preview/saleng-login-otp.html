@@ -2,82 +2,111 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>Saleng — เข้าสู่ระบบ/สมัครสมาชิก</title>
+<title>Saleng — เข้าสู่ระบบ/สมัครเป็นซาเล้ง</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="page-label">11 · <b>Saleng — เข้าสู่ระบบ/สมัครสมาชิก (เบอร์โทร/OTP)</b> · <a href="index.html">← กลับหน้ารวม</a></div>
+<!-- ปรับปรุง 2026-12-13: ตั้งแต่ 2026-11-07 ซาเล้งไม่ใช้ OTP แล้ว — login ด้วยเบอร์โทร + รหัสผ่าน / สมัครพร้อมเอกสารให้ Admin ตรวจ
+     (คงชื่อไฟล์ saleng-login-otp.html ไว้เพื่อไม่ให้ลิงก์เดิมเสีย) -->
+<div class="page-label">11 · <b>Saleng — เข้าสู่ระบบ/สมัครเป็นซาเล้ง (เบอร์โทร + รหัสผ่าน)</b> · <a href="index.html">← กลับหน้ารวม</a></div>
 
 <div class="phone-frame">
   <div class="phone-screen">
-    <div class="screen-scroll" style="padding-top:40px; text-align:center;">
+    <div class="screen-scroll" style="padding-top:40px;">
 
-      <div style="font-size:44px; margin-bottom:6px;">🚛♻️</div>
-      <div style="font-weight:700; font-size:18px; color:var(--color-primary-700);">กรีนซาเล้ง</div>
-      <div class="caption" style="margin:4px 0 2px;">บริการเก็บขยะรีไซเคิล — อนุรักษ์สิ่งแวดล้อม ชุมชนสะอาด</div>
-      <div class="caption" style="font-weight:700; color:var(--color-text-primary); margin-bottom:24px;">สำหรับคนขับรถซาเล้ง</div>
+      <div style="text-align:center;">
+        <div style="font-size:44px; margin-bottom:6px;">🚛♻️</div>
+        <div style="font-weight:700; font-size:18px; color:var(--color-primary-700);">กรีนซาเล้ง</div>
+        <div class="caption" style="font-weight:700; color:var(--color-text-primary); margin:4px 0 24px;">🛺 สำหรับซาเล้ง</div>
+      </div>
 
       <div class="segmented">
         <button id="tabLogin" class="active" onclick="setMode('login')">เข้าสู่ระบบ</button>
-        <button id="tabSignup" onclick="setMode('signup')">สมัครเป็นสาเล้ง</button>
+        <button id="tabSignup" onclick="setMode('signup')">สมัครเป็นซาเล้ง</button>
       </div>
 
-      <div style="text-align:left;">
-        <!-- STEP 1: phone -->
-        <div id="step1">
-          <div class="field">
-            <label>เบอร์โทรศัพท์</label>
-            <input type="tel" placeholder="08X-XXX-XXXX">
-            <div class="hint">เราจะส่งรหัส OTP ไปยังเบอร์นี้</div>
-          </div>
-          <button class="btn btn-primary" onclick="showStep(2)">ขอรหัส OTP</button>
+      <!-- เข้าสู่ระบบ: เบอร์โทร + รหัสผ่าน -->
+      <div id="loginForm">
+        <div class="field">
+          <label>เบอร์โทรศัพท์</label>
+          <input type="tel" placeholder="08X-XXX-XXXX">
+        </div>
+        <div class="field">
+          <label>รหัสผ่าน</label>
+          <input type="password" placeholder="รหัสผ่าน">
+        </div>
+        <button class="btn btn-primary" onclick="onLogin()">เข้าสู่ระบบ</button>
+        <div class="caption" style="margin-top:14px; text-align:center;">ยังไม่มีบัญชีซาเล้ง? <a class="link" href="#" onclick="setMode('signup'); return false;">สมัครเป็นซาเล้ง</a></div>
+      </div>
+
+      <!-- สมัคร: ข้อมูลส่วนตัว / รถและพื้นที่รับงาน / เอกสาร -->
+      <div id="signupForm" style="display:none;">
+        <div class="caption" style="margin-bottom:12px;">Admin จะตรวจสอบข้อมูลก่อนเปิดให้รับงาน</div>
+
+        <div class="h2" style="font-size:15px; margin-bottom:8px;">ข้อมูลส่วนตัว</div>
+        <div class="field">
+          <label>ชื่อ-นามสกุล *</label>
+          <input type="text" placeholder="เช่น สมชาย ขยันดี">
+        </div>
+        <div class="field">
+          <label>เบอร์โทรศัพท์ *</label>
+          <input type="tel" placeholder="08X-XXX-XXXX">
+          <div class="hint">ใช้เข้าสู่ระบบ และแสดงให้ลูกค้าเห็นหลัง Admin ยืนยันงาน</div>
+        </div>
+        <div class="field">
+          <label>รหัสผ่าน *</label>
+          <input type="password" placeholder="อย่างน้อย 6 ตัวอักษร">
+        </div>
+        <div class="field">
+          <label>ยืนยันรหัสผ่าน *</label>
+          <input type="password" placeholder="กรอกรหัสผ่านอีกครั้ง">
         </div>
 
-        <!-- STEP 2: otp -->
-        <div id="step2" style="display:none;">
-          <label style="display:block; font-weight:600; margin-bottom:10px;">กรอกรหัส OTP 6 หลัก</label>
-          <div class="otp-row">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
-            <input class="otp-box" maxlength="1" inputmode="numeric">
+        <div class="h2" style="font-size:15px; margin-bottom:8px;">รถและพื้นที่รับงาน</div>
+        <div class="field">
+          <label>ทะเบียนรถ *</label>
+          <input type="text" placeholder="เช่น 1กข 1234 เชียงราย">
+        </div>
+        <div class="field">
+          <label>ตำบลที่รับงาน * (เลือกได้หลายตำบล)</label>
+          <div class="chip-row" style="margin-bottom:0; flex-wrap:wrap;">
+            <div class="chip active" onclick="this.classList.toggle('active')">เวียง</div>
+            <div class="chip" onclick="this.classList.toggle('active')">รอบเวียง</div>
+            <div class="chip" onclick="this.classList.toggle('active')">ริมกก</div>
+            <div class="chip" onclick="this.classList.toggle('active')">สันทราย</div>
           </div>
-          <div class="caption" style="margin-bottom:16px;">ขอรหัสใหม่ได้ใน 00:60</div>
-          <button class="btn btn-primary" onclick="onConfirmOtp()">ยืนยัน</button>
+          <div class="hint">4 ตำบลในเขตเทศบาลนครเชียงราย — Admin มอบหมายงานตำบลเดียวกับคุณก่อน</div>
         </div>
 
-        <!-- STEP 3: signup extra info -->
-        <div id="step3" style="display:none;">
-          <div class="field">
-            <label>ชื่อ-นามสกุล</label>
-            <input type="text" placeholder="เช่น สมชาย ใจดี">
+        <div class="h2" style="font-size:15px; margin-bottom:8px;">เอกสารประกอบการสมัคร</div>
+        <div class="field">
+          <label>รูปรถซาเล้ง (เห็นป้ายทะเบียน) *</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <div class="photo-thumb">🛺</div>
+            <button class="btn btn-secondary" style="width:auto; padding:0 14px;">เลือกรูป</button>
           </div>
-          <div class="field">
-            <label>พื้นที่ที่สนใจรับงาน (เลือกได้หลายรายการ)</label>
-            <div class="chip-row" style="margin-bottom:0;">
-              <div class="chip active">รอบเวียง</div>
-              <div class="chip">เวียง</div>
-              <div class="chip active">รอบเวียง(2)</div>
-              <div class="chip">แม่ยาว</div>
-              <div class="chip">นางแล</div>
-            </div>
-            <div class="hint">แก้ไขภายหลังได้ที่โปรไฟล์</div>
+        </div>
+        <div class="field">
+          <label>รูปบัตรประชาชน *</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <div class="photo-thumb">🪪</div>
+            <button class="btn btn-secondary" style="width:auto; padding:0 14px;">เลือกรูป</button>
           </div>
-          <button class="btn btn-primary" onclick="onSubmitSignup()">ส่งสมัคร</button>
-          <div class="caption" style="margin-top:14px;">หลังส่งสมัคร บัญชีของคุณจะรอการตรวจสอบจาก Admin ก่อนจึงจะเริ่มรับงานได้</div>
+          <div class="hint">⚠️ ระบบทดสอบ — ห้ามอัปโหลดบัตรประชาชนจริง ใช้รูปจำลองแทน · รูปนี้เห็นได้เฉพาะคุณและ Admin</div>
         </div>
 
-        <!-- done note -->
-        <div id="stepDone" style="display:none; text-align:center; padding-top:12px;">
-          <div style="font-size:36px;">✅</div>
-          <div style="font-weight:700; margin:8px 0 4px;" id="doneTitle">เข้าสู่ระบบสำเร็จ</div>
-          <div class="caption" id="doneDesc">ตัวอย่าง prototype — หน้านี้จะนำทางไปหน้าถัดไปตามผลอนุมัติจริง</div>
-        </div>
+        <button class="btn btn-primary" onclick="onSubmitSignup()">ส่งใบสมัคร</button>
+        <div class="caption" style="margin-top:14px; text-align:center;">มีบัญชีซาเล้งอยู่แล้ว? <a class="link" href="#" onclick="setMode('login'); return false;">เข้าสู่ระบบ</a></div>
+      </div>
+
+      <!-- done note -->
+      <div id="stepDone" style="display:none; text-align:center; padding-top:12px;">
+        <div style="font-size:36px;">✅</div>
+        <div style="font-weight:700; margin:8px 0 4px;" id="doneTitle">เข้าสู่ระบบสำเร็จ</div>
+        <div class="caption" id="doneDesc"></div>
       </div>
 
     </div>
@@ -85,37 +114,26 @@
 </div>
 
 <script>
-let mode = 'login';
+function show(id) {
+  ['loginForm', 'signupForm', 'stepDone'].forEach((x) => {
+    document.getElementById(x).style.display = x === id ? 'block' : 'none';
+  });
+}
 function setMode(m) {
-  mode = m;
-  document.getElementById('tabLogin').classList.toggle('active', m==='login');
-  document.getElementById('tabSignup').classList.toggle('active', m==='signup');
-  showStep(1);
+  document.getElementById('tabLogin').classList.toggle('active', m === 'login');
+  document.getElementById('tabSignup').classList.toggle('active', m === 'signup');
+  show(m === 'login' ? 'loginForm' : 'signupForm');
 }
-function showStep(n) {
-  document.getElementById('step1').style.display = n===1 ? 'block' : 'none';
-  document.getElementById('step2').style.display = n===2 ? 'block' : 'none';
-  document.getElementById('step3').style.display = n===3 ? 'block' : 'none';
-  document.getElementById('stepDone').style.display = n==='done' ? 'block' : 'none';
-}
-function onConfirmOtp() {
-  if (mode === 'signup') {
-    showStep(3);
-  } else {
-    document.getElementById('doneTitle').textContent = 'เข้าสู่ระบบสำเร็จ';
-    document.getElementById('doneDesc').textContent = 'ถ้าบัญชีผ่านการอนุมัติแล้ว → ไปหน้ารายการคำขอที่เปิดอยู่ / ถ้ายังไม่อนุมัติ → ไปหน้ารอ Admin อนุมัติ';
-    showStep('done');
-  }
+function onLogin() {
+  document.getElementById('doneTitle').textContent = 'เข้าสู่ระบบสำเร็จ';
+  document.getElementById('doneDesc').textContent = 'ไปหน้า "งานของฉัน" — ถ้าบัญชียังรออนุมัติ / ไม่อนุมัติ / ถูกระงับ หน้านั้นแสดงสถานะบัญชีแทนรายการงาน';
+  show('stepDone');
 }
 function onSubmitSignup() {
   document.getElementById('doneTitle').textContent = 'ส่งใบสมัครสำเร็จ';
-  document.getElementById('doneDesc').textContent = 'ระบบจะนำทางไปหน้า "รอ Admin อนุมัติบัญชี" เสมอสำหรับบัญชีใหม่';
-  showStep('done');
+  document.getElementById('doneDesc').textContent = 'บัญชีใหม่รอ Admin ตรวจเอกสารและอนุมัติก่อนเสมอ (ดูหน้า #12)';
+  show('stepDone');
 }
-// otp auto-advance
-document.querySelectorAll('.otp-box').forEach((el,i,list)=>{
-  el.addEventListener('input', ()=>{ if (el.value && list[i+1]) list[i+1].focus(); });
-});
 </script>
 </body>
 </html>

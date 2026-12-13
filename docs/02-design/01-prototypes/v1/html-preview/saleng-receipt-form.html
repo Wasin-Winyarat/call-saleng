@@ -2,171 +2,96 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>Saleng — ฟอร์มส่งใบเสร็จ</title>
+<title>Saleng — แนบใบเสร็จ + ปิดงาน</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+  .receipt-photo {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 220px; border: 2px dashed var(--color-neutral-300);
+    border-radius: var(--radius-md); background: var(--color-neutral-bg);
+    cursor: pointer; overflow: hidden; margin-bottom: 8px;
+  }
+  .receipt-photo img { width: 100%; display: block; }
+  .receipt-photo-empty { color: var(--color-text-secondary); font-size: 15px; text-align: center; padding: 16px; }
+</style>
 </head>
 <body>
-<div class="page-label">16 · <b>Saleng — ฟอร์มส่งใบเสร็จ</b> · <a href="index.html">← กลับหน้ารวม</a></div>
+<!-- ปรับปรุง 2026-12-13: ตั้งแต่ 2026-12-12 ปิดงาน = แนบรูปใบเสร็จที่เขียนด้วยมือ 1 รูป (บังคับ)
+     ไม่มีการกรอกประเภท/น้ำหนัก/ราคา ไม่คำนวณค่าเรียกเก็บ ไม่มีช่องทาง settle (คงชื่อไฟล์เดิมไว้) -->
+<div class="page-label">16 · <b>Saleng — แนบใบเสร็จ + ปิดงาน (modal บนหน้า "งานของฉัน")</b> · <a href="index.html">← กลับหน้ารวม</a></div>
 
 <div class="phone-frame">
   <div class="phone-screen">
     <div class="screen-scroll">
-
-      <div class="header-back">
-        <div class="back-chevron" onclick="location.href='saleng-job-current-status.html'">←</div>
-        <div>
-          <div class="header-back-title">ส่งใบเสร็จ</div>
-          <div class="header-back-subtitle">คำขอ #SL-2607</div>
+      <!-- พื้นหลัง: การ์ดงานในหน้า "งานของฉัน" (#15) ที่กด "✔️ ปิดงาน (รับขยะเรียบร้อย)" -->
+      <div class="h1" style="font-size:20px; margin-bottom:12px;">งานของฉัน</div>
+      <div class="card">
+        <div class="job-card-title">SJ09122601 · 13 ธ.ค. · 08:00–13:00</div>
+        <div class="job-card-meta">เวียง หมู่ 2 · พลาสติก, กระดาษ</div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary" onclick="openModal()">✔️ ปิดงาน (รับขยะเรียบร้อย)</button>
         </div>
       </div>
-
-      <div class="section-header">
-        <div class="h2">รายการขยะ</div>
-        <a class="link" href="#" onclick="addLine(); return false;">+ เพิ่มรายการ</a>
-      </div>
-
-      <div id="lineItems"></div>
-
-      <a class="link body-sm" href="#" onclick="addLine(); return false;">+ เพิ่มรายการ</a>
-
-      <div class="summary-divider"></div>
-      <div class="summary-row"><span>รวมมูลค่าขยะ</span><span id="subtotal">0 บาท</span></div>
-      <div class="summary-row"><span>ค่าธรรมเนียมบริการ (20 บาท/คำขอ)</span><span class="text-danger">-20 บาท</span></div>
-      <div class="summary-row total"><span>ยอดที่ user จะได้รับ</span><span class="text-success" id="total">0 บาท</span></div>
-      <div class="caption" style="margin:8px 0 24px;">ค่าธรรมเนียม 20 บาทนี้หักจากยอดที่ user ได้รับ ไม่ใช่หักเพิ่มจากคุณ — คุณต้อง settle ค่าธรรมเนียมนี้กับ platform ตามช่องทางที่เลือกด้านล่าง</div>
-
-      <div class="h2" style="margin-bottom:12px;">ช่องทางชำระค่าธรรมเนียม</div>
-
-      <div class="choice-card" onclick="selectChannel('wallet')" id="chWallet">
-        <div class="choice-card-icon">👛</div>
-        <div class="choice-card-body">
-          <div class="choice-card-title">หักจาก Wallet</div>
-          <div class="choice-card-meta">ยอดคงเหลือ: 35 บาท</div>
-        </div>
-        <div class="choice-card-check">✓</div>
-      </div>
-
-      <div class="choice-card" onclick="selectChannel('transfer')" id="chTransfer">
-        <div class="choice-card-icon">🏦</div>
-        <div class="choice-card-body">
-          <div class="choice-card-title">โอนเงินเอง</div>
-          <div class="choice-card-meta">แนบสลิปโอนเงิน</div>
-        </div>
-        <div class="choice-card-check">✓</div>
-      </div>
-      <div id="transferSub" style="display:none; margin:-4px 0 10px 44px;">
-        <div class="photo-thumb" style="margin-bottom:8px;">📎<br></div>
-        <input type="text" placeholder="เลขอ้างอิงการโอน (ไม่บังคับ)" style="width:100%; padding:10px; border-radius:12px; border:1.5px solid var(--color-neutral-300); font-family:inherit;">
-      </div>
-
-      <div class="choice-card" onclick="selectChannel('cash')" id="chCash">
-        <div class="choice-card-icon">🏪</div>
-        <div class="choice-card-body">
-          <div class="choice-card-title">หักเงินสดหน้าร้านเครือข่าย</div>
-          <div class="choice-card-meta">ชำระตอนนำขยะไปขายต่อที่ร้านในเครือข่าย platform</div>
-        </div>
-        <div class="choice-card-check">✓</div>
-      </div>
-
     </div>
 
-    <div class="sticky-footer">
-      <button class="btn btn-primary" id="submitBtn" disabled onclick="submitReceipt()">ส่งใบเสร็จ</button>
-    </div>
+    <!-- modal แนบใบเสร็จ -->
+    <div class="modal-overlay open" id="receiptModal">
+      <div class="modal-box">
+        <div class="modal-title">🧾 แนบใบเสร็จ + ปิดงาน</div>
+        <div class="modal-desc">ถ่ายรูปใบเสร็จที่ให้ลูกค้า (บังคับ) — ส่งแล้วแก้ไขไม่ได้</div>
 
-    <div class="modal-overlay" id="doneModal">
-      <div class="modal-box" style="text-align:center;">
-        <div style="font-size:32px; margin-bottom:8px;">🎉</div>
-        <div class="modal-title">ปิดงานสำเร็จ</div>
-        <div class="modal-desc">ยอดสุทธิที่ user ได้รับ: <b id="doneTotal">0 บาท</b></div>
+        <label class="receipt-photo" for="receiptPhotoInput">
+          <input type="file" id="receiptPhotoInput" accept="image/*" capture="environment" hidden>
+          <img id="receiptPhotoPreview" alt="รูปใบเสร็จ" hidden>
+          <span class="receipt-photo-empty" id="receiptPhotoEmpty">📷 แตะเพื่อถ่าย / เลือกรูปใบเสร็จ</span>
+        </label>
+        <div class="caption" id="receiptPhotoHint" style="margin-bottom:12px;"></div>
+
         <div class="modal-actions">
-          <button class="btn btn-primary" onclick="location.href='saleng-job-list.html'">กลับหน้าแรก</button>
+          <button class="btn btn-primary" id="receiptSubmitBtn" disabled onclick="submitReceipt()">ส่งใบเสร็จ + ปิดงาน</button>
+          <button class="btn btn-text-secondary" onclick="closeModal()">กลับ</button>
         </div>
       </div>
     </div>
+
+    <div class="toast" id="toast">ส่งใบเสร็จและปิดงานแล้ว ขอบคุณครับ</div>
   </div>
 </div>
 
 <script>
-const WASTE_TYPES = ['กระดาษ','พลาสติก','เหล็ก','อลูมิเนียม','ขวดแก้ว','อื่นๆ ระบุเอง'];
-let lineCount = 0;
-let selectedChannel = null;
+const input = document.getElementById('receiptPhotoInput');
+const preview = document.getElementById('receiptPhotoPreview');
+const empty = document.getElementById('receiptPhotoEmpty');
+const hint = document.getElementById('receiptPhotoHint');
+const submitBtn = document.getElementById('receiptSubmitBtn');
 
-function addLine() {
-  lineCount++;
-  const id = 'line' + lineCount;
-  const wrap = document.createElement('div');
-  wrap.className = 'line-item';
-  wrap.id = id;
-  wrap.innerHTML = `
-    <div class="line-item-row">
-      <div class="line-item-fields">
-        <select onchange="recalc()">
-          <option value="">เลือกประเภทขยะ</option>
-          ${WASTE_TYPES.map(t=>`<option>${t}</option>`).join('')}
-        </select>
-        <div class="two-col">
-          <input type="number" placeholder="น้ำหนัก (กก.)" min="0" step="0.1" onchange="recalc()">
-          <input type="number" placeholder="ราคารวม (บาท)" min="0" class="price-input" onchange="recalc()">
-        </div>
-        <div class="hint">กรอกราคาที่ตกลงกับ user จริง</div>
-      </div>
-      <button class="line-item-remove" onclick="removeLine('${id}')">🗑️</button>
-    </div>
-  `;
-  document.getElementById('lineItems').appendChild(wrap);
-  toggleRemoveButtons();
-  recalc();
-}
+function openModal() { document.getElementById('receiptModal').classList.add('open'); }
+function closeModal() { document.getElementById('receiptModal').classList.remove('open'); }
 
-function removeLine(id) {
-  const el = document.getElementById(id);
-  if (el) el.remove();
-  toggleRemoveButtons();
-  recalc();
-}
-
-function toggleRemoveButtons() {
-  const items = document.querySelectorAll('.line-item');
-  items.forEach(item => {
-    item.querySelector('.line-item-remove').style.display = items.length > 1 ? 'block' : 'none';
-  });
-}
-
-function selectChannel(ch) {
-  selectedChannel = ch;
-  ['wallet','transfer','cash'].forEach(c => {
-    document.getElementById('ch' + c.charAt(0).toUpperCase() + c.slice(1)).classList.toggle('selected', c === ch);
-  });
-  document.getElementById('transferSub').style.display = ch === 'transfer' ? 'block' : 'none';
-  recalc();
-}
-
-function recalc() {
-  let subtotal = 0;
-  document.querySelectorAll('.price-input').forEach(inp => { subtotal += Number(inp.value) || 0; });
-  const total = Math.max(subtotal - 20, 0);
-  document.getElementById('subtotal').textContent = subtotal.toLocaleString() + ' บาท';
-  document.getElementById('total').textContent = total.toLocaleString() + ' บาท';
-
-  const hasValidLine = Array.from(document.querySelectorAll('.line-item')).some(item => {
-    const sel = item.querySelector('select').value;
-    const w = item.querySelectorAll('input[type=number]')[0].value;
-    const p = item.querySelectorAll('input[type=number]')[1].value;
-    return sel && w && p;
-  });
-  document.getElementById('submitBtn').disabled = !(hasValidLine && selectedChannel);
-}
+input.addEventListener('change', () => {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    preview.src = reader.result;
+    preview.hidden = false;
+    empty.hidden = true;
+    hint.textContent = 'แตะรูปเพื่อถ่ายใหม่';
+    submitBtn.disabled = false;
+  };
+  reader.readAsDataURL(file);
+});
 
 function submitReceipt() {
-  document.getElementById('doneTotal').textContent = document.getElementById('total').textContent;
-  document.getElementById('doneModal').classList.add('open');
+  if (submitBtn.disabled) return;
+  closeModal();
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
 }
-
-addLine();
 </script>
 </body>
 </html>
