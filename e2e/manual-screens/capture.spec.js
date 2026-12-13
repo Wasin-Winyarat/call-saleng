@@ -118,6 +118,10 @@ async function seedDemo(browser) {
       name, price_per_kg: price, is_active: name !== 'ทองแดง', display_order: i, created_at: new Date(), updated_at: new Date(now - i * HOUR),
     });
   }
+  // ของที่ไม่ได้ซื้อเป็นกิโล → ราคาเป็นข้อความ
+  await emu.setDoc('waste_types/demo_wt_text', {
+    name: 'เครื่องใช้ไฟฟ้าเก่า', price_per_kg: null, price_text: 'ตามสภาพ 50–300 บาท/ชิ้น', is_active: true, display_order: WASTE.length, created_at: new Date(), updated_at: new Date(now - 8 * HOUR),
+  });
 
   // ---- คำขอของลูกค้า A (สมหญิง) ----
   const r1 = await createRequest(A, {
@@ -205,6 +209,19 @@ async function seedDemo(browser) {
   await emu.setDoc(`saleng_documents/${PENDING.uid}_id_card_photo`, { saleng_id: PENDING.uid, doc_type: 'id_card_photo', image_data: dataUrl(img.idCard), uploaded_at: new Date() });
   await mergeDoc(`saleng_accounts/${SUSPENDED.uid}`, { suspend_reason: 'ยกเลิกงานหลังยืนยันบ่อยครั้ง กรุณาติดต่อ Admin' });
 
+  // รหัสคำขอแบบจริง (ตัวย่อชื่อ + ddmmyy เวลาไทย + ลำดับของวัน) — ไม่งั้นการ์ดแสดง #XXXXXX จาก doc id
+  const INITIALS = { [A.uid]: 'SJ', [B.uid]: 'SR' };
+  const perDay = {};
+  const reqs = (await emu.listDocs('pickup_requests'))
+    .map((r) => ({ ...r, t: new Date(r.created_at).getTime() }))
+    .sort((a, b) => a.t - b.t);
+  for (const r of reqs) {
+    const th = new Date(r.t + 7 * HOUR);
+    const key = `${String(th.getUTCDate()).padStart(2, '0')}${String(th.getUTCMonth() + 1).padStart(2, '0')}${String(th.getUTCFullYear()).slice(2)}`;
+    perDay[key] = (perDay[key] || 0) + 1;
+    await mergeDoc(`pickup_requests/${r.id}`, { request_code: `${INITIALS[r.user_id] || 'XX'}${key}${String(perDay[key]).padStart(2, '0')}`, request_date_key: key, request_seq: perDay[key] });
+  }
+
   return { ...ctx, img };
 }
 
@@ -263,6 +280,9 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.goto('/tracking/index.html');
     await page.locator('#requestList .request-card').first().waitFor(); // แท็บเริ่มต้น = กำลังดำเนินการ
     await shot(page, 'user-08-tracking', { fullPage: true });
+    await page.locator('.track-tab[data-group="all"]').click(); // แท็บประวัติ = การ์ดย่อทุกรายการ
+    await page.locator('#requestList .request-card.compact').first().waitFor();
+    await shot(page, 'user-15-tracking-history');
 
     await page.goto('/request-detail/index.html?id=demo_r1_pending');
     await page.locator('#editBtn').waitFor();
@@ -299,6 +319,11 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await shotAround(page.locator('.page'), 'admin-01-login', 24);
 
     await loginAdmin(page, seed.admin);
+    await page.locator('#adminMenu summary').click();
+    await page.locator('#adminMenu .admin-menu-list').waitFor();
+    await settle(page);
+    await page.screenshot({ path: path.join(OUT, 'admin-20-menu.png'), clip: { x: 0, y: 0, width: 760, height: 360 } });
+    await page.locator('#adminMenu summary').click();
     await page.locator('#filterRow .chip[data-status=""]').click();
     await page.locator('#requestList .request-card').nth(8).waitFor();
     await shot(page, 'admin-02-dashboard', { fullPage: true });
@@ -352,10 +377,16 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.goto('/admin/prices/index.html');
     await page.locator('.type-table').waitFor();
     await shot(page, 'admin-18-prices', { fullPage: true });
+    await shotEl(page.locator('#feeForm'), 'admin-22-fee-settings');
 
     await page.goto('/admin/dashboard/index.html');
     card = await openAdminCard(page, { status: 'completed', text: 'ขวดแก้ว' });
     await shotEl(card.locator('.receipt'), 'admin-19-receipt');
+    await card.locator('.sales-open-btn').click();
+    await card.locator('.sales-rows .r-weight').first().fill('25');
+    await card.locator('.sales-rows .r-amount').first().fill('38');
+    await shotEl(card.locator('.sales-record'), 'admin-21-sales-record');
+    await card.locator('.sales-cancel').click();
 
     await page.goto('/admin/reports/index.html');
     await page.locator('#loadState').waitFor({ state: 'hidden' });
@@ -424,6 +455,12 @@ test('ถ่ายภาพหน้าจอประกอบคู่มื�
     await page.locator('#reasonList .reason-item').first().waitFor();
     await shot(page, 'saleng-07-cancel-modal');
     await page.locator('#reasonCancelBtn').click();
+
+    await page.goto('/saleng/history/index.html');
+    await page.locator('.history-item').first().waitFor();
+    await page.locator('.history-item .history-head').first().click();
+    await page.locator('.history-detail .receipt-image').first().waitFor();
+    await shot(page, 'saleng-10-history', { fullPage: true });
 
     await page.goto('/saleng/chat/index.html?id=demo_r2_confirmed');
     await page.locator('.chat-bubble').nth(1).waitFor();
