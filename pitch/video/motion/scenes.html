@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>กรีนซาเล้ง — motion scenes</title>
+<!--
+  ฉาก motion ของวิดีโอสาธิต (storyboard.md) — เรนเดอร์ทีละเฟรมด้วย e2e/build_video.js
+  เปิดดูตรงๆ ได้: scenes.html?scene=stat | pains | brand | beforeafter | end
+  ตอนเรนเดอร์: ?scene=...&render=1 แล้วเรียก window.seek(วินาที) ทีละเฟรม (แอนิเมชันหยุดไว้ ไม่เล่นเอง)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --g700:#1F5C3D; --g600:#2F7A4D; --g100:#DCEEE1; --bg:#FAF9F6; --ink:#2B2E2C; --muted:#7A7F7A; --warn:#D97757; --line:#E5E4DF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  body { font-family: "Anuphan", "Leelawadee UI", sans-serif; color: var(--ink); }
+  .mitr { font-family: "Mitr", "Leelawadee UI", sans-serif; font-weight: 500; }
+  .scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+  .scene.on { display: block; }
+  .abs { position: absolute; }
+
+  /* ---------- stat (0–3): ตัวเลขรายงาน ---------- */
+  #stat { background: var(--bg); }
+  #stat .paper { left: 230px; top: 150px; width: 1460px; height: 780px; border-radius: 40px; background: #fff; border: 2px solid var(--line); box-shadow: 0 30px 70px rgba(31,92,61,.12); }
+  #stat .tag { left: 300px; top: 210px; padding: 12px 30px; border-radius: 999px; background: var(--g100); color: var(--g700); font-size: 38px; }
+  #stat .ring { left: 300px; top: 330px; width: 520px; height: 520px; }
+  #stat .num { left: 900px; top: 300px; font-size: 230px; line-height: 1; color: var(--g600); letter-spacing: -0.02em; }
+  #stat .num small { font-size: 120px; }
+  #stat .lead { left: 905px; top: 560px; white-space: nowrap; font-size: 52px; line-height: 1.3; }
+  #stat .src { left: 908px; top: 790px; font-size: 36px; color: var(--muted); }
+
+  /* ---------- pains (3–9): 3 ปัญหา ---------- */
+  #pains { background: var(--bg); }
+  #pains h2 { left: 0; right: 0; top: 120px; text-align: center; font-size: 96px; color: var(--ink); }
+  #pains h2 b { color: var(--warn); font-weight: 500; }
+  #pains .card { top: 330px; width: 520px; height: 560px; border-radius: 44px; background: #fff; border: 3px solid var(--line);
+                 display: flex; flex-direction: column; align-items: center; padding-top: 56px; box-shadow: 0 24px 50px rgba(0,0,0,.08); }
+  #pains .card .no { position: absolute; left: 36px; top: 32px; width: 72px; height: 72px; border-radius: 50%; background: var(--warn); color: #fff; display: grid; place-items: center; font-size: 42px; }
+  #pains .card .art { position: relative; width: 300px; height: 230px; font-size: 150px; line-height: 230px; text-align: center; }
+  #pains .card h3 { margin-top: 30px; font-size: 54px; white-space: nowrap; text-align: center; }
+  #pains .card p { margin-top: 16px; font-size: 36px; color: var(--muted); text-align: center; line-height: 1.35; padding: 0 30px; }
+  #pains .road { position: absolute; left: 10px; right: 10px; bottom: 36px; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--line) 0 30px, transparent 30px 50px); }
+  #pains .mover { position: absolute; left: 0; bottom: 30px; line-height: 1; }
+  #pains .stack { position: absolute; font-size: 96px; line-height: 1; }
+  #pains .clockface { position: absolute; left: 60px; top: 25px; width: 180px; height: 180px; border-radius: 50%; border: 12px solid var(--ink); background: #fff; }
+  #pains .hand { position: absolute; left: 50%; bottom: 50%; width: 10px; margin-left: -5px; border-radius: 5px; background: var(--warn); transform-origin: 50% 100%; }
+
+  /* ---------- brand (9–12) ---------- */
+  #brand { background: radial-gradient(1400px 900px at 30% 20%, #3C8F5C, var(--g700)); color: #fff; text-align: center; }
+  #brand .wrap { position: absolute; inset: 0; }
+  #brand .logo { left: 840px; top: 150px; width: 240px; height: 240px; border-radius: 66px; background: #fff; display: grid; place-items: center; font-size: 150px; box-shadow: 0 30px 60px rgba(0,0,0,.25); }
+  #brand h1 { left: 0; right: 0; top: 420px; font-size: 190px; line-height: 1.1; }
+  #brand .sub { left: 0; right: 0; top: 650px; font-size: 64px; color: var(--g100); }
+  #brand .who { top: 800px; width: 400px; height: 150px; border-radius: 40px; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.3);
+                display: flex; align-items: center; justify-content: center; gap: 22px; font-size: 52px; }
+  #brand .who span { font-size: 76px; }
+
+  /* ---------- before / after ---------- */
+  #beforeafter .half { top: 0; bottom: 0; width: 960px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+  #beforeafter .left { left: 0; background: #EDECE8; color: var(--muted); }
+  #beforeafter .right { left: 960px; background: var(--g600); color: #fff; }
+  #beforeafter .label { font-size: 46px; letter-spacing: .1em; opacity: .8; }
+  #beforeafter .art { font-size: 230px; line-height: 1; height: 260px; white-space: nowrap; }
+  #beforeafter .cap { font-size: 104px; }
+  #beforeafter .arrow { left: 880px; top: 470px; width: 160px; height: 140px; border-radius: 70px; background: #fff; color: var(--g600); display: grid; place-items: center; font-size: 96px; box-shadow: 0 20px 40px rgba(0,0,0,.18); }
+
+  /* ---------- end card ---------- */
+  #end { background: var(--g700); color: #fff; }
+  #end h1 { left: 170px; top: 300px; font-size: 230px; line-height: 1; }
+  #end .url { left: 180px; top: 600px; padding: 26px 44px; border-radius: 999px; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); font-size: 64px; }
+  #end .tag { left: 185px; top: 230px; font-size: 44px; color: var(--g100); }
+  #end .qr { left: 1260px; top: 250px; width: 500px; padding: 36px; border-radius: 44px; background: #fff; box-shadow: 0 30px 70px rgba(0,0,0,.3); }
+  #end .fade { inset: 0; background: #000; opacity: 0; }
+
+</style>
+</head>
+<body>
+
+<section class="scene" id="stat">
+  <div class="abs paper"></div>
+  <div class="abs tag mitr">📊 ผลสำรวจ</div>
+  <svg class="abs ring" viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="84" fill="none" stroke="#DCEEE1" stroke-width="26"/>
+    <circle id="arc" cx="100" cy="100" r="84" fill="none" stroke="#2F7A4D" stroke-width="26" stroke-linecap="round"
+            transform="rotate(-90 100 100)" stroke-dasharray="527.8" stroke-dashoffset="527.8"/>
+    <text x="100" y="122" text-anchor="middle" font-size="64">♻️</text>
+  </svg>
+  <div class="abs num mitr"><span id="count">0.00</span><small>%</small></div>
+  <div class="abs lead mitr">มีการคัดแยกขยะภายในครัวเรือน<br>เพื่อนำไปขาย</div>
+  <div class="abs src">ที่มา: แม่โจ้โพลล์ 2565</div>
+</section>
+
+<section class="scene" id="pains">
+  <h2 class="abs mitr">แต่เจอ <b>3 ปัญหา</b></h2>
+  <div class="abs card" id="p1" style="left:130px"><span class="no mitr">1</span>
+    <div class="art"><div class="road"></div><div class="mover" id="car">🚗</div></div>
+    <h3 class="mitr">ขนไปขายเอง</h3><p>ต้องขนขยะไปร้านรับซื้อเอง</p></div>
+  <div class="abs card" id="p2" style="left:700px"><span class="no mitr">2</span>
+    <div class="art" id="boxes"></div>
+    <h3 class="mitr">ไม่มีที่เก็บ</h3><p>ขยะที่แยกไว้กองเต็มบ้าน</p></div>
+  <div class="abs card" id="p3" style="left:1270px"><span class="no mitr">3</span>
+    <div class="art"><div class="clockface"><div class="hand" id="hh" style="height:52px"></div><div class="hand" id="mh" style="height:72px;width:7px;margin-left:-3.5px;background:var(--ink)"></div></div></div>
+    <h3 class="mitr">ซาเล้งมาไม่ตรงเวลา</h3><p>รอแล้วไม่รู้ว่าจะผ่านมาเมื่อไร</p></div>
+</section>
+
+<section class="scene" id="brand">
+  <div class="wrap">
+    <div class="abs logo">🛺</div>
+    <h1 class="abs mitr">กรีนซาเล้ง</h1>
+    <div class="abs sub">เรียกซาเล้งมารับถึงบ้าน</div>
+    <div class="abs who" style="left:500px"><span>🏠</span>บ้าน</div>
+    <div class="abs who" style="left:1020px"><span>🍜</span>ร้านอาหาร</div>
+  </div>
+</section>
+
+<section class="scene" id="beforeafter">
+  <div class="abs half left"><div class="label mitr">ก่อน</div><div class="art" id="walker">🚶🛍️</div><div class="cap mitr">ขนไปเอง</div></div>
+  <div class="abs half right"><div class="label mitr">หลัง</div><div class="art"><span id="cart" style="display:inline-block">🛺</span>🏠</div><div class="cap mitr">รับถึงบ้าน</div></div>
+  <div class="abs arrow mitr">→</div>
+</section>
+
+<section class="scene" id="end">
+  <div class="abs tag">เรียกซาเล้งมารับถึงบ้าน</div>
+  <h1 class="abs mitr">กรีนซาเล้ง</h1>
+  <div class="abs url mitr">callsaleng.web.app</div>
+  <div class="abs qr"><img src="qr.svg" alt="QR callsaleng.web.app" style="display:block;width:100%"></div>
+  <div class="abs fade"></div>
+</section>
+
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const sceneId = params.get("scene") || "stat";
+  const scene = document.getElementById(sceneId);
+  scene.classList.add("on");
+
+  const EASE = "cubic-bezier(.2,.8,.2,1)";
+  const anims = [];
+  const hooks = [];
+  const $ = (sel) => scene.querySelector(sel);
+  const $$ = (sel) => [...scene.querySelectorAll(sel)];
+
+  // แอนิเมชัน 1 ชิ้น: เริ่มที่วินาที start ยาว dur วินาที — หยุดไว้ให้ seek() คุมเวลา
+  function anim(el, frames, start, dur, easing = EASE) {
+    const a = el.animate(frames, { duration: dur * 1000, delay: start * 1000, easing, fill: "both" });
+    a.pause();
+    anims.push(a);
+  }
+  const rise = (el, start, dur = 0.6, dy = 40) => anim(el, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], start, dur);
+  const pop = (el, start, dur = 0.6) => anim(el, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .7 }, { opacity: 1, transform: "scale(1)" }], start, dur);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+
+  const SCENES = {
+    // 0–3 วินาที: ตัวเลขรายงาน แม่โจ้โพลล์ 2565
+    stat() {
+      rise($(".paper"), 0, 0.5, 60);
+      rise($(".tag"), 0.2, 0.5);
+      pop($(".ring"), 0.25, 0.6);
+      rise($(".num"), 0.35, 0.5, 50);
+      const count = $("#count"), arc = $("#arc");
+      hooks.push((t) => {
+        const k = easeOut((t - 0.4) / 1.3);
+        count.textContent = (64.48 * k).toFixed(2);
+        arc.setAttribute("stroke-dashoffset", (527.8 * (1 - 0.6448 * k)).toFixed(1));
+      });
+      rise($(".lead"), 0.8);
+      rise($(".src"), 1.1);
+    },
+
+    // 3–9 วินาที: 3 ปัญหาของผู้ใช้ — การ์ดละ ~2 วินาที แล้วค้างให้เห็นครบ
+    pains() {
+      rise($("h2"), 0, 0.5);
+      const cards = ["#p1", "#p2", "#p3"].map((q) => $(q));
+      cards.forEach((c, i) => {
+        const t = 0.4 + i * 1.7;
+        rise(c, t, 0.6, 70);
+        // การ์ดที่กำลังพูดถึงเด่นขึ้น การ์ดอื่นจางลงเล็กน้อย จนช่วงท้ายเห็นเท่ากันทั้ง 3
+        anim(c, [{ borderColor: "#E5E4DF" }, { borderColor: "#D97757", offset: .15 }, { borderColor: "#D97757", offset: .85 }, { borderColor: "#E5E4DF" }], t, 1.9, "linear");
+      });
+      // 1 รถวิ่งไปกลับบนถนน
+      anim($("#car"), [{ transform: "translateX(0) scaleX(-1)" }, { transform: "translateX(170px) scaleX(-1)", offset: .45 },
+        { transform: "translateX(170px) scaleX(1)", offset: .5 }, { transform: "translateX(0) scaleX(1)" }], 0.7, 2.4, "ease-in-out");
+      // 2 กล่องร่วงทับกันจนล้น
+      const boxes = $("#boxes");
+      const pos = [[20, 130], [110, 130], [200, 130], [65, 50], [155, 50], [110, -30], [235, 60]];
+      pos.forEach(([x, y], i) => {
+        const el = document.createElement("div");
+        el.className = "stack"; el.textContent = i % 3 === 1 ? "🧴" : "📦";
+        el.style.left = `${x - 10}px`; el.style.top = `${y}px`;
+        boxes.appendChild(el);
+        anim(el, [{ transform: "translateY(-420px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1, offset: .8 }, { transform: "translateY(-12px)", offset: .9 }, { transform: "translateY(0)", opacity: 1 }],
+          2.25 + i * 0.17, 0.45, "ease-in");
+      });
+      anim(boxes, [{ transform: "none" }, { transform: "rotate(-2deg)" }, { transform: "rotate(2deg)" }, { transform: "none" }], 3.55, 0.4, "linear");
+      // 3 เข็มนาฬิกาหมุนเร็ว (รอนาน)
+      anim($("#mh"), [{ transform: "rotate(0deg)" }, { transform: "rotate(1440deg)" }], 3.8, 2.2, "linear");
+      anim($("#hh"), [{ transform: "rotate(60deg)" }, { transform: "rotate(180deg)" }], 3.8, 2.2, "linear");
+      anim($(".clockface"), [{ transform: "none" }, { transform: "rotate(-6deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(-4deg)" }, { transform: "none" }], 5.4, 0.5, "linear");
+    },
+
+    // 9–12 วินาที: ชื่อแอป + ผู้ใช้
+    brand() {
+      pop($(".logo"), 0.05, 0.55);
+      rise($("h1"), 0.3, 0.55, 60);
+      rise($(".sub"), 0.6, 0.5);
+      $$(".who").forEach((el, i) => rise(el, 1.0 + i * 0.25, 0.5, 50));
+      anim($(".wrap"), [{ transform: "scale(1)" }, { transform: "scale(1.03)" }], 0, 3, "linear");
+    },
+
+    // 56–60 วินาที: ก่อน → หลัง
+    beforeafter() {
+      anim($(".left"), [{ transform: "translateX(-100%)" }, { transform: "none" }], 0, 0.45);
+      anim($("#walker"), [{ transform: "translateX(-40px) translateY(0)" }, { transform: "translateX(-10px) translateY(-10px)" }, { transform: "translateX(20px) translateY(0)" },
+        { transform: "translateX(50px) translateY(-10px)" }, { transform: "translateX(80px) translateY(0)" }], 0.3, 2.6, "linear");
+      pop($(".arrow"), 0.85, 0.45);
+      anim($(".right"), [{ transform: "translateX(100%)" }, { transform: "none" }], 1.05, 0.45);
+      anim($("#cart"), [{ transform: "translateX(-220px)" }, { transform: "translateX(0)" }], 1.35, 0.9);
+    },
+
+    // 60–66 วินาที: ชื่อแอป + URL + QR แล้วจางเป็นดำ
+    end() {
+      rise($(".tag"), 0.1);
+      rise($("h1"), 0.25, 0.7, 60);
+      rise($(".url"), 0.65);
+      pop($(".qr"), 0.9, 0.7);
+      anim($(".fade"), [{ opacity: 0 }, { opacity: 1 }], 5.4, 0.6, "linear");
+    },
+  };
+
+  window.seek = (t) => {
+    for (const a of anims) a.currentTime = t * 1000;
+    for (const h of hooks) h(t);
+  };
+
+  window.ready = (async () => {
+    await Promise.all([...scene.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
+    SCENES[sceneId]();
+    window.seek(0);
+    await document.fonts.ready;
+    return true;
+  })();
+
+  // เปิดดูเอง (ไม่ใช่โหมดเรนเดอร์) → เล่นวนตามเวลาจริง
+  if (!params.get("render")) {
+    window.ready.then(() => {
+      const len = parseFloat(params.get("dur") || { stat: 3, pains: 6, brand: 3, beforeafter: 4, end: 6 }[sceneId] || 4);
+      const t0 = performance.now();
+      const loop = (now) => { window.seek(((now - t0) / 1000) % len); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    });
+  }
+</script>
+</body>
+</html>

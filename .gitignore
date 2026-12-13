@@ -46,3 +46,7 @@ e2e/test-results/
 
 # Obsidian: สถานะหน้าต่าง/แท็บที่เปิดล่าสุด เปลี่ยนทุกครั้งที่ใช้ Obsidian ไม่ใช่ข้อมูลโปรเจกต์
 .obsidian/workspace.json
+
+# ไฟล์ชั่วคราวของการอัด/ประกอบวิดีโอสาธิต (สร้างใหม่ทุกครั้งด้วย e2e/record_demo.js, build_video.js)
+pitch/video/raw/
+pitch/video/build/
