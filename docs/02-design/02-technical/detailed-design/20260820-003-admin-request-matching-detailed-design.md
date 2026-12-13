@@ -10,6 +10,8 @@
 
 > **ปรับปรุง 2026-12-12 (ความคืบหน้าของซาเล้ง + ยกเลิกคำขอตามที่ซาเล้งแจ้ง):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] ที่ปรับปรุงคู่กัน — flow หลักปรับในที่ (เพิ่ม branch): Admin เห็น chip "👀 ซาเล้งยังไม่รับทราบ" / เวลาที่รับทราบ / กำลังไปรับ บนคำขอ `confirmed`; เมื่อซาเล้ง**แจ้งปัญหาหน้างาน** Admin แก้วัน-เวลานัด (`Pickup Request.update_schedule (admin)` — ล้างความคืบหน้า ซาเล้งต้องรับทราบใหม่) หรือ **"ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)"** (`Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)` — คำขอ `cancelled` + match `cancelled` ไม่นับสถิติ); เปลี่ยนซาเล้ง/ยกเลิกการจับคู่ล้างความคืบหน้าด้วย; ~~กำหนดยกเลิกของซาเล้งนับจากเวลามอบหมาย (สูตร min(6 ชม., …))~~ แทนที่ 2026-12-12 เป็น **เวลาเริ่มรอบนัด − 12 ชม.** ทั้งปฏิเสธ (ก่อนรับทราบ) และยกเลิก (หลังรับทราบ)
 
+> **ปรับปรุง 2026-12-12 (รอบบ่าย — ป้ายซาเล้งตีกลับ / ใบเสร็จเป็นรูป / Admin บันทึกยอดขาย / ปิดแชทงานเสร็จ):** ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] Business rules 14–16, 18 + Scope ฌ (user stories 19–21, 24) และ [[../api-spec|api-spec]] ฉบับปรับปรุงรอบเดียวกัน — flow หลักปรับในที่: (1) คำขอ `pending_admin_review` ที่ซาเล้งปฏิเสธ/ยกเลิกเองแสดง**ป้าย "🔙 ซาเล้งตีกลับ" + กล่องเหตุผล** (ชนิด/เหตุผล/ชื่อซาเล้ง/เวลา จาก `saleng_return_*`) — ข้อมูลนี้**ถูกล้าง**เมื่อ Admin มอบหมายใหม่ (`Request Match.assign`) หรือ "ยกเลิกการจับคู่" (`Request Match.release`); การเปลี่ยนซาเล้ง/ยกเลิกการจับคู่/ยกเลิกคำขอตามที่ซาเล้งแจ้งโดย Admin **ไม่ใช่การตีกลับ**; (2) ซาเล้งปิดงานด้วย**รูปใบเสร็จ 1 รูป** (`Pickup Request.complete` — ~~`Receipt.create` แบบรายการ~~ ถูกแทนที่) Admin เห็นรูปในการ์ดคำขอ (ใบเสร็จเก่าแสดงเป็นตาราง); (3) เพิ่มไดอะแกรม **"บันทึกยอดขาย"** (`Pickup Request.record_sales` — ไม่บังคับ เฉพาะงาน `completed` หลายรายการ ค่าเรียกเก็บตั้งต้นตามขั้นน้ำหนักรวมจาก `Pickup Fee Setting.read` แก้ได้ ≥ 0 และ ≤ ยอดรวม แก้ไขภายหลังได้ ลูกค้า/ซาเล้งไม่เห็น); (4) แชท Admin↔ลูกค้า และ Admin↔ซาเล้ง**ใช้ได้จนกว่างานเสร็จสิ้น** — งาน `completed` ไม่มีแชท
+
 ## ภาพรวม
 
 **(ปรับปรุง 2026-12-11)** Admin เปิดคำขอ `pending_admin_review` แล้วเลือก **Reject** (ระบุเหตุผล → `cancelled`) หรือ **มอบหมายซาเล้ง** จากรายชื่อ 2 กลุ่ม (ตำบลเดียวกับลูกค้า → นอกตำบล เรียงคิวน้อยก่อน เตือนโควตาแต่ override ได้) — การกดมอบหมายถือว่า Admin ตกลงกับซาเล้งนอกระบบแล้ว จึง**ยืนยันรายการทันที** (`confirmed`) หลังจากนั้นจนกว่างานจะเสร็จ Admin ทำได้ 2 อย่าง: **"🔄 เปลี่ยนซาเล้ง"** (สลับคนแบบ atomic ไม่ต้องคืนงานก่อน ไม่นับเป็นสถิติยกเลิกของซาเล้งคนเดิม) หรือ **"ยกเลิกการจับคู่"** (ระบุเหตุผล → คืนงานเป็น `pending_admin_review`) ขั้น "✅ Confirm รายการนี้" เหลือเฉพาะงานที่ยังค้าง `pending_match_confirm` (self-pick เมื่อเปิดใช้ และงานเก่า) — ย่อหน้าถัดไปคือภาพรวมฉบับ 2026-12-10 (superseded — พักไว้)
@@ -32,10 +34,11 @@
   - มีคำขอจาก User อยู่ในสถานะ `pending_admin_review` และยังไม่ผูกกับซาเล้งใด (คำขอใหม่ หรือคำขอที่ถูกยกเลิก/ปฏิเสธการจับคู่แล้วกลับมาสถานะนี้)
   - การตั้งค่าระบบ self-pick = ปิด (ค่าปัจจุบัน) — ถ้าเปิด ดู section "พักไว้"
   - มีซาเล้งที่ "ใช้งานได้" (`approval_status = approved` และ `account_status ≠ suspended`) อย่างน้อย 1 คน จึงจะมอบหมายได้
-- Post-condition (สำเร็จ): `pickup_request.status = confirmed`, `request_match.match_status = confirmed` (`match_channel = admin_assign`) **ทันทีที่ Admin กดมอบหมาย** (ปรับปรุง 2026-12-11 — เดิมต้องกด Confirm อีกขั้น) ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง และซาเล้งเห็นที่อยู่/เบอร์ลูกค้า ภายหลัง Admin เห็นใบเสร็จ (`receipt`) ที่สาเล้งส่งเข้ามาตอนปิดงาน (`completed`)
+- Post-condition (สำเร็จ): `pickup_request.status = confirmed`, `request_match.match_status = confirmed` (`match_channel = admin_assign`) **ทันทีที่ Admin กดมอบหมาย** (ปรับปรุง 2026-12-11 — เดิมต้องกด Confirm อีกขั้น) ลูกค้าเห็นชื่อ/เบอร์/ทะเบียนซาเล้ง และซาเล้งเห็นที่อยู่/เบอร์ลูกค้า ภายหลัง Admin เห็นใบเสร็จ (`receipt`) ที่สาเล้งส่งเข้ามาตอนปิดงาน (`completed`) — (ปรับปรุง 2026-12-12 รอบบ่าย) ใบเสร็จใหม่เป็น**รูปถ่าย** (ใบเสร็จเก่าเป็นตาราง) และแชททั้งสองห้องของคำขอนั้นปิด
+- Post-condition (บันทึกยอดขาย — ใหม่ 2026-12-12 รอบบ่าย, ไม่บังคับ): คำขอ `completed` มี `sales_record` = {items, total_weight_kg, total_amount, platform_fee_amount, user_received_amount, recorded_by, recorded_by_name, recorded_at} — เขียนทับได้เมื่อแก้ไข; ลูกค้า/ซาเล้งไม่เห็น; สถานะคำขอไม่เปลี่ยน
 - Post-condition (เปลี่ยนซาเล้ง — ปรับปรุง 2026-12-11): `pickup_request.status = confirmed` ผูกกับซาเล้งคนใหม่, `request_match` เดิมเป็น `reassigned` (ไม่นับเป็นสถิติปฏิเสธ/ยกเลิกของซาเล้งคนเดิม) และมี `request_match` ใหม่ `confirmed` — ซาเล้งคนเดิมไม่เห็นงานนี้อีก ซาเล้งคนใหม่เห็นงานพร้อมที่อยู่ลูกค้า — ปรับปรุง 2026-12-11 (ข้อความอัตโนมัติเมื่อเปลี่ยนซาเล้ง): และมี `chat_message` อัตโนมัติ (`auto_message = saleng_changed`) ในแชทคำขอของลูกค้า 1 แถว บอกชื่อ/เบอร์/ทะเบียนซาเล้งคนใหม่
 - Post-condition (Reject): `pickup_request.status = cancelled` พร้อม `cancel_reason` (จบ)
-- Post-condition (ยกเลิกการจับคู่ — Admin release / ซาเล้งยกเลิกหรือปฏิเสธ): `pickup_request.status` กลับเป็น `pending_admin_review`, field การจับคู่ของคำขอถูกล้าง, `request_match` เดิมเป็น `rejected` (ก่อน confirm) หรือ `cancelled` (หลัง confirm — ตั้งแต่ 2026-12-11 งานที่ Admin มอบหมายอยู่ในกรณีนี้เสมอ) — ~~+ `cancelled_after_confirm = true`~~ *(ปรับปรุง 2026-12-11 — user ตัดสิน 2026-12-11: ไม่นับ)*: `cancelled_after_confirm = true` เฉพาะซาเล้งยกเลิกเอง (`cancel_by_saleng`) หลัง confirm; Admin release เป็น `false` เสมอ (`ended_by = admin`) — Admin assign คนใหม่ได้ทันที
+- Post-condition (ยกเลิกการจับคู่ — Admin release / ซาเล้งยกเลิกหรือปฏิเสธ): `pickup_request.status` กลับเป็น `pending_admin_review`, field การจับคู่ของคำขอถูกล้าง, (ปรับปรุง 2026-12-12 รอบบ่าย) ถ้าซาเล้งตีกลับเองคำขอมีข้อมูล `saleng_return_*` (ป้าย "🔙 ซาเล้งตีกลับ") ส่วน Admin release ล้างข้อมูลนี้และไม่เขียนใหม่, `request_match` เดิมเป็น `rejected` (ก่อน confirm) หรือ `cancelled` (หลัง confirm — ตั้งแต่ 2026-12-11 งานที่ Admin มอบหมายอยู่ในกรณีนี้เสมอ) — ~~+ `cancelled_after_confirm = true`~~ *(ปรับปรุง 2026-12-11 — user ตัดสิน 2026-12-11: ไม่นับ)*: `cancelled_after_confirm = true` เฉพาะซาเล้งยกเลิกเอง (`cancel_by_saleng`) หลัง confirm; Admin release เป็น `false` เสมอ (`ended_by = admin`) — Admin assign คนใหม่ได้ทันที
 - การระงับบัญชี User ที่ Admin ทำได้แยกต่างหากไม่ได้ผูกกับคำขอใดคำขอหนึ่งโดยเฉพาะ (ดู "สมมติฐานและข้อจำกัด")
 
 ## Sequence Diagram: Admin มอบหมาย (ยืนยันทันที) และเปลี่ยนซาเล้ง (flow หลัก — ปรับปรุง 2026-12-11)
@@ -54,7 +57,10 @@ sequenceDiagram
     Admin->>Core: เปิดการ์ดคำขอสถานะ pending_admin_review (operation: Pickup Request.read (admin))
     Core->>Data: อ่านการตั้งค่าระบบ self-pick
     Note over Core: self-pick ปิด → การ์ดมีเฉพาะปุ่ม Reject + ส่วน "มอบหมายซาเล้ง"
-    opt ต้องการสื่อสารกับ User ก่อนตัดสินใจ
+    opt คำขอมีข้อมูลซาเล้งตีกลับ (saleng_return_* — ปรับปรุง 2026-12-12 รอบบ่าย)
+        Core-->>Admin: ป้าย "🔙 ซาเล้งตีกลับ" + กล่องเหตุผล ชนิด (ปฏิเสธ/ยกเลิก) เหตุผล ชื่อซาเล้ง เวลา ใช้ประกอบการเลือกคนใหม่
+    end
+    opt ต้องการสื่อสารกับ User ก่อนตัดสินใจ (แชทได้จนกว่างานเสร็จสิ้น)
         Admin->>Notify: แชทกับ User (operation: Chat Message.send (admin))
         Notify-->>User: ส่งต่อข้อความ (operation: Chat Message.list (user))
         User->>Notify: ตอบกลับ (operation: Chat Message.send (user))
@@ -88,6 +94,7 @@ sequenceDiagram
         else ยังว่าง
             Matching->>Data: pickup_request status = confirmed, assigned_saleng_*, match_channel = admin_assign, saleng_accepted = true, assigned_at = accepted_at = match_confirmed_at = เวลาปัจจุบัน, บันทึกผู้ review
             Matching->>Data: สร้าง request_match (admin_assign, match_status = confirmed, confirmed_at/by) ในขั้นเดียวกัน
+            Matching->>Data: ล้างข้อมูลซาเล้งตีกลับ saleng_return_* เป็นค่าว่าง ในขั้นเดียวกัน (ปรับปรุง 2026-12-12 รอบบ่าย — ป้าย "🔙 ซาเล้งตีกลับ" หายไป)
             Note over Admin,Matching: มอบหมาย = ยืนยันรายการทันที ไม่มีขั้น Confirm แยก
             Core-->>User: progress "ยืนยันแล้ว" + ชื่อ/เบอร์/ทะเบียนซาเล้ง (operation: Pickup Request.read (user))
             Core-->>Saleng: งานใน "งานของฉัน" พร้อมที่อยู่/เบอร์ลูกค้า (operation: Pickup Request.read (saleng))
@@ -97,7 +104,7 @@ sequenceDiagram
                 Core-->>Admin: แถวความคืบหน้า "ซาเล้งรับทราบงานแล้ว {เวลา}" / "ซาเล้งกำลังไปรับ (กดเมื่อ {เวลา})"
                 Core-->>User: ขั้น "กำลังไปรับ" เมื่อซาเล้งกด
             end
-            opt Admin คุยกับซาเล้ง
+            opt Admin คุยกับซาเล้ง (ได้จนกว่างานเสร็จสิ้น — ปรับปรุง 2026-12-12 รอบบ่าย)
                 Admin->>Notify: แชท Admin–ซาเล้ง (operation: Saleng Chat Message.send (admin))
                 Notify-->>Saleng: ส่งต่อข้อความ
             end
@@ -127,6 +134,7 @@ sequenceDiagram
             else Admin ยกเลิกการจับคู่ (ปรับปรุง 2026-12-11: ไม่นับสถิติซาเล้ง)
                 Admin->>Matching: ยกเลิกการจับคู่พร้อมเหตุผล (operation: Request Match.release)
                 Matching->>Data: request_match = cancelled, ended_by = admin, cancelled_after_confirm = false (ไม่นับ — ปรับปรุง 2026-12-11 เดิม true), pickup_request กลับเป็น pending_admin_review + ล้าง field การจับคู่ และความคืบหน้า (2026-12-12)
+                Matching->>Data: ล้างข้อมูลซาเล้งตีกลับ saleng_return_* และไม่เขียนใหม่ เพราะการยุติโดย Admin ไม่ใช่การตีกลับ (ปรับปรุง 2026-12-12 รอบบ่าย)
                 Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่"
                 Matching-->>Admin: "เลือกซาเล้งคนใหม่ได้เลย" (วนกลับไปมอบหมายใหม่)
             else Admin แก้วัน-เวลานัดของคำขอ confirmed (ปรับปรุง 2026-12-12)
@@ -153,10 +161,17 @@ sequenceDiagram
                 Note over Saleng,Matching: นับเป็นการยกเลิกหลัง confirm ทั้งสองแบบ กำหนด = เวลาเริ่มรอบนัด − 12 ชม. (ปรับปรุง 2026-12-12 แทนสูตรนับจากเวลามอบหมาย) ควรขอให้ Admin เปลี่ยนซาเล้งแทน
                 Saleng->>Matching: ปฏิเสธ/ยกเลิกพร้อมเหตุผล (operation: Request Match.cancel_by_saleng)
                 Matching->>Data: request_match = rejected (ก่อนรับทราบ) หรือ cancelled (หลังรับทราบ), cancelled_after_confirm = true, pickup_request กลับเป็น pending_admin_review + ล้างความคืบหน้า
+                Matching->>Data: บันทึกข้อมูลซาเล้งตีกลับ saleng_return_kind (decline/cancel), saleng_return_reason, saleng_return_by, saleng_return_at ในขั้นเดียวกัน (ปรับปรุง 2026-12-12 รอบบ่าย)
+                Core-->>Admin: การ์ดคำขอกลับมารอมอบหมาย พร้อมป้าย "🔙 ซาเล้งตีกลับ" + กล่องเหตุผล
                 Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่"
             else ซาเล้งไปรับซื้อสำเร็จ
-                Saleng->>Core: ปิดงาน + ส่งใบเสร็จ (operation: Pickup Request.complete + Receipt.create)
-                Core-->>Admin: แสดงใบเสร็จ (operation: Receipt.read (admin) / Receipt.list (admin)) (จบ)
+                Saleng->>Core: ปิดงาน + รูปใบเสร็จ 1 รูปในขั้นตอนเดียว (operation: Pickup Request.complete — ปรับปรุง 2026-12-12 รอบบ่าย แทน Receipt.create แบบรายการ)
+                alt ใบเสร็จใหม่ (รูปถ่าย)
+                    Core-->>Admin: แสดงรูปใบเสร็จในการ์ดคำขอ + ปุ่ม "บันทึกยอดขาย" (operation: Receipt.read (admin) / Receipt.list (admin))
+                else ใบเสร็จเก่า (แบบรายการ)
+                    Core-->>Admin: แสดงตารางรายการ/ยอดรวม/ค่าเรียกเก็บ/ยอดที่ลูกค้าได้รับตามเดิม
+                end
+                Note over Admin,Saleng: งาน completed ไม่มีแชททั้งห้องลูกค้าและห้องซาเล้ง — Admin บันทึกยอดขายได้ภายหลัง (ดูไดอะแกรม "บันทึกยอดขาย") (จบ)
             end
         end
     end
@@ -192,10 +207,10 @@ sequenceDiagram
         Core-->>User: ข้อความแจ้งชื่อ/เบอร์/ทะเบียนซาเล้งคนใหม่ในแชทคำขอ
     else Admin ยกเลิกการจับคู่ก่อน confirm
         Admin->>Matching: ยกเลิกการจับคู่พร้อมเหตุผล (operation: Request Match.release)
-        Matching->>Data: request_match = rejected (ended_by = admin), pickup_request กลับเป็น pending_admin_review (หรือ open_for_saleng เมื่อเปิด self-pick)
+        Matching->>Data: request_match = rejected (ended_by = admin), pickup_request กลับเป็น pending_admin_review (หรือ open_for_saleng เมื่อเปิด self-pick) + ล้าง saleng_return_* (ปรับปรุง 2026-12-12 รอบบ่าย)
     else ซาเล้งยกเลิก/ปฏิเสธก่อน confirm (ยกเลิกได้อิสระ)
-        Saleng->>Matching: ยกเลิกพร้อมเหตุผล (operation: Request Match.cancel_by_saleng)
-        Matching->>Data: request_match = cancelled (ไม่นับ cancelled_after_confirm), pickup_request กลับเป็น pending_admin_review
+        Saleng->>Matching: ยกเลิก/ปฏิเสธพร้อมเหตุผล (operation: Request Match.cancel_by_saleng / decline_assignment สำหรับงานเก่า)
+        Matching->>Data: request_match = cancelled (ไม่นับ cancelled_after_confirm), pickup_request กลับเป็น pending_admin_review + บันทึก saleng_return_* (ปรับปรุง 2026-12-12 รอบบ่าย)
         Core-->>User: แจ้ง "กำลังหาซาเล้งใหม่"
     end
 ```
@@ -217,7 +232,66 @@ sequenceDiagram
 | แก้วัน-เวลานัดคำขอ `confirmed` (ใหม่ 2026-12-12) | วัน-เวลาเปลี่ยนจริง | บันทึกนัดใหม่ + ล้างความคืบหน้าทั้ง 4 ในขั้นเดียว ซาเล้งต้องรับทราบใหม่ | ไม่เปลี่ยนจริง: ไม่ล้าง | api-spec `Pickup Request.update_schedule (admin)` |
 | ซาเล้งแจ้งปัญหาหน้างาน (ใหม่ 2026-12-12) | มี `site_issue_reason` บนคำขอ `confirmed` | chip เตือนบนหัวการ์ด + กล่อง "⚠️ ซาเล้งแจ้งปัญหาหน้างาน: {เหตุผล} {เวลา} — ติดต่อลูกค้า แล้วแก้วัน-เวลานัด (ด้านบน) หรือยกเลิกคำขอ" + ปุ่ม "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" | — | api-spec `Pickup Request.report_site_issue (saleng)` |
 | "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" (ใหม่ 2026-12-12) | คำขอ `confirmed` + มี `site_issue_reason`; เหตุผลห้ามว่าง (เติมให้ "ซาเล้งแจ้งว่า…") | คำขอ `cancelled` + match `cancelled` (`ended_by = admin`, `cancelled_after_confirm = false` ไม่นับสถิติซาเล้ง) ในขั้นเดียว | ยังไม่บันทึก | api-spec `Pickup Request.cancel (admin, ตามที่สาเล้งแจ้ง)` |
-| Admin ดูใบเสร็จ | เกิดหลังซาเล้งปิดงาน + ส่งใบเสร็จสำเร็จเท่านั้น | บันทึกเป็นประวัติธุรกรรม | — | spec 001 Business rules; api-spec `Receipt.read (admin)` / `.list (admin)` |
+| Admin ดูใบเสร็จ | เกิดหลังซาเล้งปิดงาน + ส่งใบเสร็จสำเร็จเท่านั้น | บันทึกเป็นประวัติธุรกรรม — (ปรับปรุง 2026-12-12 รอบบ่าย) ใบเสร็จใหม่แสดงเป็นรูป ใบเสร็จเก่าแสดงเป็นตาราง; ใบเสร็จแก้/ลบไม่ได้ | — | spec 001 Business rules; spec 002 Business rule 14; api-spec `Receipt.read (admin)` / `.list (admin)` |
+| ป้าย "🔙 ซาเล้งตีกลับ" (ใหม่ 2026-12-12 รอบบ่าย) | คำขอมี `saleng_return_kind` (เขียนโดย `cancel_by_saleng` / `decline_assignment` เท่านั้น) | แสดงป้าย + กล่องเหตุผล (ชนิด ปฏิเสธ/ยกเลิก, เหตุผล, ชื่อซาเล้ง, เวลา) | ไม่มีข้อมูล: ไม่แสดงป้าย — `reassign` / `release` / ยกเลิกคำขอตามที่ซาเล้งแจ้ง ไม่ใช่การตีกลับ (ไม่เขียน) | spec 002 Business rule 16 / user story 21; api-spec ข้อมูลซาเล้งตีกลับ (Request Match) |
+| ล้างข้อมูลตีกลับ (ใหม่ 2026-12-12 รอบบ่าย) | Admin มอบหมายใหม่ (`assign` / `reassign` ใช้ชุดค่าเดียวกัน) หรือ "ยกเลิกการจับคู่" (`release`) | `saleng_return_*` ทั้ง 4 field เป็นค่าว่างในขั้นตอนเดียวกับการกระทำนั้น ป้ายหายไป | — | spec 002 Business rule 16; api-spec `Request Match.assign` / `.release` |
+| แชทกับลูกค้า / ซาเล้ง (ใหม่ 2026-12-12 รอบบ่าย) | คำขอยังไม่ `completed` | ส่งข้อความได้ตามปกติ | งาน `completed`: ไม่มีแชททั้งสองห้อง ส่งข้อความไม่ได้ (ปัจจุบันบังคับฝั่งการใช้งาน) | spec 002 Business rule 18; api-spec `Chat Message.send (admin)` / `Saleng Chat Message.send (admin)` |
+
+## Sequence Diagram: Admin บันทึกยอดขายจากรูปใบเสร็จ (ใหม่ 2026-12-12 รอบบ่าย)
+
+ตาม [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] Business rule 15 / user story 20 และ [[../../../01-requirements/01-spec/20260819-001-saleng-pickup-request|spec 001]] ข้อ "ค่าธรรมเนียมเรียกใช้งาน" (ปรับปรุง 2026-12-12 รอบบ่าย) — **ไม่บังคับ** งานเสร็จสิ้นที่ไม่มียอดขายบันทึกถือว่าปกติ
+
+- Pre-condition: Admin เข้าสู่ระบบแล้ว คำขอ `status = completed` และมีใบเสร็จ (รูป) แล้ว
+- Post-condition (บันทึกสำเร็จ): `pickup_request.sales_record` ถูกสร้างหรือเขียนทับทั้งกลุ่ม พร้อมผู้บันทึกและเวลา — สถานะคำขอไม่เปลี่ยน ลูกค้า/ซาเล้งไม่เห็น
+- Post-condition (ยกเลิก/ไม่ผ่าน validation): `sales_record` เดิม (ถ้ามี) ไม่เปลี่ยน
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant Core as Core Application Layer
+    participant Data as Data Store
+
+    Admin->>Core: เปิดการ์ดคำขอ completed (operation: Pickup Request.read (admin))
+    Core-->>Admin: รูปใบเสร็จ + ยอดขายที่บันทึกไว้ (ถ้ามี) + ปุ่ม "บันทึกยอดขาย" หรือ "แก้ไขยอดขาย"
+    opt Admin ต้องการบันทึก/แก้ยอดขาย (ไม่บังคับ)
+        Core->>Data: อ่านขั้นค่าเรียกเก็บปัจจุบัน (operation: Pickup Fee Setting.read)
+        alt ยังไม่มีการตั้งค่า
+            Data-->>Core: ค่าเริ่มต้น 10 / 30 กก. → 20 / 10 / 5 บาท
+        else มีค่าที่ Admin ตั้งไว้
+            Data-->>Core: low_kg, high_kg, fee_low, fee_mid, fee_high
+        end
+        Admin->>Core: กรอกรายการตามรูปใบเสร็จ (ประเภทขยะ, น้ำหนัก กก., ยอดเงิน บาท) อย่างน้อย 1 รายการ
+        Core-->>Admin: รวมน้ำหนักรวม/ยอดรวม และเสนอค่าเรียกเก็บตั้งต้นตามขั้นของน้ำหนักรวม
+        opt Admin แก้ค่าเรียกเก็บเอง
+            Admin->>Core: ค่าเรียกเก็บใหม่
+        end
+        Core-->>Admin: ยอดที่ลูกค้าได้รับ = ยอดรวม − ค่าเรียกเก็บ
+        Admin->>Core: กดบันทึก (operation: Pickup Request.record_sales)
+        alt คำขอไม่ใช่ completed หรือไม่มีรายการเลย
+            Core-->>Admin: ปฏิเสธ ไม่บันทึก
+        else ค่าเรียกเก็บติดลบ หรือเกินยอดรวม
+            Core-->>Admin: แจ้งให้แก้ค่าเรียกเก็บ ไม่บันทึก
+        else ผ่าน
+            Core->>Data: sales_record = items, total_weight_kg, total_amount, platform_fee_amount, user_received_amount, recorded_by, recorded_by_name, recorded_at (เขียนทับทั้งกลุ่มถ้ามีอยู่แล้ว)
+            Core-->>Admin: แสดงยอดขายที่บันทึก ในการ์ดคำขอ
+            Note over Admin,Data: ลูกค้าและซาเล้งไม่เห็น sales_record — ยอดที่บันทึกแล้วไม่เปลี่ยนเมื่อ Admin แก้ขั้นค่าเรียกเก็บภายหลัง
+        end
+    end
+```
+
+<!-- ผูกกับ api-spec (2026-12-12 รอบบ่าย): Pickup Request.record_sales (admin), Pickup Fee Setting.read -->
+
+### สรุป Business Rule / Validation ต่อ step (บันทึกยอดขาย — ใหม่ 2026-12-12 รอบบ่าย)
+
+| Step / จุดในผัง | เงื่อนไข/Validation | ผลลัพธ์ถ้าผ่าน | ผลลัพธ์ถ้าไม่ผ่าน | อ้างอิง spec / api-spec |
+|---|---|---|---|---|
+| เปิดบันทึกยอดขาย | คำขอ `completed` เท่านั้น; การบันทึกไม่บังคับ | แสดงฟอร์มบันทึก/แก้ไข | คำขอสถานะอื่น: ไม่มีปุ่ม / `record_sales` ปฏิเสธ | spec 002 Business rule 15; api-spec `Pickup Request.record_sales` |
+| รายการยอดขาย | ≥ 1 รายการ แต่ละรายการมีประเภทขยะ น้ำหนัก (กก.) ยอดเงิน (บาท) | ระบบรวม `total_weight_kg` / `total_amount` | ไม่มีรายการ: ไม่บันทึก | spec 002 Business rule 15; api-spec `Pickup Request.record_sales` |
+| ค่าเรียกเก็บตั้งต้น | อ่าน `Pickup Fee Setting` ปัจจุบัน (ไม่มี = ค่าเริ่มต้น) แล้วเลือกขั้นตามน้ำหนักรวม: < `low_kg` = `fee_low`, `low_kg`–`high_kg` (รวมทั้งสองค่า) = `fee_mid`, > `high_kg` = `fee_high` | เติมค่าตั้งต้นให้ Admin แก้ได้ | — | spec 001 ข้อ "ค่าธรรมเนียมเรียกใช้งาน" (ปรับปรุง 2026-12-12 รอบบ่าย); api-spec `Pickup Fee Setting.read`; database-schema `pickup_fee_setting` |
+| ค่าเรียกเก็บที่บันทึก | `0 ≤ platform_fee_amount ≤ total_amount` | `user_received_amount = total_amount − platform_fee_amount` บันทึกพร้อม `recorded_by` / `recorded_by_name` / `recorded_at` | ติดลบหรือเกินยอดรวม: ปฏิเสธ ไม่บันทึก | spec 002 Business rule 15; api-spec `Pickup Request.record_sales` |
+| แก้ไขยอดขายภายหลัง | เรียก `record_sales` ซ้ำบนคำขอเดิม | เขียนทับทั้งกลุ่ม + อัปเดตผู้บันทึก/เวลา | — | spec 002 Business rule 15 |
+| ผลของการแก้ขั้นค่าเรียกเก็บภายหลัง | — | ยอดที่บันทึกแล้วไม่เปลี่ยน (ค่าตั้งต้นมีผลเฉพาะตอนกรอก) | — | spec 001 user story 28; spec 002 Business rule 15 |
+| การมองเห็น | — | Admin เห็นใน `read (admin)` / `list_all` | ลูกค้า/ซาเล้ง: ไม่ส่ง `sales_record` ให้ (เห็นเฉพาะรูปใบเสร็จ) | spec 002 Business rule 15; api-spec หมายเหตุ Pickup Request |
 
 ## Sequence Diagram ฉบับ 2026-12-10 — superseded (พักไว้)
 
@@ -412,7 +486,10 @@ sequenceDiagram
 | pending_match_confirm | confirmed (request_match: confirmed) | Admin กด "✅ Confirm รายการนี้" (self-pick / งานเก่า — แม้ซาเล้งยังไม่ตอบรับ) |
 | pending_match_confirm | pending_admin_review (request_match: rejected / cancelled) | Admin ยกเลิกการจับคู่ หรือซาเล้งยกเลิก/ปฏิเสธ ก่อน confirm (self-pick / งานเก่า) |
 | confirmed | pending_admin_review (request_match: cancelled — `cancelled_after_confirm = true` เฉพาะซาเล้งยกเลิกเอง; Admin ยกเลิก = `false` ไม่นับ [ปรับปรุง 2026-12-11]) | Admin ยกเลิกการจับคู่ หรือซาเล้งยกเลิกเองภายในกำหนดเวลา (นับจากเวลามอบหมาย) |
-| confirmed | completed | ซาเล้งปิดงาน + ส่งใบเสร็จ (journey ที่ 2) |
+| confirmed | completed | ซาเล้งปิดงาน + ส่งใบเสร็จ (journey ที่ 2) — (ปรับปรุง 2026-12-12 รอบบ่าย) รูปใบเสร็จ 1 รูปในขั้นตอนเดียว หลังจากนี้ไม่มีแชท |
+| completed | completed (+ `sales_record` สร้าง/เขียนทับ) — ใหม่ 2026-12-12 รอบบ่าย | Admin "บันทึกยอดขาย" / "แก้ไขยอดขาย" (ไม่บังคับ) |
+| confirmed / pending_match_confirm | pending_admin_review (+ `saleng_return_*`) — ใหม่ 2026-12-12 รอบบ่าย | ซาเล้งปฏิเสธ/ยกเลิกเอง → ป้าย "🔙 ซาเล้งตีกลับ" |
+| pending_admin_review (มี `saleng_return_*`) | confirmed (ล้าง `saleng_return_*`) — ใหม่ 2026-12-12 รอบบ่าย | Admin มอบหมายซาเล้งคนใหม่ |
 | confirmed (มี `site_issue_reason`) | cancelled (request_match: cancelled, `ended_by = admin`, `cancelled_after_confirm = false`) — ใหม่ 2026-12-12 | Admin "ยกเลิกคำขอ (ตามที่ซาเล้งแจ้ง)" |
 | confirmed | confirmed (ล้างความคืบหน้าของซาเล้ง) — ใหม่ 2026-12-12 | Admin แก้วัน-เวลานัด (เปลี่ยนจริง) |
 
@@ -443,6 +520,9 @@ sequenceDiagram
 
 ## สมมติฐานและข้อจำกัด
 
+- (ปรับปรุง 2026-12-12 รอบบ่าย) ระบบไม่ตรวจว่ารูปใบเสร็จอ่านได้/ตรงกับงานจริง — Admin ตรวจด้วยตาตอนบันทึกยอดขาย; การบันทึกยอดขายไม่บังคับ ตัวเลขน้ำหนัก/ยอดขาย/ค่าเรียกเก็บในระบบจึงอาจไม่ครบทุกงาน
+- (ปรับปรุง 2026-12-12 รอบบ่าย) การปิดแชทเมื่อ `completed` บังคับฝั่งการใช้งาน ชั้นข้อมูลยังไม่ตรวจ ([[../api-spec|api-spec]] คำถามเปิดข้อ 11)
+- (ปรับปรุง 2026-12-12 รอบบ่าย) ไดอะแกรม/ตารางฉบับ superseded ด้านล่างยังอ้าง `Receipt.create` แบบรายการ — คงไว้เป็นประวัติ ใช้กับใบเสร็จเก่าเท่านั้น
 - (ปรับปรุง 2026-12-11) Flow หลักยึดตามระบบที่ใช้งานจริงซึ่ง user ยืนยันแล้ว — การกดมอบหมายถือว่า Admin ตกลงกับซาเล้งนอกระบบ (เช่น โทร/แชท) มาแล้ว จึงไม่มีขั้นรอใครยืนยันในระบบ หลักการ "Admin confirm เป็นขั้นสุดท้ายเสมอ" ยังคงอยู่ เพียงรวมเป็นขั้นเดียวกับการมอบหมาย
 - (ปรับปรุง 2026-12-11) "เปลี่ยนซาเล้ง" ต่างจาก "ยกเลิกการจับคู่" ตรงที่งานไม่ย้อนกลับไป `pending_admin_review` (ลูกค้าไม่เห็นช่วง "กำลังหาซาเล้งใหม่") และไม่นับเป็นสถิติยกเลิก/ปฏิเสธของซาเล้งคนเดิม (ตั้งแต่ user ตัดสิน 2026-12-11: ไม่นับ — "ยกเลิกการจับคู่" ก็ไม่นับสถิติเช่นกัน ต่างกันแค่ปลายทางของคำขอ) — การตรวจว่า "ซาเล้งปัจจุบันยังเป็นคนเดิม" ป้องกัน Admin 2 คนเปลี่ยนพร้อมกัน
 - (ปรับปรุง 2026-12-11) งานที่ Admin มอบหมายใหม่ไม่ผ่าน `pending_match_confirm` แล้ว ข้อ "งาน admin-assign เก่าที่ยังรอซาเล้งตอบรับ ... ปุ่ม Confirm กดได้หลังตอบรับเท่านั้น" ด้านล่างจึง **superseded** — ตอนนี้ Admin Confirm งานเก่าได้แม้ซาเล้งยังไม่ตอบรับ
@@ -456,6 +536,9 @@ sequenceDiagram
 - การระงับ (suspend) บัญชี User ที่ Admin ทำได้ทุกเมื่อ (ตาม edge case ของ journey doc ต้นฉบับ "การระงับบัญชี user" — operation `User Account.suspend`) ไม่ได้ผูกกับคำขอใดคำขอหนึ่งโดยเฉพาะ จึงไม่ได้วาดเป็นส่วนหนึ่งของ sequence diagram หลักด้านบน (จะทำให้ diagram สับสนเพราะไม่ใช่ linear flow เดียวกัน) — ถือเป็น action แยกที่ Admin ทำได้จากหน้าจัดการคำขอ ไม่ผูกกับ diagram นี้โดยตรง
 
 ## คำถามเปิด / จุดที่ต้องตัดสินใจเพิ่มเติม
+
+- (2026-12-12 รอบบ่าย) ถ้าจะนำยอดขายไปทำรายงานการเงินหรือเก็บค่าธรรมเนียมจากซาเล้งจริง ต้องตัดสินว่าจะบังคับบันทึกยอดขายหรือไม่ และควรเก็บประวัติการแก้ `sales_record` หรือไม่ (ดู [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] ผลกระทบต่อเอกสารอื่น และ [[../database-schema|database-schema]] คำถามเปิดข้อ 17–18)
+- (2026-12-12 รอบบ่าย) หลังปิดแชทงานเสร็จสิ้น ยังไม่มีช่องทางในระบบให้ลูกค้าติดต่อเรื่องยอดเงิน/ใบเสร็จ (ดู [[../api-spec|api-spec]] คำถามเปิดข้อ 9)
 
 - ~~(2026-12-11) [[../api-spec|api-spec]] และ [[../../../01-requirements/01-spec/20260912-002-saleng-auto-matching|spec 002]] กำลังปรับคู่ขนานเพื่อรองรับ `Request Match.assign` แบบยืนยันทันที, operation ใหม่ `Request Match.reassign` และ `match_status = reassigned` — เมื่อฉบับใหม่เสร็จให้ตรวจว่าชื่อ/ผลลัพธ์ของ operation ตรงกับไดอะแกรมนี้~~ — **ปิดแล้ว (2026-12-11):** api-spec และ spec 002 ปรับเสร็จแล้ว ใช้ชื่อ `Request Match.reassign` และ `match_status = reassigned` ตรงกับไดอะแกรมนี้
 - (2026-12-11) การแจ้งเตือนซาเล้งคนเดิม/คนใหม่เมื่อถูกเปลี่ยนซาเล้ง (นอกจากงานหาย/ปรากฏใน "งานของฉัน") ยังไม่กำหนด — ปรับปรุง 2026-12-11 (ข้อความอัตโนมัติเมื่อเปลี่ยนซาเล้ง): ฝั่ง**ลูกค้า**กำหนดแล้ว (ข้อความอัตโนมัติในแชทคำขอ) ฝั่งซาเล้งยังเปิด (Admin แจ้งนอกระบบ)
