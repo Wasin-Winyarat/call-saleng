@@ -5,7 +5,7 @@
 <title>กรีนซาเล้ง — motion scenes</title>
 <!--
   ฉาก motion ของวิดีโอสาธิต (storyboard.md) — เรนเดอร์ทีละเฟรมด้วย e2e/build_video.js
-  เปิดดูตรงๆ ได้: scenes.html?scene=stat | pains | brand | beforeafter | end
+  เปิดดูตรงๆ ได้: scenes.html?scene=pains | brand | beforeafter | end
   ตอนเรนเดอร์: ?scene=...&render=1 แล้วเรียก window.seek(วินาที) ทีละเฟรม (แอนิเมชันหยุดไว้ ไม่เล่นเอง)
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,17 +21,7 @@
   .scene.on { display: block; }
   .abs { position: absolute; }
 
-  /* ---------- stat (0–3): ตัวเลขรายงาน ---------- */
-  #stat { background: var(--bg); }
-  #stat .paper { left: 230px; top: 150px; width: 1460px; height: 780px; border-radius: 40px; background: #fff; border: 2px solid var(--line); box-shadow: 0 30px 70px rgba(31,92,61,.12); }
-  #stat .tag { left: 300px; top: 210px; padding: 12px 30px; border-radius: 999px; background: var(--g100); color: var(--g700); font-size: 38px; }
-  #stat .ring { left: 300px; top: 330px; width: 520px; height: 520px; }
-  #stat .num { left: 900px; top: 300px; font-size: 230px; line-height: 1; color: var(--g600); letter-spacing: -0.02em; }
-  #stat .num small { font-size: 120px; }
-  #stat .lead { left: 905px; top: 560px; white-space: nowrap; font-size: 52px; line-height: 1.3; }
-  #stat .src { left: 908px; top: 790px; font-size: 36px; color: var(--muted); }
-
-  /* ---------- pains (3–9): 3 ปัญหา ---------- */
+  /* ---------- pains (0–6): ปัญหาที่เกิดจากการแยกขยะรีไซเคิล ---------- */
   #pains { background: var(--bg); }
   #pains h2 { left: 0; right: 0; top: 120px; text-align: center; font-size: 96px; color: var(--ink); }
   #pains h2 b { color: var(--warn); font-weight: 500; }
@@ -47,7 +37,7 @@
   #pains .clockface { position: absolute; left: 60px; top: 25px; width: 180px; height: 180px; border-radius: 50%; border: 12px solid var(--ink); background: #fff; }
   #pains .hand { position: absolute; left: 50%; bottom: 50%; width: 10px; margin-left: -5px; border-radius: 5px; background: var(--warn); transform-origin: 50% 100%; }
 
-  /* ---------- brand (9–12) ---------- */
+  /* ---------- brand (6–9) ---------- */
   #brand { background: radial-gradient(1400px 900px at 30% 20%, #3C8F5C, var(--g700)); color: #fff; text-align: center; }
   #brand .wrap { position: absolute; inset: 0; }
   #brand .logo { left: 840px; top: 150px; width: 240px; height: 240px; border-radius: 66px; background: #fff; display: grid; place-items: center; font-size: 150px; box-shadow: 0 30px 60px rgba(0,0,0,.25); }
@@ -78,22 +68,8 @@
 </head>
 <body>
 
-<section class="scene" id="stat">
-  <div class="abs paper"></div>
-  <div class="abs tag mitr">📊 ผลสำรวจ</div>
-  <svg class="abs ring" viewBox="0 0 200 200">
-    <circle cx="100" cy="100" r="84" fill="none" stroke="#DCEEE1" stroke-width="26"/>
-    <circle id="arc" cx="100" cy="100" r="84" fill="none" stroke="#2F7A4D" stroke-width="26" stroke-linecap="round"
-            transform="rotate(-90 100 100)" stroke-dasharray="527.8" stroke-dashoffset="527.8"/>
-    <text x="100" y="122" text-anchor="middle" font-size="64">♻️</text>
-  </svg>
-  <div class="abs num mitr"><span id="count">0.00</span><small>%</small></div>
-  <div class="abs lead mitr">มีการคัดแยกขยะภายในครัวเรือน<br>เพื่อนำไปขาย</div>
-  <div class="abs src">ที่มา: แม่โจ้โพลล์ 2565</div>
-</section>
-
 <section class="scene" id="pains">
-  <h2 class="abs mitr">แต่เจอ <b>3 ปัญหา</b></h2>
+  <h2 class="abs mitr"><b>ปัญหา</b>ที่เกิดจากการแยกขยะรีไซเคิล</h2>
   <div class="abs card" id="p1" style="left:130px"><span class="no mitr">1</span>
     <div class="art"><div class="road"></div><div class="mover" id="car">🚗</div></div>
     <h3 class="mitr">ขนไปขายเอง</h3><p>ต้องขนขยะไปร้านรับซื้อเอง</p></div>
@@ -132,7 +108,7 @@
 
 <script>
   const params = new URLSearchParams(location.search);
-  const sceneId = params.get("scene") || "stat";
+  const sceneId = params.get("scene") || "pains";
   const scene = document.getElementById(sceneId);
   scene.classList.add("on");
 
@@ -150,27 +126,9 @@
   }
   const rise = (el, start, dur = 0.6, dy = 40) => anim(el, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], start, dur);
   const pop = (el, start, dur = 0.6) => anim(el, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .7 }, { opacity: 1, transform: "scale(1)" }], start, dur);
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
 
   const SCENES = {
-    // 0–3 วินาที: ตัวเลขรายงาน แม่โจ้โพลล์ 2565
-    stat() {
-      rise($(".paper"), 0, 0.5, 60);
-      rise($(".tag"), 0.2, 0.5);
-      pop($(".ring"), 0.25, 0.6);
-      rise($(".num"), 0.35, 0.5, 50);
-      const count = $("#count"), arc = $("#arc");
-      hooks.push((t) => {
-        const k = easeOut((t - 0.4) / 1.3);
-        count.textContent = (64.48 * k).toFixed(2);
-        arc.setAttribute("stroke-dashoffset", (527.8 * (1 - 0.6448 * k)).toFixed(1));
-      });
-      rise($(".lead"), 0.8);
-      rise($(".src"), 1.1);
-    },
-
-    // 3–9 วินาที: 3 ปัญหาของผู้ใช้ — การ์ดละ ~2 วินาที แล้วค้างให้เห็นครบ
+    // 0–6 วินาที: ปัญหาที่เกิดจากการแยกขยะรีไซเคิล — การ์ดละ ~2 วินาที แล้วค้างให้เห็นครบ
     pains() {
       rise($("h2"), 0, 0.5);
       const cards = ["#p1", "#p2", "#p3"].map((q) => $(q));
@@ -201,7 +159,7 @@
       anim($(".clockface"), [{ transform: "none" }, { transform: "rotate(-6deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(-4deg)" }, { transform: "none" }], 5.4, 0.5, "linear");
     },
 
-    // 9–12 วินาที: ชื่อแอป + ผู้ใช้
+    // 6–9 วินาที: ชื่อแอป + ผู้ใช้
     brand() {
       pop($(".logo"), 0.05, 0.55);
       rise($("h1"), 0.3, 0.55, 60);
@@ -246,7 +204,7 @@
   // เปิดดูเอง (ไม่ใช่โหมดเรนเดอร์) → เล่นวนตามเวลาจริง
   if (!params.get("render")) {
     window.ready.then(() => {
-      const len = parseFloat(params.get("dur") || { stat: 3, pains: 6, brand: 3, beforeafter: 4, end: 6 }[sceneId] || 4);
+      const len = parseFloat(params.get("dur") || { pains: 6, brand: 3, beforeafter: 4, end: 6 }[sceneId] || 4);
       const t0 = performance.now();
       const loop = (now) => { window.seek(((now - t0) / 1000) % len); requestAnimationFrame(loop); };
       requestAnimationFrame(loop);

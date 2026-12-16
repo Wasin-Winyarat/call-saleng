@@ -1,4 +1,4 @@
-// อัดวิดีโอสาธิตกรีนซาเล้ง ตาม pitch/video/steps.md (ช่วงจอจริง 0:12–0:52 ของ storyboard)
+// อัดวิดีโอสาธิตกรีนซาเล้ง ตาม pitch/video/steps.md (ช่วงจอจริง 0:09–0:56 ของ storyboard)
 // - 1920×1080, Playwright recordVideo, หน่วงระหว่างการกระทำ (STEP_DELAY), พิมพ์ทีละตัว 60 ms
 // - ภาพหน้าจอทุกขั้น → pitch/video/screenshots/
 // - ตัดเฉพาะช่วงที่อยู่ใน steps.md จาก 3 บทบาท (ลูกค้า / Admin / ซาเล้ง) มาต่อกันเป็น pitch/video/demo.mp4 ด้วย ffmpeg
@@ -150,6 +150,18 @@ async function focusOn(locator) {
   await sleep(700);
 }
 
+// วงแหวนกะพริบรอบปุ่มก่อนแตะ (วิดีโอไม่มีเคอร์เซอร์ — ให้คนดูรู้ว่ากำลังจะแตะปุ่มไหน)
+async function tapHint(locator, ms = 1300) {
+  await locator.evaluate((el, dur) => {
+    el.animate([
+      { boxShadow: '0 0 0 0 rgba(47,122,77,.0)', transform: 'scale(1)' },
+      { boxShadow: '0 0 0 10px rgba(47,122,77,.45)', transform: 'scale(1.06)', offset: 0.5 },
+      { boxShadow: '0 0 0 0 rgba(47,122,77,.0)', transform: 'scale(1)' },
+    ], { duration: dur / 2, iterations: 2 });
+  }, ms);
+  await sleep(ms);
+}
+
 async function typeSlow(locator, text) {
   await locator.click();
   await locator.pressSequentially(text, { delay: TYPE_DELAY });
@@ -281,7 +293,7 @@ async function tapAppIcon(rec, label, readyLocator) {
 async function userSubmitsRequest(rec, assets) {
   const app = rec.app;
   await phoneHome(rec, 'user');
-  rec.begin('1 ลูกค้าส่งคำขอ');
+  rec.begin('1 User สร้างรายการ');
   await tapAppIcon(rec, 'user', app.locator('.hero-cta'));
   await act(rec, 'user-open-form', () => app.locator('.hero-cta').click());
   await app.locator('.address-card-filled.selected').waitFor(); // ที่อยู่ที่บันทึกไว้ถูกเลือกให้อัตโนมัติ
@@ -379,7 +391,7 @@ async function adminFlow(rec, requestCode, firstName, finalName) {
 async function salengDoesJob(rec, assets) {
   const app = rec.app;
   await phoneHome(rec, 'saleng');
-  rec.begin('4 ซาเล้งรับและปิดงาน');
+  rec.begin('5 ซาเล้งรับและปิดงาน');
   await tapAppIcon(rec, 'saleng', app.locator('#mineList .job').first());
   // แท็บ "งานของฉัน" แสดงเฉพาะตอนเปิด self-pick — ปกติหน้าแสดงรายการงานของฉันเลย
   const mineTab = app.locator('.tab[data-tab="mine"]');
@@ -391,10 +403,14 @@ async function salengDoesJob(rec, assets) {
     await job.locator('[data-act="ack"]').click();
     await job.locator('[data-act="go"]').waitFor();
   });
+  // กำลังไปรับ — ไฮไลต์ปุ่มให้เห็นก่อนแตะ แล้วค้างให้เห็นป้าย "กำลังไปรับ" + ข้อความแจ้งลูกค้า
+  await tapHint(job.locator('[data-act="go"]'));
   await act(rec, 'saleng-on-the-way', async () => {
     await job.locator('[data-act="go"]').click();
     await job.locator('[data-act="go"]').waitFor({ state: 'detached' });
+    await job.locator('.pill.go').waitFor();
   });
+  await sleep(HOLD);
   const modal = app.locator('#receiptModal');
   await act(rec, 'saleng-complete', async () => {
     await job.locator('[data-act="complete"]').click();
@@ -412,24 +428,26 @@ async function salengDoesJob(rec, assets) {
   rec.end();
 }
 
-async function userSeesReceipt(rec, requestCode) {
-  const app = rec.app;
-  await gotoApp(rec, '/dashboard/index.html');
-  await app.locator('.hero-cta').waitFor();
+// Admin ดูรายงาน: ภาพรวม → ค้นหารายการด้วยรหัสคำขอ → เห็นรายการที่ปิดงานแล้ว
+async function adminSeesReport(rec, requestCode) {
+  const page = rec.page;
+  await gotoApp(rec, '/admin/reports/index.html');
+  await page.locator('#loadState').waitFor({ state: 'hidden' });
+  await page.locator('#tab-overview .status-donut').waitFor();
   await sleep(STEP_DELAY);
-  rec.begin('5 ลูกค้าเห็นใบเสร็จ');
-  await act(rec, 'user-tracking', async () => {
-    await app.locator('a[href*="tracking"]').first().click();
-    await app.locator('#trackTabs').waitFor();
+  rec.begin('6 Admin ดู Report ได้');
+  await shot(rec, 'admin-report-overview');
+  await sleep(STEP_DELAY);
+  await act(rec, 'admin-report-search-tab', async () => {
+    await page.locator('#tabRow .chip[data-tab="search"]').click();
+    await page.locator('#searchInput').waitFor();
   });
-  await act(rec, 'user-history-tab', () => app.locator('#trackTabs .track-tab[data-group="all"]').click());
-  await act(rec, 'user-open-done', async () => {
-    await app.locator('.request-card-link', { hasText: requestCode }).first().click();
-    await app.locator('#detail .receipt .receipt-image').waitFor();
+  await act(rec, 'admin-report-search', async () => {
+    await typeSlow(page.locator('#searchInput'), requestCode);
+    await page.locator('#searchResult').filter({ hasText: requestCode }).waitFor();
   });
-  await act(rec, 'user-receipt', () => app.locator('#detail .receipt .receipt-image').scrollIntoViewIfNeeded());
   await sleep(HOLD);
-  await shot(rec, 'user-receipt-hold');
+  await shot(rec, 'admin-report-hold');
   rec.end();
 }
 
@@ -488,8 +506,8 @@ async function main() {
     parts.push(await recordSegment(browser, 'saleng', PHONE_ROLE, salengState, (rec) => salengDoesJob(rec, assets)));
     console.log('  ✓ ซาเล้งปิดงานพร้อมใบเสร็จ');
 
-    parts.push(await recordSegment(browser, 'user', PHONE_ROLE, userState, (rec) => userSeesReceipt(rec, code)));
-    console.log('  ✓ ลูกค้าเห็นใบเสร็จ');
+    parts.push(await recordSegment(browser, 'admin', {}, adminState, (rec) => adminSeesReport(rec, code)));
+    console.log('  ✓ Admin ดูรายงาน');
   } finally {
     await browser.close();
     stopEmulator(emulatorProc);
@@ -502,7 +520,7 @@ async function main() {
     cursor += p.duration;
     p.clipEnd = cursor;
   }
-  const adminPart = parts.find((p) => p.role === 'admin');
+  const adminPart = parts.find((p) => p.label === 'Admin');
   const admin = Object.fromEntries(Object.entries(adminPart.marks).map(([k, v]) => [k, adminPart.clipStart + v]));
   const timeline = {
     total: cursor,

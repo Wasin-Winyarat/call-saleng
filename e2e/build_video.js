@@ -1,5 +1,5 @@
 // ประกอบวิดีโอสาธิตเต็ม 66 วินาทีตาม pitch/video/storyboard.md
-//   motion (เรนเดอร์ทีละเฟรมจาก pitch/video/motion/scenes.html) + จอจริง 40 วินาทีจาก demo.mp4 (ผลของ record_demo.js)
+//   motion (เรนเดอร์ทีละเฟรมจาก pitch/video/motion/scenes.html) + จอจริง 47 วินาทีจาก demo.mp4 (ผลของ record_demo.js)
 //   + ป้ายขั้นตอนบนจอจริง + ซับจาก voice.txt
 // ผลลัพธ์: pitch/video/final.mp4 (มีซับในตัว เปิด/ปิดได้) + pitch/video/subs.srt
 //
@@ -105,31 +105,34 @@ async function main() {
   fs.mkdirSync(BUILD, { recursive: true });
 
   // ---------- เวลาในจอจริง (จาก timeline.json ของ record_demo.js) ----------
-  // จอจริง 44 วินาที (0:12–0:56) — เร่ง/ชะลอเท่ากันทุกช่วงด้วยอัตราเดียว ให้ใกล้ความเร็วจริงที่สุด
-  const REAL_LEN = 44;
-  const [u1, ad, sa, u2] = timeline.parts;
+  // จอจริง 47 วินาที (0:09–0:56) — เร่ง/ชะลอเท่ากันทุกช่วงด้วยอัตราเดียว ให้ใกล้ความเร็วจริงที่สุด
+  // ยกเว้นช่วง 5 ได้เวลาเพิ่ม (extra) 3 วินาทีที่ตัดฉากตัวเลข 64.48% ออก — ให้เห็นขั้น "กำลังไปรับ" ชัดขึ้น
+  const REAL_START = 9;
+  const REAL_LEN = 47;
+  const [u1, ad, sa, rp] = timeline.parts;
   const m = timeline.admin;
   const pieces = [
-    { from: u1.clipStart, to: u1.clipEnd, no: 1, text: 'ลูกค้าส่งคำขอ' },
-    { from: ad.clipStart, to: m.assign, no: 2, text: 'Admin คุยกับลูกค้า' },
+    { from: u1.clipStart, to: u1.clipEnd, no: 1, text: 'User สร้างรายการ' },
+    { from: ad.clipStart, to: m.assign, no: 2, text: 'Admin จัดการรายการ' },
     { from: m.assign, to: m.change, no: 3, text: 'Admin เลือกซาเล้ง' },
     { from: m.change, to: ad.clipEnd, no: 4, text: 'เปลี่ยนซาเล้งได้' },
-    { from: sa.clipStart, to: sa.clipEnd, no: 5, text: 'ซาเล้งรับและปิดงาน' },
-    { from: u2.clipStart, to: u2.clipEnd, no: 6, text: 'ใบเสร็จถึงลูกค้า' },
+    { from: sa.clipStart, to: sa.clipEnd, no: 5, text: 'ซาเล้งรับและปิดงาน', extra: 3 },
+    { from: rp.clipStart, to: rp.clipEnd, no: 6, text: 'Admin ดู Report ได้' },
   ];
   const rawTotal = pieces.reduce((a, p) => a + (p.to - p.from), 0);
-  const speed = rawTotal / REAL_LEN; // 1 = ความเร็วจริง
+  const extraTotal = pieces.reduce((a, p) => a + (p.extra || 0), 0);
+  const speed = rawTotal / (REAL_LEN - extraTotal); // 1 = ความเร็วจริง
   let acc = 0;
   pieces.forEach((p, i) => {
-    p.len = i === pieces.length - 1 ? REAL_LEN - acc : (p.to - p.from) / speed;
-    p.start = 12 + acc; // วินาทีในคลิปเต็ม
+    p.len = i === pieces.length - 1 ? REAL_LEN - acc : (p.to - p.from) / speed + (p.extra || 0);
+    p.rate = (p.to - p.from) / p.len; // อัตราเร่งของช่วงนี้ (ช่วงที่มี extra ช้ากว่าช่วงอื่น)
+    p.start = REAL_START + acc; // วินาทีในคลิปเต็ม
     acc += p.len;
   });
 
   const browser = await chromium.launch();
   try {
     console.log('▶ เรนเดอร์ motion');
-    await renderScene(browser, 'stat', 3, path.join(BUILD, 'stat.mp4'));
     await renderScene(browser, 'pains', 6, path.join(BUILD, 'pains.mp4'));
     await renderScene(browser, 'brand', 3, path.join(BUILD, 'brand.mp4'));
     await renderScene(browser, 'beforeafter', 4, path.join(BUILD, 'beforeafter.mp4'));
@@ -138,13 +141,13 @@ async function main() {
     console.log('▶ ป้ายขั้นตอน');
     for (const p of pieces) await renderCaption(browser, p.no, p.text, path.join(BUILD, `cap${p.no}.png`));
 
-    // ---------- จอจริง 40 วินาที + ป้ายทีละช่วง ----------
+    // ---------- จอจริง 47 วินาที + ป้ายทีละช่วง ----------
     console.log(`▶ ตัดต่อจอจริง (${rawTotal.toFixed(1)} → ${REAL_LEN} วินาที, ความเร็ว ${speed.toFixed(2)}x)`);
     const inputs = [demo, ...pieces.map((p) => path.join(BUILD, `cap${p.no}.png`))];
     const f = [];
     pieces.forEach((p, k) => {
       const fit = `tpad=stop_mode=clone:stop_duration=2,trim=duration=${p.len.toFixed(3)},setpts=PTS-STARTPTS`;
-      f.push(`[0:v]trim=start=${p.from.toFixed(3)}:end=${p.to.toFixed(3)},setpts=(PTS-STARTPTS)/${speed.toFixed(4)},fps=${FPS},${fit}[s${k}]`);
+      f.push(`[0:v]trim=start=${p.from.toFixed(3)}:end=${p.to.toFixed(3)},setpts=(PTS-STARTPTS)/${p.rate.toFixed(4)},fps=${FPS},${fit}[s${k}]`);
       f.push(`[s${k}][${k + 1}:v]overlay=0:0:eof_action=repeat[o${k}]`);
     });
     f.push(`${pieces.map((_, k) => `[o${k}]`).join('')}concat=n=${pieces.length}:v=1:a=0[real]`);
@@ -153,7 +156,7 @@ async function main() {
 
     // ---------- รวมทั้งหมด + ซับ ----------
     console.log('▶ รวมเป็น final.mp4');
-    const order = ['stat', 'pains', 'brand', 'real', 'beforeafter', 'end'].map((n) => path.join(BUILD, `${n}.mp4`));
+    const order = ['pains', 'brand', 'real', 'beforeafter', 'end'].map((n) => path.join(BUILD, `${n}.mp4`));
     const srt = buildSrt();
     const out = path.join(VID, 'final.mp4');
     ffmpeg([
