@@ -6,6 +6,12 @@
       "runtimeExecutable": "powershell",
       "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", "webapp/serve.ps1"],
       "port": 8080
+    },
+    {
+      "name": "pitch",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8090", "--bind", "127.0.0.1", "--directory", "pitch"],
+      "port": 8090
     }
   ]
 }
