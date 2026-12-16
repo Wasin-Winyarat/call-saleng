@@ -194,9 +194,10 @@
     </div>
   </section>
 
-  <!-- 4. คลิปสาธิต — ไฟล์นี้ไม่ฝังคลิป: เล่นจาก video/final.mp4 (ต้องมีโฟลเดอร์ video/ อยู่ข้างไฟล์นี้) · ฉบับฝังคลิป = greensaleng-pitch.html -->
-  <section class="slide s4 dark video-slide">
-    <video id="demoVideo" src="video/final.mp4" preload="auto" playsinline></video>
+  <!-- 4. คลิปสาธิต — ไฟล์นี้ไม่มีคลิป: เป็นหน้าคั่นเฉยๆ ผู้นำเสนอเปิด pitch/video/final.mp4 เองแยกต่างหาก
+       (ไม่ใช่ video-slide → กด →/คลิก ไปแผ่นถัดไปตามปกติ; <video> ว่างไว้ให้สคริปต์ส่วนคลิปทำงานได้) · ฉบับฝังคลิป = greensaleng-pitch.html -->
+  <section class="slide s4 dark">
+    <video id="demoVideo" playsinline hidden></video>
     <div class="vctrl" id="demoCtrl">
       <button type="button" data-act="prev" title="สไลด์ก่อนหน้า (←)">⏮ ก่อนหน้า</button>
       <button type="button" data-act="toggle" id="demoToggle" title="เล่น / หยุด (Space)">▶ เล่น</button>
@@ -205,7 +206,6 @@
     <div class="vcover" id="demoCover">
       <h1 class="a" style="--d:0">เรียกรถซาเล้ง</h1>
       <p class="a" style="--d:2">▶ คลิปสาธิต 66 วินาที</p>
-      <span class="vhint a" style="--d:3">กด → / Space หรือคลิกเพื่อเล่น</span>
     </div>
   </section>
 
