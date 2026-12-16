@@ -85,7 +85,46 @@ async function prepareAccounts() {
     approval_status: 'approved', account_status: 'active', created_at: new Date(),
   });
   await emu.setDoc(`active_salengs/${uid}`, { since: new Date(), by: seed.admin.uid });
+  await seedReportHistory(seed);
   return { user: seed.users.A, admin: seed.admin, saleng: seed.salengs.S1, firstSaleng: first, password: PASSWORD };
+}
+
+// ประวัติรายการย้อนหลัง ~4 สัปดาห์ (ข้อมูลสมมติ บน emulator เท่านั้น) ให้กราฟในหน้ารายงานของ Admin มีข้อมูล
+// เฉพาะสถานะจบแล้ว (เสร็จสิ้น/ยกเลิก) และไม่ใช่วันนี้ — ไม่ปนกับงานในคลิป (แท็บรอมอบหมาย, งานของซาเล้ง, ตัวนับรหัสคำขอของวันนี้)
+async function seedReportHistory(seed) {
+  const { createRequest, matchedTo } = require('./lib/seed');
+  const areas = [['เวียง', ''], ['รอบเวียง', '3'], ['รอบเวียง', '12'], ['ริมกก', '2'], ['สันทราย', '6']];
+  const wastes = [['กระดาษ'], ['กระดาษ', 'พลาสติก'], ['พลาสติก'], ['เหล็ก'], ['กระดาษ', 'อลูมิเนียม'], ['ขวดแก้ว', 'พลาสติก']];
+  const slots = ['08:00-13:00', '13:00-17:00'];
+  const reasons = ['ลูกค้ายกเลิกเอง', 'ไม่มีซาเล้งว่างในรอบนั้น'];
+  const salengs = [seed.salengs.S1, seed.salengs.S2];
+  const users = [seed.users.A, seed.users.B];
+  const pad = (n) => String(n).padStart(2, '0');
+  let n = 0;
+  for (let day = 27; day >= 1; day -= 1) {
+    const perDay = [1, 2, 1, 3, 2, 0, 2, 3, 4, 2, 3][day % 11] + (day < 10 ? 1 : 0); // ค่อยๆ เพิ่มขึ้นช่วงหลัง
+    for (let k = 0; k < perDay; k += 1) {
+      n += 1;
+      const created = new Date(Date.now() - day * 86400000);
+      created.setHours(8 + ((n * 3) % 10), (n * 17) % 60, 0, 0);
+      const opened = new Date(created.getTime() + (20 + (n % 5) * 15) * 60000);
+      const accepted = new Date(opened.getTime() + (30 + (n % 4) * 25) * 60000);
+      const req = new Date(created.getTime() + 2 * 86400000);
+      const [sub, village] = areas[n % areas.length];
+      const user = users[n % 2];
+      const cancelled = n % 7 === 0;
+      await createRequest({ ...user, address: { ...user.address, sub_district: sub, village_no: village } }, {
+        waste_types: wastes[n % wastes.length],
+        time_slot: slots[n % 2],
+        requested_date: `${req.getFullYear()}-${pad(req.getMonth() + 1)}-${pad(req.getDate())}`,
+        created_at: created,
+        opened_at: opened,
+        ...(cancelled
+          ? { status: 'cancelled', cancel_reason: reasons[n % 2] }
+          : { ...matchedTo(salengs[n % 2], { channel: 'admin_assign' }), status: 'completed', accepted_at: accepted }),
+      });
+    }
+  }
 }
 
 // ---------- รูปตัวอย่าง (สร้างเอง ไม่ใช่รูปจริงของใคร) ----------
@@ -436,8 +475,9 @@ async function adminSeesReport(rec, requestCode) {
   await page.locator('#tab-overview .status-donut').waitFor();
   await sleep(STEP_DELAY);
   rec.begin('6 Admin ดู Report ได้');
+  // เปิดที่หน้าภาพรวม (กราฟสถานะ + จำนวนรายวัน) ค้างให้เห็นกราฟก่อน — วิดีโอช้ากว่านาฬิกาจริงราว 0.7 วินาที จึงค้างนานพอ
   await shot(rec, 'admin-report-overview');
-  await sleep(STEP_DELAY);
+  await sleep(3500);
   await act(rec, 'admin-report-search-tab', async () => {
     await page.locator('#tabRow .chip[data-tab="search"]').click();
     await page.locator('#searchInput').waitFor();

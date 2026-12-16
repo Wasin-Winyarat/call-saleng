@@ -50,3 +50,4 @@ e2e/test-results/
 # ไฟล์ชั่วคราวของการอัด/ประกอบวิดีโอสาธิต (สร้างใหม่ทุกครั้งด้วย e2e/record_demo.js, build_video.js)
 pitch/video/raw/
 pitch/video/build/
+pitch/video/music.wav

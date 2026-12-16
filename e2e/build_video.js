@@ -1,6 +1,6 @@
 // ประกอบวิดีโอสาธิตเต็ม 66 วินาทีตาม pitch/video/storyboard.md
 //   motion (เรนเดอร์ทีละเฟรมจาก pitch/video/motion/scenes.html) + จอจริง 47 วินาทีจาก demo.mp4 (ผลของ record_demo.js)
-//   + ป้ายขั้นตอนบนจอจริง + ซับจาก voice.txt
+//   + ป้ายขั้นตอนบนจอจริง + ซับจาก voice.txt + เพลงประกอบ (make_music.js สังเคราะห์เอง ไม่มีลิขสิทธิ์ของใคร)
 // ผลลัพธ์: pitch/video/final.mp4 (มีซับในตัว เปิด/ปิดได้) + pitch/video/subs.srt
 //
 // รัน: cd e2e; node record_demo.js   (ครั้งแรก หรือเมื่ออยากอัดจอจริงใหม่)
@@ -11,6 +11,7 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { chromium } = require('@playwright/test');
+const { makeMusic } = require('./make_music');
 
 const ROOT = path.resolve(__dirname, '..');
 const VID = path.join(ROOT, 'pitch', 'video');
@@ -158,12 +159,14 @@ async function main() {
     console.log('▶ รวมเป็น final.mp4');
     const order = ['pains', 'brand', 'real', 'beforeafter', 'end'].map((n) => path.join(BUILD, `${n}.mp4`));
     const srt = buildSrt();
+    const music = makeMusic(66, path.join(VID, 'music.wav'));
     const out = path.join(VID, 'final.mp4');
     ffmpeg([
-      ...order.flatMap((i) => ['-i', i]), '-i', srt,
-      '-filter_complex', `${order.map((_, k) => `[${k}:v]`).join('')}concat=n=${order.length}:v=1:a=0[v]`,
-      '-map', '[v]', '-map', `${order.length}:s`, ...X264, '-c:s', 'mov_text', '-metadata:s:s:0', 'language=tha',
-      '-movflags', '+faststart', out,
+      ...order.flatMap((i) => ['-i', i]), '-i', srt, '-i', music,
+      '-filter_complex', `${order.map((_, k) => `[${k}:v]`).join('')}concat=n=${order.length}:v=1:a=0[v];`
+        + `[${order.length + 1}:a]loudnorm=I=-18:TP=-1.5:LRA=7,aresample=48000[a]`, // ระดับเพลงพื้นหลังสำหรับ present
+      '-map', '[v]', '-map', '[a]', '-map', `${order.length}:s`, ...X264, '-c:a', 'aac', '-b:a', '192k',
+      '-c:s', 'mov_text', '-metadata:s:s:0', 'language=tha', '-shortest', '-movflags', '+faststart', out,
     ]);
 
     const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
