@@ -21,7 +21,7 @@ function renderAdminHeader({ active, name, onAiSettings, onLogout }) {
     <div class="admin-header-inner">
       <a class="admin-brand" href="../dashboard/index.html">
         <img src="../../assets/logo.png" alt="" class="admin-brand-logo">
-        <span class="admin-brand-name">กรีนซาเล้ง</span>
+        <span class="admin-brand-name">เรียกรถซาเล้ง</span>
         <span class="admin-brand-tag">Admin</span>
       </a>
       <details class="admin-menu${activePage ? " active" : ""}" id="adminMenu">

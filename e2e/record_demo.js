@@ -314,7 +314,7 @@ function futureDate(days) {
 }
 
 // ---------- ช่วงตาม steps.md ----------
-// เริ่มจากหน้าจอโฮมของมือถือจำลอง (webapp/phone/) แล้วแตะไอคอน "กรีนซาเล้ง" เปิดแอป — เหมือนผู้ใช้เปิดแอปจริง
+// เริ่มจากหน้าจอโฮมของมือถือจำลอง (webapp/phone/) แล้วแตะไอคอน "เรียกรถซาเล้ง" เปิดแอป — เหมือนผู้ใช้เปิดแอปจริง
 async function phoneHome(rec, appKind) {
   await gotoApp(rec, `/phone/index.html?app=${appKind}`);
   await rec.app.locator('#salengApp').waitFor();

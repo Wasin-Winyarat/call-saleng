@@ -1,34 +1,34 @@
 {
-  "total": 57.897000000000006,
+  "total": 57.33,
   "parts": [
     {
       "role": "user",
       "label": "1 User สร้างรายการ",
       "clipStart": 0,
-      "clipEnd": 15.741000000000001
+      "clipEnd": 15.321
     },
     {
       "role": "admin",
       "label": "Admin",
-      "clipStart": 15.741000000000001,
-      "clipEnd": 35.725
+      "clipStart": 15.321,
+      "clipEnd": 35.268
     },
     {
       "role": "saleng",
       "label": "5 ซาเล้งรับและปิดงาน",
-      "clipStart": 35.725,
-      "clipEnd": 50.031000000000006
+      "clipStart": 35.268,
+      "clipEnd": 49.484
     },
     {
       "role": "admin",
       "label": "6 Admin ดู Report ได้",
-      "clipStart": 50.031000000000006,
-      "clipEnd": 57.897000000000006
+      "clipStart": 49.484,
+      "clipEnd": 57.33
     }
   ],
   "admin": {
-    "chat": 18.330000000000002,
-    "assign": 23.688000000000002,
-    "change": 26.829
+    "chat": 17.897,
+    "assign": 23.257,
+    "change": 26.362
   }
 }

@@ -9,15 +9,15 @@
 
 const APP = new URLSearchParams(window.location.search).get("app") === "saleng" ? "saleng" : "user";
 const ROLE = APP === "saleng"
-  ? { home: "../saleng/jobs/index.html", login: "../saleng/login/index.html", open: "แตะไอคอนกรีนซาเล้งเพื่อดูงาน",
+  ? { home: "../saleng/jobs/index.html", login: "../saleng/login/index.html", open: "แตะไอคอนเรียกรถซาเล้งเพื่อดูงาน",
       idle: "ยังไม่มีงานหรือข้อความใหม่", signedOut: "ยังไม่ได้เข้าสู่ระบบซาเล้ง — แตะไอคอนเพื่อเข้าสู่ระบบ",
       wrong: "บัญชีที่ login อยู่ไม่ใช่ซาเล้งที่อนุมัติแล้ว — แตะไอคอนเพื่อเปิดแอป",
       otherRole: "login ค้างอยู่ด้วยบัญชีที่ไม่ใช่ซาเล้ง — แตะไอคอนเพื่อเข้าสู่ระบบซาเล้ง", accounts: "saleng_accounts" }
-  : { home: "../dashboard/index.html", login: "../login/index.html", open: "แตะไอคอนกรีนซาเล้งเพื่อดูคำขอ",
+  : { home: "../dashboard/index.html", login: "../login/index.html", open: "แตะไอคอนเรียกรถซาเล้งเพื่อดูคำขอ",
       idle: "ยังไม่มีอัปเดตคำขอหรือข้อความใหม่", signedOut: "ยังไม่ได้เข้าสู่ระบบ — แตะไอคอนเพื่อเข้าสู่ระบบ",
       wrong: "โหลดข้อมูลคำขอไม่สำเร็จ — ตรวจว่า login ด้วยบัญชีลูกค้า",
       otherRole: "login ค้างอยู่ด้วยบัญชีที่ไม่ใช่ลูกค้า — แตะไอคอนเพื่อเข้าสู่ระบบ", accounts: "user_accounts" };
-document.title = `หน้าจอมือถือ${APP === "saleng" ? "ซาเล้ง" : "ลูกค้า"} (demo) — กรีนซาเล้ง`;
+document.title = `หน้าจอมือถือ${APP === "saleng" ? "ซาเล้ง" : "ลูกค้า"} (demo) — เรียกรถซาเล้ง`;
 
 const appBadge = document.getElementById("appBadge");
 const notif = document.getElementById("notif");
